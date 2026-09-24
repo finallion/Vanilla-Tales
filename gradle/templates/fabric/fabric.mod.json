@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${version}",
+  "name": "${mod_name}",
+  "description": "${mod_description}",
+  "authors": [
+    "Finallion"
+  ],
+  "license": "CC0-1.0",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "${mod_package}.fabric.${mod_main_class}Fabric"
+    ]
+  },
+  "depends": {
+    "fabricloader": "${fabric_loader_dependency}",
+    "fabric-api": "*",
+    "minecraft": "${minecraft_dependency_fabric}",
+    "java": ">=${java_version}"
+  }
+}

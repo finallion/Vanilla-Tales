@@ -1,0 +1,26 @@
+# VanillaTales
+
+An Architectury multi-mod repository for Minecraft 1.20.1 (Fabric + Forge, Java 17, Yarn mappings).
+Eight independent mods share one build; each produces its own Fabric jar and its own Forge jar.
+
+| Mod ID | Name | Description |
+| --- | --- | --- |
+| `zombie_sieges` | Zombie Sieges | Turns the vanilla zombie siege into a visible village event. |
+| `sherd_stories` | Sherd Stories | Decorated pots tell a story from their sherds and where they were found. |
+| `ghost_crews` | Ghost Crews | Every shipwreck has a name and a drowned crew that guards it. |
+| `illager_scouts` | Illager Scouts | A lone scout watches the village before a pillager patrol arrives. |
+| `occupied_villages` | Occupied Villages | Some villages are held by an illager garrison until you free them. |
+| `bonded_pairs` | Bonded Pairs | Some mobs spawn as a bonded pair that fights and falls together. |
+| `golem_patrol` | Golem Patrol | Iron golems walk rounds, keep night watch and answer the village bell. |
+| `raid_aftermath` | Raid Aftermath | Villagers repair the damage a raid left behind. |
+
+## Build commands
+
+```
+gradlew build                          # all eight mods, 16 jars
+gradlew build -Pmods=<id>[,<id>...]    # only the listed mods, e.g. -Pmods=sherd_stories,bonded_pairs
+gradlew :<id>:fabric:runClient         # dev client for one mod on Fabric
+gradlew :<id>:forge:runClient          # dev client for one mod on Forge
+```
+
+Jars land in `<id>/fabric/build/libs` and `<id>/forge/build/libs`.

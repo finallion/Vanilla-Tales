@@ -1,0 +1,19 @@
+def modProps = new Properties()
+new File(project.parent.projectDir, "gradle.properties").withInputStream { modProps.load(it) }
+
+version = "${modProps.getProperty("mod_version")}+mc${rootProject.minecraft_version}"
+
+ext.modMeta = [
+        version                    : version.toString(),
+        mod_id                     : project.parent.name,
+        mod_name                   : modProps.getProperty("mod_name"),
+        mod_description            : modProps.getProperty("mod_description"),
+        mod_package                : modProps.getProperty("mod_package"),
+        mod_main_class             : modProps.getProperty("mod_main_class"),
+        java_version               : rootProject.java_version,
+        pack_format                : rootProject.pack_format,
+        fabric_loader_dependency   : rootProject.fabric_loader_dependency,
+        minecraft_dependency_fabric: rootProject.minecraft_dependency_fabric,
+        minecraft_dependency_forge : rootProject.minecraft_dependency_forge,
+        forge_loader_range         : rootProject.forge_loader_range,
+]

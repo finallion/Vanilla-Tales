@@ -1,0 +1,23 @@
+pluginManagement {
+    repositories {
+        maven { url = "https://maven.fabricmc.net/" }
+        maven { url = "https://maven.architectury.dev/" }
+        maven { url = "https://maven.minecraftforge.net/" }
+        gradlePluginPortal()
+    }
+}
+
+def enabledMods = providers.gradleProperty("mods")
+        .getOrElse(providers.gradleProperty("all_mods").get())
+        .split(",").collect { it.trim() }.findAll { it }
+def enabledPlatforms = providers.gradleProperty("enabled_platforms").get()
+        .split(",").collect { it.trim() }.findAll { it }
+
+enabledMods.each { modId ->
+    include(":${modId}:common")
+    enabledPlatforms.each { platform ->
+        include(":${modId}:${platform}")
+    }
+}
+
+rootProject.name = "vanillatales"
