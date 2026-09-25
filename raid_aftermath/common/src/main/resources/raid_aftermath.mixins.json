@@ -1,0 +1,19 @@
+{
+  "required": true,
+  "package": "com.lion.raidaftermath.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "minVersion": "0.8",
+  "mixins": [
+    "BellBlockMixin",
+    "BreakDoorGoalMixin",
+    "CommandManagerMixin",
+    "DoorInteractGoalAccessor",
+    "ExplosionMixin",
+    "FireBlockMixin",
+    "RavagerEntityMixin",
+    "ServerWorldTickMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

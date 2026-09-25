@@ -1,0 +1,513 @@
+package com.lion.raidaftermath.state;
+
+import com.lion.raidaftermath.RaidAftermath;
+import com.lion.raidaftermath.config.RaidAftermathConfig;
+import com.lion.raidaftermath.recording.BlockStates;
+import com.lion.raidaftermath.village.TwoBlockStates;
+import com.lion.raidaftermath.village.VillageLookup;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.ShapeContext;
+import net.minecraft.block.entity.BarrelBlockEntity;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.entity.ChestBlockEntity;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.ai.brain.task.LookTargetUtil;
+import net.minecraft.entity.ai.pathing.LandPathNodeMaker;
+import net.minecraft.entity.ai.pathing.PathNodeType;
+import net.minecraft.entity.passive.VillagerEntity;
+import net.minecraft.inventory.Inventory;
+import net.minecraft.item.Item;
+import net.minecraft.item.Items;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtHelper;
+import net.minecraft.nbt.NbtList;
+import net.minecraft.particle.BlockStateParticleEffect;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.BlockSoundGroup;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.structure.StructureStart;
+import net.minecraft.util.Hand;
+import net.minecraft.util.math.BlockBox;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.village.VillagerProfession;
+import net.minecraft.world.PersistentState;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+public class RaidAftermathState extends PersistentState {
+    public static final String NAME = "raid_aftermath";
+    private static final int TICK_INTERVAL = 10;
+    private static final double HORIZONTAL_REACH_SQ = 3.0 * 3.0;
+    private static final double VERTICAL_REACH = 6.0;
+    private static final int GIVE_UP_TICKS = 600;
+    private static final long GIVE_UP_COOLDOWN_TICKS = 1200L;
+    private static final long CHEST_MISS_COOLDOWN = 24000L;
+    private static final double WORKER_SEARCH_RANGE = 48.0;
+    private static final int STAND_SEARCH_HORIZONTAL = 3;
+    private static final int STAND_SEARCH_DOWN = 6;
+    private static final int STAND_SEARCH_UP = 1;
+
+    private final Map<Long, DamageRecord> records = new LinkedHashMap<>();
+    private final Map<UUID, WorkerJob> workers = new HashMap<>();
+    private final Map<UUID, Long> workerCooldowns = new HashMap<>();
+    private final Map<Long, List<BlockPos>> chestCache = new HashMap<>();
+
+    public static RaidAftermathState get(ServerWorld world) {
+        return world.getPersistentStateManager().getOrCreate(RaidAftermathState::fromNbt, RaidAftermathState::new, NAME);
+    }
+
+    public boolean hasOpenRecords() {
+        return !records.isEmpty();
+    }
+
+    public void recordFirst(BlockState state, long villageKey, BlockPos pos, int houseId) {
+        long key = pos.asLong();
+        if (records.containsKey(key)) return;
+        records.put(key, new DamageRecord(key, NbtHelper.fromBlockState(state), villageKey, houseId, 0L));
+        markDirty();
+    }
+
+    public List<DamageRecord> openRecordsFor(long villageKey) {
+        List<DamageRecord> result = new ArrayList<>();
+        for (DamageRecord record : records.values()) {
+            if (record.villageKey == villageKey) result.add(record);
+        }
+        return result;
+    }
+
+    public int houseCountFor(long villageKey) {
+        Set<Integer> houses = new HashSet<>();
+        for (DamageRecord record : records.values()) {
+            if (record.villageKey == villageKey) houses.add(record.houseId);
+        }
+        return houses.size();
+    }
+
+    public void tick(ServerWorld world, RaidAftermathConfig config) {
+        workers.entrySet().removeIf(entry -> !records.containsKey(entry.getValue().pos));
+        workerCooldowns.values().removeIf(until -> until <= world.getTime());
+        if (records.isEmpty() || !world.isDay()) return;
+
+        Map<Long, List<DamageRecord>> byVillage = new HashMap<>();
+        for (DamageRecord record : records.values()) {
+            byVillage.computeIfAbsent(record.villageKey, key -> new ArrayList<>()).add(record);
+        }
+        for (Map.Entry<Long, List<DamageRecord>> entry : byVillage.entrySet()) {
+            tickVillage(world, config, entry.getKey(), entry.getValue());
+        }
+    }
+
+    private void tickVillage(ServerWorld world, RaidAftermathConfig config, long villageKey, List<DamageRecord> villageRecords) {
+        BlockPos anyPos = BlockPos.fromLong(villageRecords.get(0).pos);
+        if (world.getRaidAt(anyPos) != null) return;
+
+        List<UUID> villageWorkers = new ArrayList<>();
+        for (Map.Entry<UUID, WorkerJob> entry : workers.entrySet()) {
+            if (entry.getValue().villageKey == villageKey) villageWorkers.add(entry.getKey());
+        }
+
+        Set<Long> occupied = new HashSet<>();
+        for (UUID uuid : villageWorkers) occupied.add(workers.get(uuid).pos);
+
+        List<UUID> finished = new ArrayList<>();
+        for (UUID uuid : villageWorkers) {
+            WorkerJob job = workers.get(uuid);
+            DamageRecord record = records.get(job.pos);
+            if (record == null) {
+                finished.add(uuid);
+                continue;
+            }
+            Entity entity = world.getEntity(uuid);
+            if (entity == null) {
+                // A null entity can mean the area is unloaded, not that it died.
+                if (isEntitySectionLoaded(world, BlockPos.fromLong(job.pos))) finished.add(uuid);
+                continue;
+            }
+            if (!(entity instanceof VillagerEntity villager) || !villager.isAlive()) {
+                finished.add(uuid);
+                continue;
+            }
+            if (progressWorker(world, config, villager, job, record)) finished.add(uuid);
+        }
+        for (UUID uuid : finished) {
+            WorkerJob job = workers.remove(uuid);
+            if (job != null) occupied.remove(job.pos);
+        }
+
+        int activeCount = villageWorkers.size() - finished.size();
+        if (activeCount >= config.maxWorkersPerVillage) return;
+
+        List<DamageRecord> candidates = new ArrayList<>(villageRecords);
+        candidates.removeIf(record -> occupied.contains(record.pos)
+            || record.notBeforeTick > world.getTime()
+            || !isLoaded(world, BlockPos.fromLong(record.pos)));
+        if (candidates.isEmpty()) return;
+        candidates.sort(Comparator.comparingInt(record -> BlockPos.fromLong(record.pos).getY()));
+
+        List<VillagerEntity> eligible = findEligibleWorkers(world, candidates);
+        Set<Long> recordPositions = new HashSet<>();
+        for (DamageRecord record : villageRecords) recordPositions.add(record.pos);
+
+        for (DamageRecord candidate : candidates) {
+            if (activeCount >= config.maxWorkersPerVillage || eligible.isEmpty()) break;
+            BlockPos pos = BlockPos.fromLong(candidate.pos);
+            VillagerEntity worker = pickNearest(eligible, pos);
+            if (worker == null) continue;
+
+            BlockState state = readState(world, candidate);
+            BlockPos pairedPos = TwoBlockStates.pairedPosition(pos, state);
+            Set<Long> excluded = new HashSet<>(recordPositions);
+            if (pairedPos != null) excluded.add(pairedPos.asLong());
+
+            BlockPos standPos = findStandPos(world, pos, excluded, worker);
+            if (standPos == null) {
+                candidate.notBeforeTick = world.getTime() + GIVE_UP_COOLDOWN_TICKS;
+                markDirty();
+                continue;
+            }
+
+            eligible.remove(worker);
+            workers.put(worker.getUuid(), new WorkerJob(villageKey, candidate.pos, standPos.asLong()));
+            LookTargetUtil.walkTowards(worker, standPos, 0.5F, 0);
+            activeCount++;
+        }
+    }
+
+    private List<VillagerEntity> findEligibleWorkers(ServerWorld world, List<DamageRecord> candidates) {
+        Box box = null;
+        for (DamageRecord candidate : candidates) {
+            Box candidateBox = new Box(BlockPos.fromLong(candidate.pos));
+            box = box == null ? candidateBox : box.union(candidateBox);
+        }
+        box = box.expand(WORKER_SEARCH_RANGE);
+        return world.getEntitiesByClass(VillagerEntity.class, box,
+            villager -> !villager.isBaby() && !villager.isSleeping() && !workers.containsKey(villager.getUuid())
+                && !isOnCooldown(world, villager) && isRepairProfession(villager));
+    }
+
+    private boolean isOnCooldown(ServerWorld world, VillagerEntity villager) {
+        Long until = workerCooldowns.get(villager.getUuid());
+        return until != null && until > world.getTime();
+    }
+
+    @Nullable
+    private static VillagerEntity pickNearest(List<VillagerEntity> eligible, BlockPos pos) {
+        VillagerEntity nearest = null;
+        double bestSq = WORKER_SEARCH_RANGE * WORKER_SEARCH_RANGE;
+        for (VillagerEntity villager : eligible) {
+            double distSq = villager.squaredDistanceTo(Vec3d.ofCenter(pos));
+            if (distSq <= bestSq) {
+                bestSq = distSq;
+                nearest = villager;
+            }
+        }
+        return nearest;
+    }
+
+    private static boolean isRepairProfession(VillagerEntity villager) {
+        VillagerProfession profession = villager.getVillagerData().getProfession();
+        return profession == VillagerProfession.MASON || profession == VillagerProfession.TOOLSMITH || profession == VillagerProfession.NITWIT;
+    }
+
+    /// Nearest standable position from which the target is in reach, excluding the given positions.
+    @Nullable
+    private static BlockPos findStandPos(ServerWorld world, BlockPos target, Set<Long> excluded, VillagerEntity villager) {
+        BlockPos best = null;
+        double bestDistSq = Double.MAX_VALUE;
+        double bestVillagerDistSq = Double.MAX_VALUE;
+        for (int dy = -STAND_SEARCH_DOWN; dy <= STAND_SEARCH_UP; dy++) {
+            for (int dx = -STAND_SEARCH_HORIZONTAL; dx <= STAND_SEARCH_HORIZONTAL; dx++) {
+                for (int dz = -STAND_SEARCH_HORIZONTAL; dz <= STAND_SEARCH_HORIZONTAL; dz++) {
+                    if (dx == 0 && dy == 0 && dz == 0) continue;
+                    BlockPos candidate = target.add(dx, dy, dz);
+                    if (excluded.contains(candidate.asLong()) || excluded.contains(candidate.up().asLong())) continue;
+                    if (!inReachFrom(candidate.getX() + 0.5, candidate.getY(), candidate.getZ() + 0.5, target)) continue;
+                    if (!isStandable(world, candidate)) continue;
+                    double distSq = candidate.getSquaredDistance(Vec3d.ofCenter(target));
+                    double villagerDistSq = villager.squaredDistanceTo(Vec3d.ofCenter(candidate));
+                    if (distSq < bestDistSq || (distSq == bestDistSq && villagerDistSq < bestVillagerDistSq)) {
+                        best = candidate;
+                        bestDistSq = distSq;
+                        bestVillagerDistSq = villagerDistSq;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    private static boolean isStandable(ServerWorld world, BlockPos pos) {
+        if (!isNeighborhoodLoaded(world, pos)) return false;
+        if (landNodeType(world, pos) != PathNodeType.WALKABLE) return false;
+        return world.getBlockState(pos.up()).getCollisionShape(world, pos.up()).isEmpty();
+    }
+
+    /// The land node type also reads the blocks one step around the position.
+    private static boolean isNeighborhoodLoaded(ServerWorld world, BlockPos pos) {
+        return isLoaded(world, pos.add(-1, 0, -1)) && isLoaded(world, pos.add(1, 0, -1))
+            && isLoaded(world, pos.add(-1, 0, 1)) && isLoaded(world, pos.add(1, 0, 1));
+    }
+
+    private static PathNodeType landNodeType(ServerWorld world, BlockPos pos) {
+        return LandPathNodeMaker.getLandNodeType(world, new BlockPos.Mutable(pos.getX(), pos.getY(), pos.getZ()));
+    }
+
+    /// True only when the recorded state has real collision, so a villager may overlap a torch or sign.
+    private static boolean blocksStanding(ServerWorld world, VillagerEntity villager, BlockPos pos, BlockState state) {
+        return !state.getCollisionShape(world, pos).isEmpty() && isStandingOn(villager, pos);
+    }
+
+    private static boolean isStandingOn(VillagerEntity villager, BlockPos pos) {
+        return villager.getBoundingBox().intersects(new Box(pos));
+    }
+
+    private static boolean inReach(VillagerEntity villager, BlockPos pos) {
+        return inReachFrom(villager.getX(), villager.getY(), villager.getZ(), pos);
+    }
+
+    private static boolean inReachFrom(double x, double y, double z, BlockPos pos) {
+        double dx = x - (pos.getX() + 0.5);
+        double dz = z - (pos.getZ() + 0.5);
+        double dy = Math.abs(y - (pos.getY() + 0.5));
+        return dx * dx + dz * dz <= HORIZONTAL_REACH_SQ && dy <= VERTICAL_REACH;
+    }
+
+    /// True when the job ends, repaired or given up.
+    private boolean progressWorker(ServerWorld world, RaidAftermathConfig config, VillagerEntity villager, WorkerJob job, DamageRecord record) {
+        BlockPos pos = BlockPos.fromLong(job.pos);
+        job.ticksSinceAssigned += TICK_INTERVAL;
+        if (!isLoaded(world, pos)) return false;
+
+        if (job.ticksSinceAssigned > GIVE_UP_TICKS) {
+            giveUp(world, villager, record);
+            return true;
+        }
+
+        BlockState state = readState(world, record);
+        BlockPos pairedPos = TwoBlockStates.pairedPosition(pos, state);
+        BlockState pairedState = pairedStateFor(world, pairedPos, state);
+        boolean blocked = blocksStanding(world, villager, pos, state)
+            || (pairedPos != null && pairedState != null && blocksStanding(world, villager, pairedPos, pairedState));
+        if (blocked) {
+            LookTargetUtil.walkTowards(villager, BlockPos.fromLong(job.standPos), 0.5F, 0);
+            return false;
+        }
+
+        if (!inReach(villager, pos)) {
+            LookTargetUtil.walkTowards(villager, BlockPos.fromLong(job.standPos), 0.5F, 0);
+            return false;
+        }
+
+        job.ticksNearPos += TICK_INTERVAL;
+        world.spawnParticles(new BlockStateParticleEffect(ParticleTypes.BLOCK, state),
+            pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 6, 0.3, 0.3, 0.3, 0.0);
+        villager.swingHand(Hand.MAIN_HAND);
+
+        if (job.ticksNearPos < config.workTicks) return false;
+        return finishRepair(world, config, pos, record);
+    }
+
+    private void giveUp(ServerWorld world, VillagerEntity villager, DamageRecord record) {
+        record.notBeforeTick = world.getTime() + GIVE_UP_COOLDOWN_TICKS;
+        workerCooldowns.put(villager.getUuid(), world.getTime() + GIVE_UP_COOLDOWN_TICKS);
+        markDirty();
+    }
+
+    @Nullable
+    private BlockState pairedStateFor(ServerWorld world, @Nullable BlockPos pairedPos, BlockState state) {
+        if (pairedPos == null) return null;
+        DamageRecord pairedRecord = records.get(pairedPos.asLong());
+        return pairedRecord != null ? readState(world, pairedRecord) : TwoBlockStates.pairedState(state);
+    }
+
+    /// True when the position is settled, placed or dropped as unrepairable.
+    private boolean finishRepair(ServerWorld world, RaidAftermathConfig config, BlockPos pos, DamageRecord record) {
+        if (!isLoaded(world, pos)) return false;
+
+        if (!BlockStates.isFreeForRepair(world.getBlockState(pos))) {
+            dropPairAfterObstruction(world, pos, record);
+            return true;
+        }
+
+        BlockState state = readState(world, record);
+        if (!state.canPlaceAt(world, pos)) {
+            record.notBeforeTick = world.getTime() + GIVE_UP_COOLDOWN_TICKS;
+            markDirty();
+            return true;
+        }
+
+        BlockPos pairedPos = TwoBlockStates.pairedPosition(pos, state);
+        DamageRecord pairedRecord = pairedPos != null ? records.get(pairedPos.asLong()) : null;
+        BlockState pairedState = null;
+
+        if (pairedPos != null && pairedRecord != null) {
+            if (!isLoaded(world, pairedPos)) return false;
+            if (!BlockStates.isFreeForRepair(world.getBlockState(pairedPos))) {
+                records.remove(record.pos);
+                records.remove(pairedRecord.pos);
+                markDirty();
+                return true;
+            }
+            pairedState = readState(world, pairedRecord);
+        } else if (pairedPos != null) {
+            BlockState derived = TwoBlockStates.pairedState(state);
+            if (derived != null) {
+                if (!isLoaded(world, pairedPos)) return false;
+                BlockState currentPaired = world.getBlockState(pairedPos);
+                if (!currentPaired.equals(derived)) {
+                    if (!BlockStates.isFreeForRepair(currentPaired)) {
+                        records.remove(record.pos);
+                        markDirty();
+                        return true;
+                    }
+                    pairedState = derived;
+                }
+            }
+        }
+
+        if (!world.canPlace(state, pos, ShapeContext.absent())) return false;
+        if (pairedState != null && !world.canPlace(pairedState, pairedPos, ShapeContext.absent())) return false;
+
+        if (config.payFromChests && !takePayment(world, pos, record.villageKey, state)) {
+            record.notBeforeTick = world.getTime() + CHEST_MISS_COOLDOWN;
+            markDirty();
+            return true;
+        }
+
+        if (pairedState != null && pairedPos.getY() < pos.getY()) {
+            place(world, pairedPos, pairedState);
+            place(world, pos, state);
+        } else {
+            place(world, pos, state);
+            if (pairedState != null) place(world, pairedPos, pairedState);
+        }
+        records.remove(record.pos);
+        if (pairedRecord != null) records.remove(pairedRecord.pos);
+        markDirty();
+        return true;
+    }
+
+    private void dropPairAfterObstruction(ServerWorld world, BlockPos pos, DamageRecord record) {
+        BlockPos pairedPos = TwoBlockStates.pairedPosition(pos, readState(world, record));
+        records.remove(record.pos);
+        if (pairedPos != null) records.remove(pairedPos.asLong());
+        markDirty();
+    }
+
+    private void place(ServerWorld world, BlockPos pos, BlockState state) {
+        world.setBlockState(pos, state, Block.NOTIFY_ALL);
+        BlockSoundGroup sounds = state.getSoundGroup();
+        world.playSound(null, pos, sounds.getPlaceSound(), SoundCategory.BLOCKS, (sounds.getVolume() + 1.0F) / 2.0F, sounds.getPitch() * 0.8F);
+    }
+
+    private BlockState readState(ServerWorld world, DamageRecord record) {
+        return NbtHelper.toBlockState(world.createCommandRegistryWrapper(RegistryKeys.BLOCK), record.state);
+    }
+
+    private boolean takePayment(ServerWorld world, BlockPos anchorPos, long villageKey, BlockState state) {
+        Item item = state.getBlock().asItem();
+        if (item == Items.AIR) return true;
+        if (takeFromChests(world, chestPositions(world, anchorPos, villageKey), item)) return true;
+        chestCache.remove(villageKey);
+        return takeFromChests(world, chestPositions(world, anchorPos, villageKey), item);
+    }
+
+    private boolean takeFromChests(ServerWorld world, List<BlockPos> chests, Item item) {
+        for (BlockPos chestPos : chests) {
+            if (!isLoaded(world, chestPos)) continue;
+            if (!(world.getBlockEntity(chestPos) instanceof Inventory inventory)) continue;
+            for (int slot = 0; slot < inventory.size(); slot++) {
+                if (inventory.getStack(slot).isOf(item)) {
+                    inventory.removeStack(slot, 1);
+                    inventory.markDirty();
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private List<BlockPos> chestPositions(ServerWorld world, BlockPos anchorPos, long villageKey) {
+        return chestCache.computeIfAbsent(villageKey, key -> VillageLookup.findStart(world, anchorPos)
+            .map(start -> scanChests(world, start))
+            .orElseGet(List::of));
+    }
+
+    private List<BlockPos> scanChests(ServerWorld world, StructureStart start) {
+        List<BlockPos> found = new ArrayList<>();
+        BlockBox box = start.getBoundingBox();
+        int minChunkX = box.getMinX() >> 4;
+        int maxChunkX = box.getMaxX() >> 4;
+        int minChunkZ = box.getMinZ() >> 4;
+        int maxChunkZ = box.getMaxZ() >> 4;
+        for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+            for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+                if (!world.isChunkLoaded(chunkX, chunkZ)) continue;
+                for (Map.Entry<BlockPos, BlockEntity> entry : world.getChunk(chunkX, chunkZ).getBlockEntities().entrySet()) {
+                    BlockEntity blockEntity = entry.getValue();
+                    if ((blockEntity instanceof ChestBlockEntity || blockEntity instanceof BarrelBlockEntity) && box.contains(entry.getKey())) {
+                        found.add(entry.getKey());
+                    }
+                }
+            }
+        }
+        return found;
+    }
+
+    private static boolean isLoaded(ServerWorld world, BlockPos pos) {
+        return world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4);
+    }
+
+    private static boolean isEntitySectionLoaded(ServerWorld world, BlockPos pos) {
+        return world.isChunkLoaded(new ChunkPos(pos).toLong());
+    }
+
+    @Override
+    public NbtCompound writeNbt(NbtCompound nbt) {
+        NbtList list = new NbtList();
+        for (DamageRecord record : records.values()) {
+            NbtCompound entry = new NbtCompound();
+            entry.putLong("pos", record.pos);
+            entry.put("state", record.state);
+            entry.putLong("village", record.villageKey);
+            entry.putInt("house", record.houseId);
+            entry.putLong("not_before", record.notBeforeTick);
+            list.add(entry);
+        }
+        nbt.put("records", list);
+        return nbt;
+    }
+
+    private static RaidAftermathState fromNbt(NbtCompound nbt) {
+        RaidAftermathState state = new RaidAftermathState();
+        for (NbtElement element : nbt.getList("records", NbtElement.COMPOUND_TYPE)) {
+            try {
+                NbtCompound entry = (NbtCompound) element;
+                NbtCompound blockState = entry.getCompound("state");
+                if (NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(), blockState).isAir()) continue;
+                long pos = entry.getLong("pos");
+                state.records.put(pos, new DamageRecord(pos, blockState, entry.getLong("village"), entry.getInt("house"), entry.getLong("not_before")));
+            } catch (RuntimeException e) {
+                RaidAftermath.LOGGER.warn("Dropping unreadable raid_aftermath record: {}", e.getMessage());
+            }
+        }
+        return state;
+    }
+}
