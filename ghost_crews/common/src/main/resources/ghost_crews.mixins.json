@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "package": "com.lion.ghostcrews.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "minVersion": "0.8",
+  "mixins": [
+    "CommandManagerAccessor",
+    "CommandManagerMixin",
+    "LivingEntityMixin",
+    "LootableContainerAccessor",
+    "ServerWorldMixin",
+    "ZombieEntityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

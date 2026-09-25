@@ -1,0 +1,380 @@
+package com.lion.ghostcrews.wreck;
+
+import com.lion.ghostcrews.GhostCrews;
+import com.lion.ghostcrews.access.GhostCrewDrownedAccess;
+import com.lion.ghostcrews.config.GhostCrewsConfig;
+import com.lion.ghostcrews.mixin.LootableContainerAccessor;
+import net.minecraft.block.AbstractSignBlock;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.WallSignBlock;
+import net.minecraft.block.entity.BarrelBlockEntity;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.entity.ChestBlockEntity;
+import net.minecraft.block.entity.LootableContainerBlockEntity;
+import net.minecraft.block.entity.SignBlockEntity;
+import net.minecraft.block.entity.SignText;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.SpawnReason;
+import net.minecraft.entity.mob.DrownedEntity;
+import net.minecraft.entity.mob.ZombieEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.registry.Registry;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.tag.BlockTags;
+import net.minecraft.registry.tag.FluidTags;
+import net.minecraft.registry.tag.TagKey;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.structure.StructureStart;
+import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.BlockBox;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.ChunkSectionPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.gen.structure.Structure;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+
+public final class WreckManager {
+    private static final TagKey<Structure> WRECKS = TagKey.of(RegistryKeys.STRUCTURE,
+            new Identifier(GhostCrews.MOD_ID, "wrecks"));
+
+    private WreckManager() {}
+
+    public static void tick(ServerWorld world) {
+        if (world.getTime() % 100 != 0) return;
+        List<? extends PlayerEntity> players = world.getPlayers();
+        if (players.isEmpty()) return;
+
+        GhostCrewsConfig config = GhostCrewsConfig.get();
+        Predicate<Structure> isWreck = wreckPredicate(world);
+        WreckState state = WreckState.get(world);
+        int chunkRadius = config.activationRange / 16 + 1;
+        Set<Long> processed = new HashSet<>();
+
+        for (PlayerEntity player : players) {
+            if (player.isSpectator()) continue;
+            ChunkPos center = player.getChunkPos();
+            forEachStructureStart(world, center, chunkRadius, isWreck, start -> {
+                long key = ChunkPos.toLong(start.getPos().x, start.getPos().z);
+                if (processed.contains(key)) return;
+                if (distanceSq(start.getBoundingBox(), player.getPos()) > (double) config.activationRange * config.activationRange) {
+                    return;
+                }
+                processed.add(key);
+                process(world, state, config, start, key);
+            });
+        }
+    }
+
+    @Nullable
+    public static StructureStart findNearestWreck(ServerWorld world, Vec3d pos, double range) {
+        Predicate<Structure> isWreck = wreckPredicate(world);
+        ChunkPos center = new ChunkPos(BlockPos.ofFloored(pos));
+        int chunkRadius = (int) (range / 16) + 1;
+        StructureStart[] nearest = new StructureStart[1];
+        double[] nearestDistSq = {Double.MAX_VALUE};
+        forEachStructureStart(world, center, chunkRadius, isWreck, start -> {
+            double distSq = distanceSq(start.getBoundingBox(), pos);
+            if (distSq <= range * range && distSq < nearestDistSq[0]) {
+                nearestDistSq[0] = distSq;
+                nearest[0] = start;
+            }
+        });
+        return nearest[0];
+    }
+
+    public static boolean isContainerFull(ServerWorld world, BlockPos pos) {
+        if (!isChunkLoadedAt(world, pos)) return true;
+        BlockEntity blockEntity = world.getBlockEntity(pos);
+        if (!(blockEntity instanceof LootableContainerBlockEntity container)) return false;
+        LootableContainerAccessor accessor = (LootableContainerAccessor) container;
+        if (accessor.ghostCrews$getLootTableId() != null) return true;
+        return accessor.ghostCrews$getInvStackList().stream().anyMatch(stack -> !stack.isEmpty());
+    }
+
+    public static void onCrewDeath(ServerWorld world, DrownedEntity entity, long wreckKey, int crewIndex,
+                                    boolean killedByPlayer) {
+        WreckState state = WreckState.get(world);
+        WreckRecord record = state.record(wreckKey);
+        CrewMember member = findMember(record, crewIndex);
+        if (member == null) return;
+        if (member.entityUuid != null && !member.entityUuid.equals(entity.getUuid())) return;
+        member.entityUuid = null;
+        member.lastDeathTick = world.getTime();
+        state.markDirty();
+        if (crewIndex != 0 || !killedByPlayer) return;
+
+        WreckIdentity identity = WreckNaming.generate(world.getSeed(), wreckKey);
+        if (!record.logDropped) {
+            record.logDropped = true;
+            state.markDirty();
+            entity.dropStack(WreckItems.logbook(identity));
+        }
+        if (world.getRandom().nextFloat() < GhostCrewsConfig.get().hatChance) {
+            entity.dropStack(WreckItems.captainsHat(identity));
+        }
+    }
+
+    public static void validateCrewMember(ServerWorld world, Entity entity, long wreckKey, int crewIndex) {
+        WreckState state = WreckState.get(world);
+        WreckRecord record = state.record(wreckKey);
+        CrewMember member = findMember(record, crewIndex);
+        boolean stray = record.pacified || member == null || member.entityUuid == null
+                || !member.entityUuid.equals(entity.getUuid());
+        if (stray) {
+            entity.discard();
+            return;
+        }
+        long chunkKey = entity.getChunkPos().toLong();
+        if (member.lastKnownChunk != chunkKey) {
+            member.lastKnownChunk = chunkKey;
+            state.markDirty();
+        }
+    }
+
+    private static void process(ServerWorld world, WreckState state, GhostCrewsConfig config,
+                                 StructureStart start, long key) {
+        BlockBox box = start.getBoundingBox();
+        if (!isBoxLoaded(world, box)) return;
+
+        WreckRecord record = state.record(key);
+        if (!record.chestsScanned) {
+            scanChests(world, box, record);
+            record.chestsScanned = true;
+            state.markDirty();
+        }
+        if (record.crew.isEmpty() && !record.pacified) {
+            WreckIdentity identity = WreckNaming.generate(world.getSeed(), key);
+            for (int i = 0; i < identity.crewSize(); i++) record.crew.add(new CrewMember(i));
+            state.markDirty();
+        }
+        if (record.pacified) return;
+
+        if (!record.chestPositions.isEmpty() && allEmpty(world, record.chestPositions)) {
+            pacify(world, state, record, start, key);
+            return;
+        }
+
+        WreckIdentity identity = WreckNaming.generate(world.getSeed(), key);
+        spawnCrew(world, state, config, record, box, key, identity);
+    }
+
+    private static void scanChests(ServerWorld world, BlockBox box, WreckRecord record) {
+        BlockPos.stream(box).forEach(pos -> {
+            BlockEntity blockEntity = world.getBlockEntity(pos);
+            if (blockEntity instanceof ChestBlockEntity || blockEntity instanceof BarrelBlockEntity) {
+                record.chestPositions.add(pos.asLong());
+            }
+        });
+    }
+
+    private static boolean allEmpty(ServerWorld world, List<Long> positions) {
+        for (long pos : positions) {
+            if (isContainerFull(world, BlockPos.fromLong(pos))) return false;
+        }
+        return true;
+    }
+
+    private static void spawnCrew(ServerWorld world, WreckState state, GhostCrewsConfig config, WreckRecord record,
+                                   BlockBox box, long key, WreckIdentity identity) {
+        for (CrewMember member : record.crew) {
+            if (member.entityUuid != null) {
+                if (world.getEntity(member.entityUuid) == null && world.isChunkLoaded(member.lastKnownChunk)) {
+                    member.entityUuid = null;
+                    member.lastDeathTick = world.getTime();
+                    state.markDirty();
+                }
+                continue;
+            }
+            if (world.getTime() - member.lastDeathTick < config.respawnCooldownTicks) continue;
+
+            BlockPos spawnPos = findSpawnPos(world, box);
+            if (spawnPos == null) continue;
+            DrownedEntity drowned = EntityType.DROWNED.create(world);
+            if (drowned == null) continue;
+            drowned.refreshPositionAndAngles(spawnPos.getX() + 0.5, spawnPos.getY(), spawnPos.getZ() + 0.5,
+                    world.getRandom().nextFloat() * 360.0f, 0.0f);
+            drowned.initialize(world, world.getLocalDifficulty(spawnPos), SpawnReason.EVENT,
+                    new ZombieEntity.ZombieData(false, false), null);
+            drowned.setCanPickUpLoot(false);
+            equip(drowned, member.index, identity);
+            drowned.setPersistent();
+            ((GhostCrewDrownedAccess) drowned).ghostCrews$setWreck(key, member.index);
+            world.spawnEntity(drowned);
+            member.entityUuid = drowned.getUuid();
+            member.lastKnownChunk = ChunkPos.toLong(spawnPos);
+            state.markDirty();
+        }
+    }
+
+    private static void equip(DrownedEntity drowned, int index, WreckIdentity identity) {
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            drowned.equipStack(slot, ItemStack.EMPTY);
+            drowned.setEquipmentDropChance(slot, 0.0f);
+        }
+        if (index == 0) {
+            drowned.equipStack(EquipmentSlot.MAINHAND, new ItemStack(Items.TRIDENT));
+            drowned.equipStack(EquipmentSlot.HEAD, WreckItems.captainCap());
+            drowned.setCustomName(Text.literal("Captain " + identity.captainSurname()));
+        } else if (index == 1) {
+            drowned.equipStack(EquipmentSlot.HEAD, WreckItems.turtleHelmet());
+            drowned.setCustomName(Text.literal("Helmsman " + identity.crewName(index)));
+        } else {
+            drowned.equipStack(EquipmentSlot.HEAD, WreckItems.sailorCap(identity.capColor()));
+            drowned.setCustomName(Text.literal(identity.crewName(index)));
+        }
+    }
+
+    @Nullable
+    private static BlockPos findSpawnPos(ServerWorld world, BlockBox box) {
+        List<BlockPos> candidates = new ArrayList<>();
+        BlockPos.stream(box).forEach(pos -> {
+            if (!isOpen(world, pos) || !isOpen(world, pos.up())) return;
+            if (!world.getBlockState(pos.down()).isSolid()) return;
+            candidates.add(pos.toImmutable());
+        });
+        if (candidates.isEmpty()) return null;
+        int maxY = candidates.stream().mapToInt(BlockPos::getY).max().orElseThrow();
+        List<BlockPos> top = candidates.stream().filter(pos -> pos.getY() >= maxY - 2).toList();
+        return top.get(world.getRandom().nextInt(top.size()));
+    }
+
+    private static boolean isOpen(ServerWorld world, BlockPos pos) {
+        BlockState state = world.getBlockState(pos);
+        return state.isAir() || state.getFluidState().isIn(FluidTags.WATER);
+    }
+
+    private static void pacify(ServerWorld world, WreckState state, WreckRecord record, StructureStart start, long key) {
+        record.pacified = true;
+        for (CrewMember member : record.crew) {
+            if (member.entityUuid == null) continue;
+            Entity entity = world.getEntity(member.entityUuid);
+            if (entity != null) {
+                world.spawnParticles(ParticleTypes.SOUL, entity.getX(), entity.getY() + 1.0, entity.getZ(),
+                        12, 0.3, 0.5, 0.3, 0.02);
+                world.playSound(null, entity.getBlockPos(), SoundEvents.ENTITY_DROWNED_DEATH,
+                        SoundCategory.HOSTILE, 1.0f, 0.5f);
+                entity.discard();
+            }
+            member.entityUuid = null;
+        }
+        placeSign(world, start.getBoundingBox(), WreckNaming.generate(world.getSeed(), key).shipName());
+        state.markDirty();
+    }
+
+    private static void placeSign(ServerWorld world, BlockBox box, String shipName) {
+        BlockPos mast = findMast(world, box);
+        if (mast == null) return;
+        if (!trySign(world, box, mast, shipName, true)) {
+            trySign(world, box, mast, shipName, false);
+        }
+    }
+
+    @Nullable
+    private static BlockPos findMast(ServerWorld world, BlockBox box) {
+        BlockPos mast = null;
+        int topY = Integer.MIN_VALUE;
+        for (BlockPos pos : (Iterable<BlockPos>) BlockPos.stream(box)::iterator) {
+            if (pos.getY() > topY && world.getBlockState(pos).isIn(BlockTags.LOGS)) {
+                mast = pos.toImmutable();
+                topY = pos.getY();
+            }
+        }
+        return mast;
+    }
+
+    private static boolean trySign(ServerWorld world, BlockBox box, BlockPos mast, String shipName, boolean insideOnly) {
+        for (Direction direction : Direction.Type.HORIZONTAL) {
+            BlockPos target = mast.offset(direction);
+            if (insideOnly && !box.contains(target)) continue;
+            if (!isChunkLoadedAt(world, target)) continue;
+            BlockState targetState = world.getBlockState(target);
+            boolean water = targetState.getFluidState().isIn(FluidTags.WATER) && targetState.getFluidState().isStill();
+            if (!targetState.isAir() && !water) continue;
+
+            BlockState signState = Blocks.OAK_WALL_SIGN.getDefaultState()
+                    .with(WallSignBlock.FACING, direction)
+                    .with(AbstractSignBlock.WATERLOGGED, water);
+            world.setBlockState(target, signState, Block.NOTIFY_ALL);
+            if (world.getBlockEntity(target) instanceof SignBlockEntity sign) {
+                sign.setText(new SignText()
+                        .withMessage(0, Text.literal(shipName))
+                        .withMessage(1, Text.literal("at rest")), true);
+                sign.setWaxed(true);
+                sign.markDirty();
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean isChunkLoadedAt(ServerWorld world, BlockPos pos) {
+        return world.isChunkLoaded(ChunkPos.toLong(ChunkSectionPos.getSectionCoord(pos.getX()),
+                ChunkSectionPos.getSectionCoord(pos.getZ())));
+    }
+
+    private static boolean isBoxLoaded(ServerWorld world, BlockBox box) {
+        int minChunkX = ChunkSectionPos.getSectionCoord(box.getMinX());
+        int maxChunkX = ChunkSectionPos.getSectionCoord(box.getMaxX());
+        int minChunkZ = ChunkSectionPos.getSectionCoord(box.getMinZ());
+        int maxChunkZ = ChunkSectionPos.getSectionCoord(box.getMaxZ());
+        for (int x = minChunkX; x <= maxChunkX; x++) {
+            for (int z = minChunkZ; z <= maxChunkZ; z++) {
+                if (!world.isChunkLoaded(ChunkPos.toLong(x, z))) return false;
+            }
+        }
+        return true;
+    }
+
+    private static void forEachStructureStart(ServerWorld world, ChunkPos center, int chunkRadius,
+                                               Predicate<Structure> filter, Consumer<StructureStart> consumer) {
+        for (int dx = -chunkRadius; dx <= chunkRadius; dx++) {
+            for (int dz = -chunkRadius; dz <= chunkRadius; dz++) {
+                long chunkKey = ChunkPos.toLong(center.x + dx, center.z + dz);
+                if (!world.isChunkLoaded(chunkKey)) continue;
+                for (StructureStart start : world.getStructureAccessor().getStructureStarts(new ChunkPos(chunkKey), filter)) {
+                    consumer.accept(start);
+                }
+            }
+        }
+    }
+
+    private static Predicate<Structure> wreckPredicate(ServerWorld world) {
+        Registry<Structure> structures = world.getRegistryManager().get(RegistryKeys.STRUCTURE);
+        return structure -> structures.getEntry(structure).isIn(WRECKS);
+    }
+
+    private static double distanceSq(BlockBox box, Vec3d pos) {
+        double x = MathHelper.clamp(pos.x, box.getMinX(), box.getMaxX());
+        double y = MathHelper.clamp(pos.y, box.getMinY(), box.getMaxY());
+        double z = MathHelper.clamp(pos.z, box.getMinZ(), box.getMaxZ());
+        return pos.squaredDistanceTo(x, y, z);
+    }
+
+    @Nullable
+    private static CrewMember findMember(WreckRecord record, int index) {
+        for (CrewMember member : record.crew) {
+            if (member.index == index) return member;
+        }
+        return null;
+    }
+}

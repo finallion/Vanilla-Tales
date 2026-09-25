@@ -1,0 +1,56 @@
+package com.lion.ghostcrews.mixin;
+
+import com.lion.ghostcrews.access.GhostCrewDrownedAccess;
+import net.minecraft.entity.mob.ZombieEntity;
+import net.minecraft.nbt.NbtCompound;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(ZombieEntity.class)
+public abstract class ZombieEntityMixin implements GhostCrewDrownedAccess {
+    @Unique private boolean ghostCrews$hasWreck;
+    @Unique private long ghostCrews$wreck;
+    @Unique private int ghostCrews$crewIndex;
+
+    @Override
+    public boolean ghostCrews$hasWreck() {
+        return this.ghostCrews$hasWreck;
+    }
+
+    @Override
+    public long ghostCrews$getWreck() {
+        return this.ghostCrews$wreck;
+    }
+
+    @Override
+    public int ghostCrews$getCrewIndex() {
+        return this.ghostCrews$crewIndex;
+    }
+
+    @Override
+    public void ghostCrews$setWreck(long wreck, int crewIndex) {
+        this.ghostCrews$hasWreck = true;
+        this.ghostCrews$wreck = wreck;
+        this.ghostCrews$crewIndex = crewIndex;
+    }
+
+    @Inject(method = "writeCustomDataToNbt", at = @At("TAIL"))
+    private void ghostCrews$writeWreck(NbtCompound nbt, CallbackInfo ci) {
+        if (this.ghostCrews$hasWreck) {
+            nbt.putLong("ghost_crews:wreck", this.ghostCrews$wreck);
+            nbt.putInt("ghost_crews:crew_index", this.ghostCrews$crewIndex);
+        }
+    }
+
+    @Inject(method = "readCustomDataFromNbt", at = @At("TAIL"))
+    private void ghostCrews$readWreck(NbtCompound nbt, CallbackInfo ci) {
+        if (nbt.contains("ghost_crews:wreck")) {
+            this.ghostCrews$hasWreck = true;
+            this.ghostCrews$wreck = nbt.getLong("ghost_crews:wreck");
+            this.ghostCrews$crewIndex = nbt.getInt("ghost_crews:crew_index");
+        }
+    }
+}

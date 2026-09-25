@@ -1,0 +1,47 @@
+package com.lion.ghostcrews.wreck;
+
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtList;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.world.PersistentState;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+public class WreckState extends PersistentState {
+    public static final String ID = "ghost_crews_wrecks";
+
+    private final Map<Long, WreckRecord> wrecks = new LinkedHashMap<>();
+
+    public static WreckState get(ServerWorld world) {
+        return world.getPersistentStateManager().getOrCreate(WreckState::fromNbt, WreckState::new, ID);
+    }
+
+    public WreckRecord record(long key) {
+        return wrecks.computeIfAbsent(key, k -> new WreckRecord());
+    }
+
+    @Override
+    public NbtCompound writeNbt(NbtCompound nbt) {
+        NbtList list = new NbtList();
+        for (Map.Entry<Long, WreckRecord> entry : wrecks.entrySet()) {
+            NbtCompound wreckNbt = new NbtCompound();
+            wreckNbt.putLong("Key", entry.getKey());
+            entry.getValue().writeNbt(wreckNbt);
+            list.add(wreckNbt);
+        }
+        nbt.put("Wrecks", list);
+        return nbt;
+    }
+
+    public static WreckState fromNbt(NbtCompound nbt) {
+        WreckState state = new WreckState();
+        NbtList list = nbt.getList("Wrecks", NbtElement.COMPOUND_TYPE);
+        for (int i = 0; i < list.size(); i++) {
+            NbtCompound wreckNbt = list.getCompound(i);
+            state.wrecks.put(wreckNbt.getLong("Key"), WreckRecord.fromNbt(wreckNbt));
+        }
+        return state;
+    }
+}
