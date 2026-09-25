@@ -1,0 +1,95 @@
+package com.lion.zombiesieges.siege;
+
+import com.lion.zombiesieges.config.ZombieSiegesConfig;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtList;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.world.PersistentState;
+import net.minecraft.world.poi.PointOfInterestStorage;
+import net.minecraft.world.poi.PointOfInterestTypes;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+
+public final class SiegeManager extends PersistentState {
+    public static final String ID = "zombie_sieges";
+    private static final int CENTER_SEARCH_RADIUS = 64;
+    private static final int ORIGIN_DISTANCE = 32;
+    private static final int ORIGIN_ATTEMPTS = 10;
+
+    private final List<Siege> sieges = new ArrayList<>();
+
+    public static SiegeManager get(ServerWorld world) {
+        ServerWorld overworld = world.getServer().getOverworld();
+        return overworld.getPersistentStateManager().getOrCreate(SiegeManager::fromNbt, SiegeManager::new, ID);
+    }
+
+    public void startSiege(ServerWorld overworld, BlockPos center, BlockPos origin) {
+        sieges.add(Siege.start(overworld, center, origin, ZombieSiegesConfig.get()));
+        markDirty();
+    }
+
+    public int stopAll(ServerWorld overworld) {
+        int stopped = sieges.size();
+        for (Siege siege : sieges) siege.forceStop(overworld);
+        sieges.clear();
+        if (stopped > 0) markDirty();
+        return stopped;
+    }
+
+    public static void tickOverworld(ServerWorld overworld) {
+        SiegeManager manager = overworld.getPersistentStateManager().get(SiegeManager::fromNbt, ID);
+        if (manager == null || manager.sieges.isEmpty()) return;
+        manager.tick(overworld);
+    }
+
+    private void tick(ServerWorld overworld) {
+        ZombieSiegesConfig config = ZombieSiegesConfig.get();
+        markDirty();
+        Iterator<Siege> iterator = sieges.iterator();
+        while (iterator.hasNext()) {
+            if (iterator.next().tick(overworld, config)) {
+                iterator.remove();
+            }
+        }
+    }
+
+    public static BlockPos findCenter(ServerWorld overworld, BlockPos anchor) {
+        return overworld.getPointOfInterestStorage()
+                .getNearestPosition(entry -> entry.matchesKey(PointOfInterestTypes.MEETING), anchor,
+                        CENTER_SEARCH_RADIUS, PointOfInterestStorage.OccupationStatus.ANY)
+                .orElse(anchor);
+    }
+
+    public static BlockPos findOrigin(ServerWorld overworld, BlockPos anchor) {
+        for (int i = 0; i < ORIGIN_ATTEMPTS; i++) {
+            float angle = overworld.random.nextFloat() * (float) (Math.PI * 2);
+            int x = anchor.getX() + MathHelper.floor(MathHelper.cos(angle) * ORIGIN_DISTANCE);
+            int z = anchor.getZ() + MathHelper.floor(MathHelper.sin(angle) * ORIGIN_DISTANCE);
+            BlockPos candidate = new BlockPos(x, anchor.getY(), z);
+            if (Siege.hasSpawnVector(overworld, candidate)) return candidate;
+        }
+        return null;
+    }
+
+    @Override
+    public NbtCompound writeNbt(NbtCompound nbt) {
+        NbtList list = new NbtList();
+        for (Siege siege : sieges) list.add(siege.writeNbt(new NbtCompound()));
+        nbt.put("Sieges", list);
+        return nbt;
+    }
+
+    public static SiegeManager fromNbt(NbtCompound nbt) {
+        SiegeManager manager = new SiegeManager();
+        NbtList list = nbt.getList("Sieges", NbtElement.COMPOUND_TYPE);
+        for (int i = 0; i < list.size(); i++) {
+            manager.sieges.add(Siege.fromNbt(list.getCompound(i)));
+        }
+        return manager;
+    }
+}
