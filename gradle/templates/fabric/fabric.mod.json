@@ -9,6 +9,9 @@
   ],
   "license": "CC0-1.0",
   "environment": "*",
+  "mixins": [
+    "${mod_id}.mixins.json"
+  ],
   "entrypoints": {
     "main": [
       "${mod_package}.fabric.${mod_main_class}Fabric"

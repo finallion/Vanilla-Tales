@@ -9,6 +9,12 @@ architectury {
     forge()
 }
 
+loom {
+    forge {
+        mixinConfig "${project.parent.name}.mixins.json"
+    }
+}
+
 configurations {
     common
     shadowCommon
