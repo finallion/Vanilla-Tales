@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "com.lion.golempatrol.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "minVersion": "0.8",
+  "mixins": [
+    "BellBlockMixin",
+    "IronGolemEntityMixin",
+    "MobEntityAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
