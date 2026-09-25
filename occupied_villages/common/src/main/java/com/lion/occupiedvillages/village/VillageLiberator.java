@@ -1,0 +1,100 @@
+package com.lion.occupiedvillages.village;
+
+import net.minecraft.block.Block;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.entity.ChestBlockEntity;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.item.ItemStack;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.text.Text;
+import net.minecraft.util.ItemScatterer;
+import net.minecraft.util.math.BlockPos;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.UUID;
+
+/// Undoes an occupation once every garrison member is gone. Captives free themselves lazily,
+/// on their own next tick or interaction, once their village record reads liberated.
+public final class VillageLiberator {
+    private VillageLiberator() {}
+
+    public static void liberate(ServerWorld world, VillageRecord record) {
+        record.status = VillageStatus.LIBERATED;
+        restorePendingDoors(world, record);
+        grantHeroOfTheVillage(world, record);
+        FireworkFactory.celebrateLiberation(world, record.bellPos, world.getRandom(), 5);
+        spawnSpoilsChests(world, record);
+    }
+
+    public static boolean restorePendingDoors(ServerWorld world, VillageRecord record) {
+        boolean changed = false;
+        Iterator<VillageRecord.DoorRecord> it = record.replacedDoors.iterator();
+        while (it.hasNext()) {
+            VillageRecord.DoorRecord door = it.next();
+            BlockPos lowerPos = BlockPos.fromLong(door.lowerPos);
+            BlockPos upperPos = lowerPos.up();
+            if (!world.getChunkManager().isChunkLoaded(lowerPos.getX() >> 4, lowerPos.getZ() >> 4)) continue;
+
+            if (world.getBlockState(lowerPos).isOf(Blocks.IRON_BARS)) {
+                world.setBlockState(lowerPos, door.lower, Block.NOTIFY_ALL);
+            }
+            if (world.getBlockState(upperPos).isOf(Blocks.IRON_BARS)) {
+                world.setBlockState(upperPos, door.upper, Block.NOTIFY_ALL);
+            }
+            it.remove();
+            changed = true;
+        }
+        return changed;
+    }
+
+    private static void grantHeroOfTheVillage(ServerWorld world, VillageRecord record) {
+        for (UUID uuid : record.contributors) {
+            ServerPlayerEntity player = world.getServer().getPlayerManager().getPlayer(uuid);
+            if (player != null && player.getServerWorld() == world) {
+                player.addStatusEffect(new StatusEffectInstance(StatusEffects.HERO_OF_THE_VILLAGE, 48000, 0));
+            }
+        }
+    }
+
+    private static void spawnSpoilsChests(ServerWorld world, VillageRecord record) {
+        if (record.stash.isEmpty()) return;
+        List<ItemStack> remaining = new ArrayList<>(record.stash);
+        int radius = 1;
+        while (!remaining.isEmpty() && radius <= 8) {
+            BlockPos spot = findFreeSpot(world, record.bellPos, radius);
+            if (spot == null) {
+                radius++;
+                continue;
+            }
+            world.setBlockState(spot, Blocks.CHEST.getDefaultState(), Block.NOTIFY_ALL);
+            if (world.getBlockEntity(spot) instanceof ChestBlockEntity chest) {
+                chest.setCustomName(Text.literal("Spoils"));
+                for (int slot = 0; slot < chest.size() && !remaining.isEmpty(); slot++) {
+                    chest.setStack(slot, remaining.remove(0));
+                }
+                chest.markDirty();
+            }
+            radius++;
+        }
+        for (ItemStack stack : remaining) {
+            ItemScatterer.spawn(world, record.bellPos.getX() + 0.5, record.bellPos.getY() + 1, record.bellPos.getZ() + 0.5, stack);
+        }
+        record.stash.clear();
+    }
+
+    private static BlockPos findFreeSpot(ServerWorld world, BlockPos center, int radius) {
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                BlockPos pos = center.add(dx, 0, dz);
+                if (!world.getChunkManager().isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) continue;
+                if (world.getBlockState(pos).isAir() && world.getBlockState(pos.up()).isAir()) return pos;
+            }
+        }
+        return null;
+    }
+}

@@ -1,0 +1,46 @@
+package com.lion.occupiedvillages.mixin;
+
+import com.lion.occupiedvillages.access.StructureStartMark;
+import com.lion.occupiedvillages.config.OccupiedVillagesConfig;
+import net.minecraft.registry.DynamicRegistryManager;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.registry.tag.StructureTags;
+import net.minecraft.structure.StructureStart;
+import net.minecraft.structure.StructureTemplateManager;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.random.Random;
+import net.minecraft.world.HeightLimitView;
+import net.minecraft.world.biome.Biome;
+import net.minecraft.world.biome.source.BiomeSource;
+import net.minecraft.world.gen.chunk.ChunkGenerator;
+import net.minecraft.world.gen.noise.NoiseConfig;
+import net.minecraft.world.gen.structure.Structure;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import java.util.function.Predicate;
+
+/// Rolls the occupation once, when a village structure start is created.
+@Mixin(Structure.class)
+public abstract class StructureMixin {
+
+    @Inject(method = "createStructureStart", at = @At("RETURN"))
+    private void occupiedVillages$rollOccupation(
+        DynamicRegistryManager registryManager, ChunkGenerator chunkGenerator, BiomeSource biomeSource, NoiseConfig noiseConfig,
+        StructureTemplateManager structureTemplateManager, long seed, ChunkPos chunkPos, int references, HeightLimitView world,
+        Predicate<RegistryEntry<Biome>> validBiomes, CallbackInfoReturnable<StructureStart> cir
+    ) {
+        StructureStart start = cir.getReturnValue();
+        if (start == null || !start.hasChildren()) return;
+
+        Structure self = (Structure) (Object) this;
+        if (!registryManager.get(RegistryKeys.STRUCTURE).getEntry(self).isIn(StructureTags.VILLAGE)) return;
+
+        long hash = seed ^ chunkPos.toLong() * 0x9E3779B97F4A7C15L;
+        boolean occupied = Random.create(hash).nextFloat() < OccupiedVillagesConfig.get().occupiedChance;
+        ((StructureStartMark) (Object) start).occupiedVillages$setMarked(occupied);
+    }
+}

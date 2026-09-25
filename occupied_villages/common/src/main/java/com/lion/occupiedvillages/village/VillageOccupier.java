@@ -1,0 +1,369 @@
+package com.lion.occupiedvillages.village;
+
+import com.lion.occupiedvillages.access.CaptiveMark;
+import com.lion.occupiedvillages.access.GarrisonMark;
+import com.lion.occupiedvillages.config.OccupiedVillagesConfig;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.DoorBlock;
+import net.minecraft.block.entity.LootableContainerBlockEntity;
+import net.minecraft.block.enums.DoubleBlockHalf;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.SpawnReason;
+import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.passive.IronGolemEntity;
+import net.minecraft.entity.passive.VillagerEntity;
+import net.minecraft.entity.raid.RaiderEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.network.packet.s2c.play.PlaySoundS2CPacket;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.tag.BlockTags;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.structure.StructurePiece;
+import net.minecraft.structure.StructureStart;
+import net.minecraft.text.Text;
+import net.minecraft.util.math.BlockBox;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.random.Random;
+import net.minecraft.village.raid.Raid;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.Heightmap;
+import net.minecraft.world.poi.PointOfInterestStorage;
+import net.minecraft.world.poi.PointOfInterestTypes;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+public final class VillageOccupier {
+    private VillageOccupier() {}
+
+    public static void occupy(ServerWorld world, VillageState state, long key, StructureStart start, OccupiedVillagesConfig config) {
+        if (state.isKnown(key)) return;
+
+        BlockBox box = start.getBoundingBox();
+        VillageRecord record = new VillageRecord();
+        record.bellPos = findBell(world, box);
+
+        markCaptivesAndPrisons(world, box, start, record, key);
+        removeGolems(world, box);
+        lootChests(world, start.getChildren(), record);
+        spawnGarrison(world, record, key, box, config);
+
+        state.put(key, record);
+    }
+
+    public static int reinforce(ServerWorld world, VillageRecord record, long key, OccupiedVillagesConfig config) {
+        int amount = (int) Math.ceil(record.initialGarrison / 2.0);
+        BlockPos nearestPlayer = nearestPlayerPos(world, record.bellPos);
+        BlockPos edge = farthestEdgePoint(record.perimeterMin, record.perimeterMax, nearestPlayer);
+        List<EntityType<?>> pool = garrisonPool(world);
+        Random random = world.getRandom();
+        int spawned = 0;
+
+        for (int i = 0; i < amount; i++) {
+            BlockPos pos = randomSurfacePos(world, edge, 8, random);
+            if (pos == null) continue;
+            if (spawnGarrisonMember(world, pool.get(random.nextInt(pool.size())), pos, key, GarrisonRole.GUARD,
+                record.perimeterMin, record.perimeterMax, record)) {
+                spawned++;
+            }
+        }
+        if (spawned > 0) {
+            record.totalGarrisonSpawned += spawned;
+            playRaidHorn(world, record.bellPos, config.activationRange);
+        }
+        return spawned;
+    }
+
+    /// Flags garrison members missing right when Peaceful ends.
+    public static void markMissingAsPending(ServerWorld world, VillageRecord record) {
+        for (VillageRecord.GarrisonMember member : record.garrison) {
+            if (!member.pending && world.getEntity(member.uuid) == null) {
+                member.pending = true;
+            }
+        }
+    }
+
+    /// Resolves pending members once their last-known neighbourhood loads, never forcing a chunk load itself.
+    public static boolean resolvePendingGarrison(ServerWorld world, VillageRecord record, long key) {
+        Random random = world.getRandom();
+        List<EntityType<?>> pool = null;
+        boolean changed = false;
+
+        for (VillageRecord.GarrisonMember member : record.garrison) {
+            if (!member.pending) continue;
+            if (!VillageState.neighborhoodLoaded(world, member.lastPos)) continue;
+
+            if (world.getEntity(member.uuid) != null) {
+                member.pending = false;
+                changed = true;
+                continue;
+            }
+
+            if (member.role == GarrisonRole.LEADER) {
+                RaiderEntity leader = trySpawnLeader(world, member.post);
+                if (leader == null) continue;
+                ((GarrisonMark) leader).occupiedVillages$setGarrison(key, member.post, GarrisonRole.LEADER, record.perimeterMin, record.perimeterMax);
+                member.uuid = leader.getUuid();
+                member.lastPos = leader.getBlockPos();
+                member.pending = false;
+                changed = true;
+                continue;
+            }
+
+            if (pool == null) pool = garrisonPool(world);
+            BlockPos pos = randomSurfacePos(world, member.post, 8, random);
+            if (pos == null) continue;
+            Entity spawned = pool.get(random.nextInt(pool.size())).spawn(world, pos, SpawnReason.EVENT);
+            if (!(spawned instanceof RaiderEntity raider)) continue;
+            raider.setPersistent();
+            ((GarrisonMark) raider).occupiedVillages$setGarrison(key, member.post, member.role, record.perimeterMin, record.perimeterMax);
+            member.uuid = raider.getUuid();
+            member.lastPos = raider.getBlockPos();
+            member.pending = false;
+            changed = true;
+        }
+        return changed;
+    }
+
+    public static void playRaidHorn(ServerWorld world, BlockPos pos, double range) {
+        for (ServerPlayerEntity player : world.getPlayers()) {
+            if (!pos.isWithinDistance(player.getBlockPos(), range)) continue;
+            player.networkHandler.sendPacket(new PlaySoundS2CPacket(SoundEvents.EVENT_RAID_HORN, SoundCategory.HOSTILE,
+                pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 64.0f, 1.0f, world.getRandom().nextLong()));
+        }
+    }
+
+    private static BlockPos findBell(ServerWorld world, BlockBox box) {
+        BlockPos center = box.getCenter();
+        int radius = Math.max(box.getMaxX() - box.getMinX(), box.getMaxZ() - box.getMinZ()) / 2 + 8;
+        Optional<BlockPos> bell = world.getPointOfInterestStorage().getNearestPosition(
+            entry -> entry.matchesKey(PointOfInterestTypes.MEETING), center, radius, PointOfInterestStorage.OccupationStatus.ANY);
+        if (bell.isPresent() && box.contains(bell.get())) return bell.get();
+        int surfaceY = world.getTopY(Heightmap.Type.MOTION_BLOCKING, center.getX(), center.getZ());
+        return new BlockPos(center.getX(), surfaceY, center.getZ());
+    }
+
+    private static void markCaptivesAndPrisons(ServerWorld world, BlockBox box, StructureStart start, VillageRecord record, long key) {
+        Box searchBox = toBox(box);
+        List<MobEntity> captives = world.getEntitiesByClass(MobEntity.class, searchBox,
+            entity -> box.contains(entity.getBlockPos()) && Registries.ENTITY_TYPE.getEntry(entity.getType()).isIn(GarrisonTags.CAPTIVES));
+
+        Map<StructurePiece, List<MobEntity>> byPiece = new LinkedHashMap<>();
+        List<MobEntity> withoutPiece = new ArrayList<>();
+        for (MobEntity captive : captives) {
+            ((CaptiveMark) captive).occupiedVillages$setCaptiveVillage(key);
+            record.captives.add(captive.getUuid());
+            if (!(captive instanceof VillagerEntity)) {
+                captive.setAiDisabled(true);
+            }
+            StructurePiece piece = findPiece(start, captive.getBlockPos());
+            if (piece != null) {
+                byPiece.computeIfAbsent(piece, p -> new ArrayList<>()).add(captive);
+            } else {
+                withoutPiece.add(captive);
+            }
+        }
+
+        List<StructurePiece> barredPieces = new ArrayList<>();
+        for (StructurePiece piece : byPiece.keySet()) {
+            if (replaceDoorsInPiece(world, piece.getBoundingBox(), record) > 0) {
+                barredPieces.add(piece);
+            }
+        }
+
+        for (Map.Entry<StructurePiece, List<MobEntity>> entry : byPiece.entrySet()) {
+            if (barredPieces.contains(entry.getKey())) continue;
+            for (MobEntity captive : entry.getValue()) {
+                relocateCaptive(world, captive, barredPieces);
+            }
+        }
+        for (MobEntity captive : withoutPiece) {
+            relocateCaptive(world, captive, barredPieces);
+        }
+    }
+
+    private static StructurePiece findPiece(StructureStart start, BlockPos pos) {
+        for (StructurePiece piece : start.getChildren()) {
+            if (piece.getBoundingBox().contains(pos)) return piece;
+        }
+        return null;
+    }
+
+    private static int replaceDoorsInPiece(ServerWorld world, BlockBox box, VillageRecord record) {
+        int count = 0;
+        for (BlockPos pos : BlockPos.iterate(
+            new BlockPos(box.getMinX(), box.getMinY(), box.getMinZ()), new BlockPos(box.getMaxX(), box.getMaxY(), box.getMaxZ()))) {
+            BlockState state = world.getBlockState(pos);
+            if (!state.isIn(BlockTags.WOODEN_DOORS) || !state.contains(DoorBlock.HALF)
+                || state.get(DoorBlock.HALF) != DoubleBlockHalf.LOWER) continue;
+
+            BlockPos upperPos = pos.up();
+            BlockState upperState = world.getBlockState(upperPos);
+            record.replacedDoors.add(new VillageRecord.DoorRecord(pos.asLong(), state, upperState));
+
+            world.setBlockState(pos, Blocks.IRON_BARS.getDefaultState(), Block.NOTIFY_ALL);
+            world.setBlockState(upperPos, Blocks.IRON_BARS.getDefaultState(), Block.NOTIFY_ALL);
+            world.setBlockState(pos, Block.postProcessState(world.getBlockState(pos), world, pos), Block.NOTIFY_ALL);
+            world.setBlockState(upperPos, Block.postProcessState(world.getBlockState(upperPos), world, upperPos), Block.NOTIFY_ALL);
+            count++;
+        }
+        return count;
+    }
+
+    private static void relocateCaptive(ServerWorld world, MobEntity captive, List<StructurePiece> barredPieces) {
+        for (StructurePiece piece : barredPieces) {
+            BlockBox box = piece.getBoundingBox();
+            int radius = Math.max(box.getMaxX() - box.getMinX(), box.getMaxZ() - box.getMinZ()) / 2 + 4;
+            Optional<BlockPos> bed = world.getPointOfInterestStorage().getPosition(
+                entry -> entry.matchesKey(PointOfInterestTypes.HOME),
+                box::contains,
+                PointOfInterestStorage.OccupationStatus.ANY,
+                box.getCenter(),
+                radius,
+                world.getRandom());
+            if (bed.isPresent()) {
+                BlockPos p = bed.get();
+                captive.refreshPositionAndAngles(p.getX() + 0.5, p.getY() + 1, p.getZ() + 0.5, captive.getYaw(), captive.getPitch());
+                return;
+            }
+        }
+    }
+
+    private static void removeGolems(ServerWorld world, BlockBox box) {
+        for (IronGolemEntity golem : world.getEntitiesByClass(IronGolemEntity.class, toBox(box), entity -> true)) {
+            golem.discard();
+        }
+    }
+
+    private static void lootChests(ServerWorld world, List<StructurePiece> pieces, VillageRecord record) {
+        for (StructurePiece piece : pieces) {
+            BlockBox box = piece.getBoundingBox();
+            for (BlockPos pos : BlockPos.iterate(
+                new BlockPos(box.getMinX(), box.getMinY(), box.getMinZ()), new BlockPos(box.getMaxX(), box.getMaxY(), box.getMaxZ()))) {
+                if (!(world.getBlockEntity(pos) instanceof LootableContainerBlockEntity container)) continue;
+                container.checkLootInteraction(null);
+                for (int i = 0; i < container.size(); i++) {
+                    ItemStack stack = container.getStack(i);
+                    if (!stack.isEmpty()) {
+                        record.stash.add(stack.copy());
+                        container.setStack(i, ItemStack.EMPTY);
+                    }
+                }
+                container.markDirty();
+            }
+        }
+    }
+
+    private static void spawnGarrison(ServerWorld world, VillageRecord record, long key, BlockBox box, OccupiedVillagesConfig config) {
+        record.perimeterMin = new BlockPos(box.getMinX(), box.getMinY(), box.getMinZ());
+        record.perimeterMax = new BlockPos(box.getMaxX(), box.getMaxY(), box.getMaxZ());
+
+        Random random = world.getRandom();
+        int count = config.garrisonMin + random.nextInt(config.garrisonMax - config.garrisonMin + 1);
+        record.initialGarrison = count;
+        int patrolCount = count / 3;
+        List<EntityType<?>> pool = garrisonPool(world);
+        int spawned = 0;
+
+        for (int i = 0; i < count; i++) {
+            BlockPos pos = randomSurfacePos(world, record.bellPos, 24, random);
+            if (pos == null) continue;
+            GarrisonRole role = i < patrolCount ? GarrisonRole.PATROL : GarrisonRole.GUARD;
+            if (spawnGarrisonMember(world, pool.get(random.nextInt(pool.size())), pos, key, role, record.perimeterMin, record.perimeterMax, record)) {
+                spawned++;
+            }
+        }
+
+        RaiderEntity leader = trySpawnLeader(world, record.bellPos);
+        if (leader != null) {
+            ((GarrisonMark) leader).occupiedVillages$setGarrison(key, record.bellPos, GarrisonRole.LEADER, record.perimeterMin, record.perimeterMax);
+            record.garrison.add(new VillageRecord.GarrisonMember(leader.getUuid(), leader.getBlockPos(), record.bellPos, GarrisonRole.LEADER));
+            spawned++;
+        }
+        record.totalGarrisonSpawned = spawned;
+    }
+
+    private static RaiderEntity trySpawnLeader(ServerWorld world, BlockPos anchor) {
+        BlockPos pos = randomSurfacePos(world, anchor, 4, world.getRandom());
+        if (pos == null) return null;
+        Entity leaderEntity = EntityType.PILLAGER.spawn(world, pos, SpawnReason.EVENT);
+        if (!(leaderEntity instanceof RaiderEntity leader)) return null;
+        leader.setPersistent();
+        leader.setCustomName(Text.literal("Garrison Captain"));
+        leader.setCustomNameVisible(true);
+        leader.equipStack(EquipmentSlot.HEAD, Raid.getOminousBanner());
+        leader.setEquipmentDropChance(EquipmentSlot.HEAD, 0.0f);
+        leader.setPatrolLeader(false);
+        return leader;
+    }
+
+    private static boolean spawnGarrisonMember(ServerWorld world, EntityType<?> type, BlockPos pos, long key, GarrisonRole role,
+                                                BlockPos perimeterMin, BlockPos perimeterMax, VillageRecord record) {
+        Entity spawned = type.spawn(world, pos, SpawnReason.EVENT);
+        if (!(spawned instanceof RaiderEntity raider)) return false;
+        raider.setPersistent();
+        ((GarrisonMark) raider).occupiedVillages$setGarrison(key, raider.getBlockPos(), role, perimeterMin, perimeterMax);
+        record.garrison.add(new VillageRecord.GarrisonMember(raider.getUuid(), raider.getBlockPos(), raider.getBlockPos(), role));
+        return true;
+    }
+
+    private static List<EntityType<?>> garrisonPool(ServerWorld world) {
+        List<EntityType<?>> pool = new ArrayList<>();
+        Registries.ENTITY_TYPE.getEntryList(GarrisonTags.GARRISON).ifPresent(list -> list.forEach(entry -> pool.add(entry.value())));
+        if (world.getDifficulty() == Difficulty.HARD) {
+            Registries.ENTITY_TYPE.getEntryList(GarrisonTags.GARRISON_HARD).ifPresent(list -> list.forEach(entry -> pool.add(entry.value())));
+        }
+        if (pool.isEmpty()) pool.add(EntityType.PILLAGER);
+        return pool;
+    }
+
+    private static BlockPos randomSurfacePos(ServerWorld world, BlockPos center, int radius, Random random) {
+        for (int attempt = 0; attempt < 10; attempt++) {
+            int x = center.getX() + random.nextBetween(-radius, radius);
+            int z = center.getZ() + random.nextBetween(-radius, radius);
+            if (!world.getChunkManager().isChunkLoaded(x >> 4, z >> 4)) continue;
+            int y = world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z);
+            return new BlockPos(x, y, z);
+        }
+        return null;
+    }
+
+    private static BlockPos nearestPlayerPos(ServerWorld world, BlockPos pos) {
+        var player = world.getClosestPlayer(pos.getX(), pos.getY(), pos.getZ(), -1.0, false);
+        return player != null ? player.getBlockPos() : pos;
+    }
+
+    private static BlockPos farthestEdgePoint(BlockPos min, BlockPos max, BlockPos from) {
+        BlockPos[] candidates = {
+            new BlockPos((min.getX() + max.getX()) / 2, min.getY(), min.getZ()),
+            new BlockPos((min.getX() + max.getX()) / 2, min.getY(), max.getZ()),
+            new BlockPos(min.getX(), min.getY(), (min.getZ() + max.getZ()) / 2),
+            new BlockPos(max.getX(), min.getY(), (min.getZ() + max.getZ()) / 2)
+        };
+        BlockPos best = candidates[0];
+        double bestDistance = -1.0;
+        for (BlockPos candidate : candidates) {
+            double distance = candidate.getSquaredDistance(from);
+            if (distance > bestDistance) {
+                bestDistance = distance;
+                best = candidate;
+            }
+        }
+        return best;
+    }
+
+    private static Box toBox(BlockBox box) {
+        return new Box(box.getMinX(), box.getMinY(), box.getMinZ(), box.getMaxX() + 1, box.getMaxY() + 1, box.getMaxZ() + 1);
+    }
+}

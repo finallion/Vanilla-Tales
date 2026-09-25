@@ -1,0 +1,24 @@
+{
+  "required": true,
+  "package": "com.lion.occupiedvillages.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "minVersion": "0.8",
+  "mixins": [
+    "CommandManagerMixin",
+    "LivingEntityCanTargetMixin",
+    "LivingEntityDamageMixin",
+    "MobEntityAccessor",
+    "MobEntityCaptiveMixin",
+    "MobEntitySetTargetMixin",
+    "RaiderEntityGarrisonMixin",
+    "ServerPlayerEntityDeathMixin",
+    "ServerWorldTickMixin",
+    "StructureMixin",
+    "StructureStartMixin",
+    "VillagerEntityInteractMixin",
+    "VillagerEntitySummonGolemMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
