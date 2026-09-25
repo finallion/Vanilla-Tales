@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "package": "com.lion.bondedpairs.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "minVersion": "0.8",
+  "mixins": [
+    "CommandManagerMixin",
+    "LivingEntityMixin",
+    "MobEntityMixin",
+    "SpawnHelperMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
