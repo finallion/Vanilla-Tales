@@ -1,0 +1,63 @@
+package com.lion.sherdstories.story;
+
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtList;
+import org.jetbrains.annotations.Nullable;
+
+/// The four sherd finds carried by a pot, in the vanilla side order back, left, right, front.
+public final class PotFinds {
+    public static final String NBT_KEY = "sherd_stories:finds";
+
+    private PotFinds() {}
+
+    public static NbtList empty() {
+        NbtList list = new NbtList();
+        for (int i = 0; i < 4; i++) list.add(new NbtCompound());
+        return list;
+    }
+
+    public static NbtList fromIngredients(ItemStack back, ItemStack left, ItemStack right, ItemStack front) {
+        NbtList list = new NbtList();
+        for (ItemStack ingredient : new ItemStack[] {back, left, right, front}) {
+            NbtCompound find = SherdFind.read(ingredient);
+            list.add(find != null ? find.copy() : new NbtCompound());
+        }
+        return list;
+    }
+
+    public static NbtList read(@Nullable NbtCompound root) {
+        if (root != null && root.contains(NBT_KEY, NbtElement.LIST_TYPE)) {
+            NbtList list = root.getList(NBT_KEY, NbtElement.COMPOUND_TYPE);
+            if (list.size() == 4) return list.copy();
+        }
+        return empty();
+    }
+
+    public static void write(NbtCompound root, NbtList finds) {
+        if (isAllEmpty(finds)) {
+            root.remove(NBT_KEY);
+        } else {
+            root.put(NBT_KEY, finds.copy());
+        }
+    }
+
+    public static boolean isAllEmpty(NbtList finds) {
+        for (int i = 0; i < finds.size(); i++) {
+            if (!finds.getCompound(i).isEmpty()) return false;
+        }
+        return true;
+    }
+
+    public static boolean isComplete(NbtList finds) {
+        if (finds.size() != 4) return false;
+        NbtCompound first = finds.getCompound(0);
+        if (!SherdFind.isValid(first)) return false;
+        for (int i = 1; i < 4; i++) {
+            NbtCompound find = finds.getCompound(i);
+            if (!SherdFind.isValid(find) || !SherdFind.sameOrigin(first, find)) return false;
+        }
+        return true;
+    }
+}

@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "package": "com.lion.sherdstories.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "minVersion": "0.8",
+  "mixins": [
+    "AbstractBlockMixin",
+    "BrushableBlockEntityMixin",
+    "CraftingDecoratedPotRecipeMixin",
+    "DecoratedPotBlockEntityMixin",
+    "DecoratedPotBlockMixin",
+    "ItemStackMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
