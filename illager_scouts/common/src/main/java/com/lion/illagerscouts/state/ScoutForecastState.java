@@ -1,0 +1,94 @@
+package com.lion.illagerscouts.state;
+
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtHelper;
+import net.minecraft.nbt.NbtList;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.world.PersistentState;
+
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.UUID;
+
+/// Keyed by bell position, so a village holds at most one forecast.
+public final class ScoutForecastState extends PersistentState {
+    public static final String ID = "illager_scouts";
+
+    private final Map<Long, Forecast> forecasts = new HashMap<>();
+
+    public record Forecast(long dueTick, UUID scoutUuid, long scoutPost) {}
+
+    public static ScoutForecastState get(ServerWorld world) {
+        return world.getServer().getOverworld().getPersistentStateManager()
+                .getOrCreate(ScoutForecastState::fromNbt, ScoutForecastState::new, ID);
+    }
+
+    public boolean has(long bellPos) {
+        return forecasts.containsKey(bellPos);
+    }
+
+    public Forecast get(long bellPos) {
+        return forecasts.get(bellPos);
+    }
+
+    public void put(long bellPos, Forecast forecast) {
+        forecasts.put(bellPos, forecast);
+        markDirty();
+    }
+
+    public void remove(long bellPos) {
+        if (forecasts.remove(bellPos) != null) {
+            markDirty();
+        }
+    }
+
+    public void removeForScout(UUID scoutUuid) {
+        Iterator<Map.Entry<Long, Forecast>> iterator = forecasts.entrySet().iterator();
+        while (iterator.hasNext()) {
+            if (iterator.next().getValue().scoutUuid().equals(scoutUuid)) {
+                iterator.remove();
+                markDirty();
+            }
+        }
+    }
+
+    public Map<Long, Forecast> snapshot() {
+        return Map.copyOf(forecasts);
+    }
+
+    private static ScoutForecastState fromNbt(NbtCompound nbt) {
+        ScoutForecastState state = new ScoutForecastState();
+        NbtList list = nbt.getList("Forecasts", NbtElement.COMPOUND_TYPE);
+        for (int i = 0; i < list.size(); i++) {
+            NbtCompound entry = list.getCompound(i);
+            if (!entry.contains("Bell") || !entry.contains("Due") || !entry.contains("ScoutUuid") || !entry.contains("Post")) {
+                continue;
+            }
+            UUID scoutUuid;
+            try {
+                scoutUuid = NbtHelper.toUuid(entry.get("ScoutUuid"));
+            } catch (RuntimeException e) {
+                continue;
+            }
+            state.forecasts.put(entry.getLong("Bell"), new Forecast(entry.getLong("Due"), scoutUuid, entry.getLong("Post")));
+        }
+        return state;
+    }
+
+    @Override
+    public NbtCompound writeNbt(NbtCompound nbt) {
+        NbtList list = new NbtList();
+        for (Map.Entry<Long, Forecast> entry : forecasts.entrySet()) {
+            NbtCompound entryNbt = new NbtCompound();
+            entryNbt.putLong("Bell", entry.getKey());
+            entryNbt.putLong("Due", entry.getValue().dueTick());
+            entryNbt.put("ScoutUuid", NbtHelper.fromUuid(entry.getValue().scoutUuid()));
+            entryNbt.putLong("Post", entry.getValue().scoutPost());
+            list.add(entryNbt);
+        }
+        nbt.put("Forecasts", list);
+        return nbt;
+    }
+}

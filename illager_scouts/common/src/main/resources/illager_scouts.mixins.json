@@ -1,0 +1,19 @@
+{
+  "required": true,
+  "package": "com.lion.illagerscouts.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "minVersion": "0.8",
+  "mixins": [
+    "CommandManagerMixin",
+    "LivingEntityMixin",
+    "MobEntityAccessor",
+    "MobEntityMixin",
+    "PatrolSpawnerMixin",
+    "PillagerEntityMixin",
+    "RaiderEntityMixin",
+    "ServerWorldTickMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
