@@ -1,0 +1,6 @@
+{
+  "zombie_sieges.bossbar.siege": "Zombie-Belagerung: Welle %s/%s",
+  "zombie_sieges.message.siege_won": "Das Dorf hat gehalten. Die Belagerung ist vorbei.",
+  "zombie_sieges.advancement.hold_the_line.title": "Halte die Stellung",
+  "zombie_sieges.advancement.hold_the_line.description": "Verteidige ein Dorf gegen eine Zombie-Belagerung, bis kein Zombie mehr übrig ist"
+}

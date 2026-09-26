@@ -5,10 +5,12 @@
       "item": "minecraft:shield"
     },
     "title": {
-      "text": "Hold the Line"
+      "translate": "zombie_sieges.advancement.hold_the_line.title",
+      "fallback": "Hold the Line"
     },
     "description": {
-      "text": "Defend a village against a zombie siege until every zombie is gone"
+      "translate": "zombie_sieges.advancement.hold_the_line.description",
+      "fallback": "Defend a village against a zombie siege until every zombie is gone"
     },
     "frame": "task",
     "show_toast": true,

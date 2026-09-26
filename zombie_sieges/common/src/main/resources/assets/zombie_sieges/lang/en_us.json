@@ -1,1 +1,6 @@
-{}
+{
+  "zombie_sieges.bossbar.siege": "Zombie Siege: wave %s/%s",
+  "zombie_sieges.message.siege_won": "The village held. The siege is over.",
+  "zombie_sieges.advancement.hold_the_line.title": "Hold the Line",
+  "zombie_sieges.advancement.hold_the_line.description": "Defend a village against a zombie siege until every zombie is gone"
+}

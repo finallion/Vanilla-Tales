@@ -262,7 +262,8 @@ final class Siege {
 
     private Text waveTitle() {
         int shown = Math.min(waveIndex + 1, wavesTotal);
-        return Text.literal("Zombie Siege: wave " + shown + "/" + wavesTotal);
+        return Text.translatableWithFallback("zombie_sieges.bossbar.siege",
+                "Zombie Siege: wave %s/%s", shown, wavesTotal);
     }
 
     private void cleanupBossBar() {
@@ -284,7 +285,8 @@ final class Siege {
                 Block.dropStack(world, dropPos, stack);
             }
             ExperienceOrbEntity.spawn(world, Vec3d.ofCenter(dropPos), config.xpPerPlayer);
-            player.sendMessage(Text.literal("The village held. The siege is over."), false);
+            player.sendMessage(Text.translatableWithFallback("zombie_sieges.message.siege_won",
+                    "The village held. The siege is over."), false);
             Advancements.grant(player, "hold_the_line");
         }
     }
