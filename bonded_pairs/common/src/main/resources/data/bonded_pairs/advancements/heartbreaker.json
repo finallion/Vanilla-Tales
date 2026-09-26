@@ -5,10 +5,12 @@
       "item": "minecraft:name_tag"
     },
     "title": {
-      "text": "Heartbreaker"
+      "translate": "bonded_pairs.advancement.heartbreaker.title",
+      "fallback": "Heartbreaker"
     },
     "description": {
-      "text": "Kill both mobs of a bonded pair"
+      "translate": "bonded_pairs.advancement.heartbreaker.description",
+      "fallback": "Kill both mobs of a bonded pair"
     },
     "frame": "task",
     "show_toast": true,

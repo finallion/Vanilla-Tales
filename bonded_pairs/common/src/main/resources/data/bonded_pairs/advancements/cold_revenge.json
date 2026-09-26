@@ -5,10 +5,12 @@
       "item": "minecraft:shield"
     },
     "title": {
-      "text": "Cold Revenge"
+      "translate": "bonded_pairs.advancement.cold_revenge.title",
+      "fallback": "Cold Revenge"
     },
     "description": {
-      "text": "Kill a bonded mob while its vengeance lasts"
+      "translate": "bonded_pairs.advancement.cold_revenge.description",
+      "fallback": "Kill a bonded mob while its vengeance lasts"
     },
     "frame": "goal",
     "show_toast": true,

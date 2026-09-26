@@ -5,10 +5,12 @@
       "item": "minecraft:arrow"
     },
     "title": {
-      "text": "Friendly Fire"
+      "translate": "bonded_pairs.advancement.friendly_fire.title",
+      "fallback": "Friendly Fire"
     },
     "description": {
-      "text": "Make a bonded mob kill its own partner"
+      "translate": "bonded_pairs.advancement.friendly_fire.description",
+      "fallback": "Make a bonded mob kill its own partner"
     },
     "frame": "task",
     "show_toast": true,

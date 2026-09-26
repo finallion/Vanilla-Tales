@@ -1,0 +1,10 @@
+{
+  "bonded_pairs.advancement.friendly_fire.title": "Eigenbeschuss",
+  "bonded_pairs.advancement.friendly_fire.description": "Lass einen gebundenen Mob seinen eigenen Partner töten",
+  "bonded_pairs.advancement.heartbreaker.title": "Herzensbrecher",
+  "bonded_pairs.advancement.heartbreaker.description": "Töte beide Mobs eines gebundenen Paares",
+  "bonded_pairs.advancement.two_birds.title": "Zwei Fliegen mit einem Schwert",
+  "bonded_pairs.advancement.two_birds.description": "Töte beide Mobs eines gebundenen Paares mit einem einzigen Treffer",
+  "bonded_pairs.advancement.cold_revenge.title": "Kalte Rache",
+  "bonded_pairs.advancement.cold_revenge.description": "Töte einen gebundenen Mob, während seine Rache noch andauert"
+}

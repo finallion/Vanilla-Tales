@@ -5,10 +5,12 @@
       "item": "minecraft:iron_sword"
     },
     "title": {
-      "text": "Two Birds, One Sword"
+      "translate": "bonded_pairs.advancement.two_birds.title",
+      "fallback": "Two Birds, One Sword"
     },
     "description": {
-      "text": "Kill both mobs of a bonded pair with a single hit"
+      "translate": "bonded_pairs.advancement.two_birds.description",
+      "fallback": "Kill both mobs of a bonded pair with a single hit"
     },
     "frame": "challenge",
     "show_toast": true,

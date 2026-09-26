@@ -1,1 +1,10 @@
-{}
+{
+  "bonded_pairs.advancement.friendly_fire.title": "Friendly Fire",
+  "bonded_pairs.advancement.friendly_fire.description": "Make a bonded mob kill its own partner",
+  "bonded_pairs.advancement.heartbreaker.title": "Heartbreaker",
+  "bonded_pairs.advancement.heartbreaker.description": "Kill both mobs of a bonded pair",
+  "bonded_pairs.advancement.two_birds.title": "Two Birds, One Sword",
+  "bonded_pairs.advancement.two_birds.description": "Kill both mobs of a bonded pair with a single hit",
+  "bonded_pairs.advancement.cold_revenge.title": "Cold Revenge",
+  "bonded_pairs.advancement.cold_revenge.description": "Kill a bonded mob while its vengeance lasts"
+}
