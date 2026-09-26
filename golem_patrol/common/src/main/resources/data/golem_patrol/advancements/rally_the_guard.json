@@ -5,10 +5,12 @@
       "item": "minecraft:bell"
     },
     "title": {
-      "text": "Rally the Guard"
+      "translate": "golem_patrol.advancement.rally_the_guard.title",
+      "fallback": "Rally the Guard"
     },
     "description": {
-      "text": "Ring a bell and have an iron golem answer the call"
+      "translate": "golem_patrol.advancement.rally_the_guard.description",
+      "fallback": "Ring a bell and have an iron golem answer the call"
     },
     "frame": "task",
     "show_toast": true,
