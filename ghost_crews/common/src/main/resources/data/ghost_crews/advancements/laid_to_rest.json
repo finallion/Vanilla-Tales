@@ -1,0 +1,23 @@
+{
+  "parent": "ghost_crews:captains_log",
+  "display": {
+    "icon": {
+      "item": "minecraft:oak_sign"
+    },
+    "title": {
+      "text": "Laid to Rest"
+    },
+    "description": {
+      "text": "Empty a shipwreck's chests and let its ghost crew rest"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

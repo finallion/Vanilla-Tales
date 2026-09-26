@@ -28,21 +28,23 @@ public abstract class LivingEntityMixin extends Entity {
     private void ghostCrews$onCrewDeath(DamageSource source, CallbackInfo ci) {
         Entity self = this;
         if (this.getWorld() instanceof ServerWorld serverWorld
-                && this instanceof GhostCrewDrownedAccess access
+                && self instanceof GhostCrewDrownedAccess access
                 && access.ghostCrews$hasWreck()
                 && self instanceof DrownedEntity drowned) {
+            PlayerEntity killer = source.getAttacker() instanceof PlayerEntity player ? player : null;
             WreckManager.onCrewDeath(serverWorld, drowned, access.ghostCrews$getWreck(),
-                    access.ghostCrews$getCrewIndex(), source.getAttacker() instanceof PlayerEntity);
+                    access.ghostCrews$getCrewIndex(), killer);
         }
     }
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void ghostCrews$validateCrew(CallbackInfo ci) {
+        Entity self = this;
         if (this.age % 100 == 0
-                && this instanceof GhostCrewDrownedAccess access
+                && self instanceof GhostCrewDrownedAccess access
                 && access.ghostCrews$hasWreck()
                 && this.getWorld() instanceof ServerWorld serverWorld) {
-            WreckManager.validateCrewMember(serverWorld, this, access.ghostCrews$getWreck(), access.ghostCrews$getCrewIndex());
+            WreckManager.validateCrewMember(serverWorld, self, access.ghostCrews$getWreck(), access.ghostCrews$getCrewIndex());
         }
     }
 }

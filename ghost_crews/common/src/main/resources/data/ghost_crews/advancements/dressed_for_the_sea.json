@@ -1,0 +1,23 @@
+{
+  "parent": "ghost_crews:captains_log",
+  "display": {
+    "icon": {
+      "item": "minecraft:leather_helmet"
+    },
+    "title": {
+      "text": "Dressed for the Sea"
+    },
+    "description": {
+      "text": "Get the Captain's Hat from a ghost crew's captain"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

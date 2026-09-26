@@ -2,6 +2,7 @@ package com.lion.ghostcrews.wreck;
 
 import com.lion.ghostcrews.GhostCrews;
 import com.lion.ghostcrews.access.GhostCrewDrownedAccess;
+import com.lion.ghostcrews.advancement.Advancements;
 import com.lion.ghostcrews.config.GhostCrewsConfig;
 import com.lion.ghostcrews.mixin.LootableContainerAccessor;
 import net.minecraft.block.AbstractSignBlock;
@@ -30,9 +31,11 @@ import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.registry.tag.TagKey;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.structure.StructurePiece;
 import net.minecraft.structure.StructureStart;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -43,12 +46,17 @@ import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.chunk.Chunk;
+import net.minecraft.world.chunk.ChunkStatus;
 import net.minecraft.world.gen.structure.Structure;
 import org.jetbrains.annotations.Nullable;
+
+import it.unimi.dsi.fastutil.longs.LongSet;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -61,14 +69,17 @@ public final class WreckManager {
 
     public static void tick(ServerWorld world) {
         if (world.getTime() % 100 != 0) return;
-        List<? extends PlayerEntity> players = world.getPlayers();
+        List<? extends PlayerEntity> players = List.copyOf(world.getPlayers());
         if (players.isEmpty()) return;
 
         GhostCrewsConfig config = GhostCrewsConfig.get();
         Predicate<Structure> isWreck = wreckPredicate(world);
         WreckState state = WreckState.get(world);
-        int chunkRadius = config.activationRange / 16 + 1;
+        int chunkRadius = config.spawnRange / 16 + 1;
+        double activationRangeSq = (double) config.activationRange * config.activationRange;
+        double spawnRangeSq = (double) config.spawnRange * config.spawnRange;
         Set<Long> processed = new HashSet<>();
+        Set<Long> earlySpawned = new HashSet<>();
 
         for (PlayerEntity player : players) {
             if (player.isSpectator()) continue;
@@ -76,11 +87,13 @@ public final class WreckManager {
             forEachStructureStart(world, center, chunkRadius, isWreck, start -> {
                 long key = ChunkPos.toLong(start.getPos().x, start.getPos().z);
                 if (processed.contains(key)) return;
-                if (distanceSq(start.getBoundingBox(), player.getPos()) > (double) config.activationRange * config.activationRange) {
-                    return;
+                double distSq = distanceSq(wreckBox(start), player.getPos());
+                if (distSq <= activationRangeSq) {
+                    processed.add(key);
+                    process(world, state, config, start, key);
+                } else if (distSq <= spawnRangeSq && earlySpawned.add(key)) {
+                    spawnFirstCrew(world, state, config, start, key);
                 }
-                processed.add(key);
-                process(world, state, config, start, key);
             });
         }
     }
@@ -93,7 +106,7 @@ public final class WreckManager {
         StructureStart[] nearest = new StructureStart[1];
         double[] nearestDistSq = {Double.MAX_VALUE};
         forEachStructureStart(world, center, chunkRadius, isWreck, start -> {
-            double distSq = distanceSq(start.getBoundingBox(), pos);
+            double distSq = distanceSq(wreckBox(start), pos);
             if (distSq <= range * range && distSq < nearestDistSq[0]) {
                 nearestDistSq[0] = distSq;
                 nearest[0] = start;
@@ -112,33 +125,40 @@ public final class WreckManager {
     }
 
     public static void onCrewDeath(ServerWorld world, DrownedEntity entity, long wreckKey, int crewIndex,
-                                    boolean killedByPlayer) {
+                                    @Nullable PlayerEntity killer) {
         WreckState state = WreckState.get(world);
-        WreckRecord record = state.record(wreckKey);
+        WreckRecord record = state.peek(wreckKey);
+        if (record == null) return;
         CrewMember member = findMember(record, crewIndex);
         if (member == null) return;
         if (member.entityUuid != null && !member.entityUuid.equals(entity.getUuid())) return;
         member.entityUuid = null;
         member.lastDeathTick = world.getTime();
         state.markDirty();
-        if (crewIndex != 0 || !killedByPlayer) return;
+        if (crewIndex != 0 || killer == null) return;
 
         WreckIdentity identity = WreckNaming.generate(world.getSeed(), wreckKey);
         if (!record.logDropped) {
             record.logDropped = true;
             state.markDirty();
             entity.dropStack(WreckItems.logbook(identity));
+            if (killer instanceof ServerPlayerEntity serverKiller) {
+                Advancements.grant(serverKiller, "captains_log");
+            }
         }
         if (world.getRandom().nextFloat() < GhostCrewsConfig.get().hatChance) {
             entity.dropStack(WreckItems.captainsHat(identity));
+            if (killer instanceof ServerPlayerEntity serverKiller) {
+                Advancements.grant(serverKiller, "dressed_for_the_sea");
+            }
         }
     }
 
     public static void validateCrewMember(ServerWorld world, Entity entity, long wreckKey, int crewIndex) {
         WreckState state = WreckState.get(world);
-        WreckRecord record = state.record(wreckKey);
-        CrewMember member = findMember(record, crewIndex);
-        boolean stray = record.pacified || member == null || member.entityUuid == null
+        WreckRecord record = state.peek(wreckKey);
+        CrewMember member = record == null ? null : findMember(record, crewIndex);
+        boolean stray = record == null || record.pacified || member == null || member.entityUuid == null
                 || !member.entityUuid.equals(entity.getUuid());
         if (stray) {
             entity.discard();
@@ -153,11 +173,11 @@ public final class WreckManager {
 
     private static void process(ServerWorld world, WreckState state, GhostCrewsConfig config,
                                  StructureStart start, long key) {
-        BlockBox box = start.getBoundingBox();
+        BlockBox box = wreckBox(start);
         if (!isBoxLoaded(world, box)) return;
 
         WreckRecord record = state.record(key);
-        if (!record.chestsScanned) {
+        if (!record.chestsScanned || record.chestPositions.isEmpty()) {
             scanChests(world, box, record);
             record.chestsScanned = true;
             state.markDirty();
@@ -170,12 +190,29 @@ public final class WreckManager {
         if (record.pacified) return;
 
         if (!record.chestPositions.isEmpty() && allEmpty(world, record.chestPositions)) {
-            pacify(world, state, record, start, key);
+            pacify(world, state, config, record, start, key);
             return;
         }
 
         WreckIdentity identity = WreckNaming.generate(world.getSeed(), key);
-        spawnCrew(world, state, config, record, box, key, identity);
+        spawnCrew(world, state, config, record, box, key, identity, false);
+    }
+
+    /// Spawns crew slots that never had an entity yet, for a wreck beyond activation range.
+    private static void spawnFirstCrew(ServerWorld world, WreckState state, GhostCrewsConfig config,
+                                        StructureStart start, long key) {
+        BlockBox box = wreckBox(start);
+        if (!isBoxLoaded(world, box)) return;
+
+        WreckRecord record = state.record(key);
+        if (record.pacified) return;
+
+        WreckIdentity identity = WreckNaming.generate(world.getSeed(), key);
+        if (record.crew.isEmpty()) {
+            for (int i = 0; i < identity.crewSize(); i++) record.crew.add(new CrewMember(i));
+            state.markDirty();
+        }
+        spawnCrew(world, state, config, record, box, key, identity, true);
     }
 
     private static void scanChests(ServerWorld world, BlockBox box, WreckRecord record) {
@@ -195,7 +232,8 @@ public final class WreckManager {
     }
 
     private static void spawnCrew(ServerWorld world, WreckState state, GhostCrewsConfig config, WreckRecord record,
-                                   BlockBox box, long key, WreckIdentity identity) {
+                                   BlockBox box, long key, WreckIdentity identity, boolean firstSpawnOnly) {
+        List<BlockPos> candidates = null;
         for (CrewMember member : record.crew) {
             if (member.entityUuid != null) {
                 if (world.getEntity(member.entityUuid) == null && world.isChunkLoaded(member.lastKnownChunk)) {
@@ -205,10 +243,15 @@ public final class WreckManager {
                 }
                 continue;
             }
-            if (world.getTime() - member.lastDeathTick < config.respawnCooldownTicks) continue;
+            if (firstSpawnOnly) {
+                if (member.lastDeathTick != CrewMember.NEVER_DIED) continue;
+            } else if (world.getTime() - member.lastDeathTick < config.respawnCooldownTicks) {
+                continue;
+            }
 
-            BlockPos spawnPos = findSpawnPos(world, box);
-            if (spawnPos == null) continue;
+            if (candidates == null) candidates = findSpawnCandidates(world, box);
+            if (candidates.isEmpty()) continue;
+            BlockPos spawnPos = candidates.get(world.getRandom().nextInt(candidates.size()));
             DrownedEntity drowned = EntityType.DROWNED.create(world);
             if (drowned == null) continue;
             drowned.refreshPositionAndAngles(spawnPos.getX() + 0.5, spawnPos.getY(), spawnPos.getZ() + 0.5,
@@ -244,18 +287,16 @@ public final class WreckManager {
         }
     }
 
-    @Nullable
-    private static BlockPos findSpawnPos(ServerWorld world, BlockBox box) {
+    private static List<BlockPos> findSpawnCandidates(ServerWorld world, BlockBox box) {
         List<BlockPos> candidates = new ArrayList<>();
         BlockPos.stream(box).forEach(pos -> {
             if (!isOpen(world, pos) || !isOpen(world, pos.up())) return;
             if (!world.getBlockState(pos.down()).isSolid()) return;
             candidates.add(pos.toImmutable());
         });
-        if (candidates.isEmpty()) return null;
+        if (candidates.isEmpty()) return candidates;
         int maxY = candidates.stream().mapToInt(BlockPos::getY).max().orElseThrow();
-        List<BlockPos> top = candidates.stream().filter(pos -> pos.getY() >= maxY - 2).toList();
-        return top.get(world.getRandom().nextInt(top.size()));
+        return candidates.stream().filter(pos -> pos.getY() >= maxY - 2).toList();
     }
 
     private static boolean isOpen(ServerWorld world, BlockPos pos) {
@@ -263,7 +304,8 @@ public final class WreckManager {
         return state.isAir() || state.getFluidState().isIn(FluidTags.WATER);
     }
 
-    private static void pacify(ServerWorld world, WreckState state, WreckRecord record, StructureStart start, long key) {
+    private static void pacify(ServerWorld world, WreckState state, GhostCrewsConfig config, WreckRecord record,
+                                StructureStart start, long key) {
         record.pacified = true;
         for (CrewMember member : record.crew) {
             if (member.entityUuid == null) continue;
@@ -277,8 +319,20 @@ public final class WreckManager {
             }
             member.entityUuid = null;
         }
-        placeSign(world, start.getBoundingBox(), WreckNaming.generate(world.getSeed(), key).shipName());
+        placeSign(world, wreckBox(start), WreckNaming.generate(world.getSeed(), key).shipName());
+        grantLaidToRest(world, config, wreckBox(start));
         state.markDirty();
+    }
+
+    private static void grantLaidToRest(ServerWorld world, GhostCrewsConfig config, BlockBox box) {
+        double rangeSq = (double) config.activationRange * config.activationRange;
+        for (PlayerEntity player : List.copyOf(world.getPlayers())) {
+            if (player.isSpectator()) continue;
+            if (distanceSq(box, player.getPos()) > rangeSq) continue;
+            if (player instanceof ServerPlayerEntity serverPlayer) {
+                Advancements.grant(serverPlayer, "laid_to_rest");
+            }
+        }
     }
 
     private static void placeSign(ServerWorld world, BlockBox box, String shipName) {
@@ -345,22 +399,45 @@ public final class WreckManager {
         return true;
     }
 
+    /// Reads structure references from already loaded chunks only, so no chunk is loaded or generated here.
     private static void forEachStructureStart(ServerWorld world, ChunkPos center, int chunkRadius,
                                                Predicate<Structure> filter, Consumer<StructureStart> consumer) {
         for (int dx = -chunkRadius; dx <= chunkRadius; dx++) {
             for (int dz = -chunkRadius; dz <= chunkRadius; dz++) {
-                long chunkKey = ChunkPos.toLong(center.x + dx, center.z + dz);
-                if (!world.isChunkLoaded(chunkKey)) continue;
-                for (StructureStart start : world.getStructureAccessor().getStructureStarts(new ChunkPos(chunkKey), filter)) {
-                    consumer.accept(start);
+                int chunkX = center.x + dx;
+                int chunkZ = center.z + dz;
+                if (!world.isChunkLoaded(ChunkPos.toLong(chunkX, chunkZ))) continue;
+                Chunk chunk = world.getChunk(chunkX, chunkZ, ChunkStatus.FULL, false);
+                if (chunk == null) continue;
+                for (Map.Entry<Structure, LongSet> entry : chunk.getStructureReferences().entrySet()) {
+                    if (filter.test(entry.getKey())) resolveStarts(world, entry.getKey(), entry.getValue(), consumer);
                 }
             }
+        }
+    }
+
+    /// Resolves a start only from its own start chunk, and only if that chunk is already loaded.
+    private static void resolveStarts(ServerWorld world, Structure structure, LongSet startChunkKeys,
+                                       Consumer<StructureStart> consumer) {
+        for (long startChunkKey : startChunkKeys) {
+            if (!world.isChunkLoaded(startChunkKey)) continue;
+            ChunkPos startChunkPos = new ChunkPos(startChunkKey);
+            Chunk startChunk = world.getChunk(startChunkPos.x, startChunkPos.z, ChunkStatus.FULL, false);
+            if (startChunk == null) continue;
+            StructureStart start = startChunk.getStructureStart(structure);
+            if (start != null && start.hasChildren()) consumer.accept(start);
         }
     }
 
     private static Predicate<Structure> wreckPredicate(ServerWorld world) {
         Registry<Structure> structures = world.getRegistryManager().get(RegistryKeys.STRUCTURE);
         return structure -> structures.getEntry(structure).isIn(WRECKS);
+    }
+
+    /// The start caches its box at the spawn height; the pieces carry the box after the wreck sinks to the floor.
+    static BlockBox wreckBox(StructureStart start) {
+        return BlockBox.encompass(start.getChildren().stream().map(StructurePiece::getBoundingBox).toList())
+                .orElseGet(start::getBoundingBox);
     }
 
     private static double distanceSq(BlockBox box, Vec3d pos) {

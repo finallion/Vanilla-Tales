@@ -22,6 +22,11 @@ public class WreckState extends PersistentState {
         return wrecks.computeIfAbsent(key, k -> new WreckRecord());
     }
 
+    /// Looks up a record without creating one, so crafted wreck keys cannot plant empty records.
+    public WreckRecord peek(long key) {
+        return wrecks.get(key);
+    }
+
     @Override
     public NbtCompound writeNbt(NbtCompound nbt) {
         NbtList list = new NbtList();
