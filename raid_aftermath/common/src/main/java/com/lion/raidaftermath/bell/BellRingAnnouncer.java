@@ -11,7 +11,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/// Announces a village's damaged houses on a player's bell ring, throttled per player.
 public final class BellRingAnnouncer {
     private static final long COOLDOWN_TICKS = 10L;
     private static final Map<UUID, Long> lastRing = new HashMap<>();

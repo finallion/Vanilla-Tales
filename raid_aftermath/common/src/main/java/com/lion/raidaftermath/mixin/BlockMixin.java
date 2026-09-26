@@ -11,8 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/// Neighbour updates during a blast break attached blocks through World.breakBlock, off the
-/// explosion's own drop list. This closes that gap for every recorded position.
+/// A blast breaks attached blocks through World.breakBlock, outside the explosion.s own drop list.
 @Mixin(Block.class)
 public abstract class BlockMixin {
     @Inject(method = "dropStack(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/item/ItemStack;)V",
