@@ -13,7 +13,6 @@ import net.minecraft.block.entity.DispenserBlockEntity;
 import net.minecraft.block.entity.LootableContainerBlockEntity;
 import net.minecraft.block.entity.MobSpawnerBlockEntity;
 import net.minecraft.entity.SpawnGroup;
-import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
@@ -29,7 +28,6 @@ import net.minecraft.structure.StructureStart;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
 import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.StructureSpawns;
@@ -44,7 +42,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.WeakHashMap;
 
 /// Scans structure pieces for hint positions once each piece's chunks are loaded, and caches the result in memory.
@@ -103,18 +100,6 @@ public final class LandmarkScanner {
             record.spawnOverridesAdded = true;
         }
         return record;
-    }
-
-    /// Live count of hostile mobs currently inside the structure's piece boxes, evaluated at display time.
-    public static int countHostiles(ServerWorld world, StructureStart start) {
-        Set<UUID> counted = new HashSet<>();
-        for (StructurePiece piece : start.getChildren()) {
-            Box box = asBox(piece.getBoundingBox());
-            for (HostileEntity hostile : world.getEntitiesByClass(HostileEntity.class, box, HostileEntity::isAlive)) {
-                counted.add(hostile.getUuid());
-            }
-        }
-        return counted.size();
     }
 
     /// Live count of the cached loot positions that still have a loot table, evaluated at display time.
@@ -278,10 +263,6 @@ public final class LandmarkScanner {
         BlockBox box = BlockBox.encompass(start.getChildren().stream().map(StructurePiece::getBoundingBox).toList())
                 .orElseGet(start::getBoundingBox);
         return box.getCenter();
-    }
-
-    private static Box asBox(BlockBox box) {
-        return new Box(box.getMinX(), box.getMinY(), box.getMinZ(), box.getMaxX() + 1, box.getMaxY() + 1, box.getMaxZ() + 1);
     }
 
     /// The holder level alone passes while a chunk still generates; only a finished chunk is safe to read.

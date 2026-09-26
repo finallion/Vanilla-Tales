@@ -1,6 +1,7 @@
 package com.lion.wayfarerslandmarks.hud;
 
 import com.lion.wayfarerslandmarks.config.HudConfig;
+import net.minecraft.util.math.MathHelper;
 
 public final class FadeTimer {
     private FadeTimer() {}
@@ -19,10 +20,11 @@ public final class FadeTimer {
         return Math.max(0f, 1f - afterHold / config.fadeOutTicks);
     }
 
-    /// Only fades in, then stays fully visible; used while the intro is about to hand off to the pinned line.
-    public static float fadeInAlpha(HudConfig config, float ticksElapsed) {
-        if (ticksElapsed >= config.fadeInTicks) return 1f;
-        return config.fadeInTicks <= 0 ? 1f : ticksElapsed / config.fadeInTicks;
+    /// How far the pinned line has glided from the intro's spot to the top edge, 0 to 1, over the same fade-out.
+    public static float glideProgress(HudConfig config, float ticksElapsed) {
+        float glideStart = config.fadeInTicks + config.holdTicks;
+        if (config.fadeOutTicks <= 0) return ticksElapsed >= glideStart ? 1f : 0f;
+        return MathHelper.clamp((ticksElapsed - glideStart) / config.fadeOutTicks, 0f, 1f);
     }
 
     public static float leaveAlpha(HudConfig config, float ticksSinceLeft) {

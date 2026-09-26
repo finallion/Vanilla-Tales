@@ -3,6 +3,7 @@ package com.lion.wayfarerslandmarks.client;
 import com.lion.wayfarerslandmarks.config.HudConfig;
 import com.lion.wayfarerslandmarks.hud.FadeTimer;
 import com.lion.wayfarerslandmarks.hud.HintIcons;
+import com.lion.wayfarerslandmarks.hud.HintWords;
 import com.lion.wayfarerslandmarks.hud.HudState;
 import com.lion.wayfarerslandmarks.hud.HudToggles;
 import com.lion.wayfarerslandmarks.network.Hint;
@@ -16,6 +17,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
+import net.minecraft.util.math.MathHelper;
 
 import java.util.List;
 import java.util.Locale;
@@ -40,24 +42,27 @@ public final class LandmarkHudRenderer {
         if (HudState.isLeaving()) {
             float alpha = FadeTimer.leaveAlpha(config, HudState.ticksSinceLeft());
             if (alpha < MIN_VISIBLE_ALPHA) return;
-            renderPinned(context, textRenderer, payload, config, centerX, alpha);
+            renderPinned(context, textRenderer, payload, config, centerX, PINNED_TOP_MARGIN, alpha);
             return;
         }
 
         float elapsed = HudState.ticksElapsed();
-        if (config.pinAfterIntro) {
-            if (elapsed >= config.introSeconds * 20f) {
-                renderPinned(context, textRenderer, payload, config, centerX, 1f);
-                return;
-            }
-            renderIntro(context, textRenderer, payload, config, centerX, FadeTimer.fadeInAlpha(config, elapsed));
+        if (!config.pinAfterIntro) {
+            if (FadeTimer.isFinished(config, elapsed)) return;
+            float alpha = FadeTimer.alpha(config, elapsed);
+            if (alpha < MIN_VISIBLE_ALPHA) return;
+            renderIntro(context, textRenderer, payload, config, centerX, alpha);
             return;
         }
 
-        if (FadeTimer.isFinished(config, elapsed)) return;
-        float alpha = FadeTimer.alpha(config, elapsed);
-        if (alpha < MIN_VISIBLE_ALPHA) return;
-        renderIntro(context, textRenderer, payload, config, centerX, alpha);
+        // The pinned line glides in under the fading intro, then stays at the top once the intro is gone.
+        float introAlpha = FadeTimer.alpha(config, elapsed);
+        if (introAlpha >= MIN_VISIBLE_ALPHA) renderIntro(context, textRenderer, payload, config, centerX, introAlpha);
+
+        float glide = FadeTimer.glideProgress(config, elapsed);
+        if (glide <= 0f) return;
+        int y = (int) MathHelper.lerp(glide, config.offsetY, PINNED_TOP_MARGIN);
+        renderPinned(context, textRenderer, payload, config, centerX, y, glide);
     }
 
     private static void renderIntro(DrawContext context, TextRenderer textRenderer, LandmarkPayload payload,
@@ -87,9 +92,9 @@ public final class LandmarkHudRenderer {
         if (!skipDetails(config)) renderDetails(context, textRenderer, visible, centerX, y, alpha);
     }
 
-    /// One line at the screen top: the structure name, then each active icon and its count, no detail text.
+    /// One line gliding to the screen top: the structure name, then each active icon and its count, no detail text.
     private static void renderPinned(DrawContext context, TextRenderer textRenderer, LandmarkPayload payload,
-                                      HudConfig config, int centerX, float alpha) {
+                                      HudConfig config, int centerX, int y, float alpha) {
         List<Hint> visible = payload.hints().stream().filter(hint -> HudToggles.enabled(config, hint.type())).toList();
         int gap = 4;
         int rowHeight = Math.max(config.iconSize, textRenderer.fontHeight);
@@ -102,7 +107,6 @@ public final class LandmarkHudRenderer {
         }
 
         int x = centerX - width / 2;
-        int y = PINNED_TOP_MARGIN;
         context.drawTextWithShadow(textRenderer, payload.title(), x, y + (rowHeight - textRenderer.fontHeight) / 2,
                 withAlpha(config.titleColor, alpha));
         x += titleWidth;
@@ -131,23 +135,37 @@ public final class LandmarkHudRenderer {
         return travelersTitlesLoaded;
     }
 
+    /// Each icon carries its count with a short word below it, for example "3 traps", not a bare number.
     private static int renderIcons(DrawContext context, TextRenderer textRenderer, List<Hint> visible,
                                     HudConfig config, int centerX, int y, float alpha) {
-        int gap = 4;
-        int totalWidth = visible.size() * config.iconSize + (visible.size() - 1) * gap;
+        int gap = 6;
+        Text[] labels = new Text[visible.size()];
+        int[] itemWidths = new int[visible.size()];
+        int totalWidth = -gap;
+        for (int i = 0; i < visible.size(); i++) {
+            Hint hint = visible.get(i);
+            int labelWidth = 0;
+            if (hint.count() > 0) {
+                labels[i] = HintWords.forCount(hint);
+                labelWidth = textRenderer.getWidth(labels[i]);
+            }
+            itemWidths[i] = Math.max(config.iconSize, labelWidth);
+            totalWidth += itemWidths[i] + gap;
+        }
+
         int x = centerX - totalWidth / 2;
         int textColor = withAlpha(0xFFFFFF, alpha);
         float scale = config.iconSize / 16f;
 
-        for (Hint hint : visible) {
+        for (int i = 0; i < visible.size(); i++) {
+            int itemCenterX = x + itemWidths[i] / 2;
             context.setShaderColor(1f, 1f, 1f, alpha);
-            drawIcon(context, HintIcons.stackFor(hint.type()), x, y, scale);
+            drawIcon(context, HintIcons.stackFor(visible.get(i).type()), itemCenterX - config.iconSize / 2, y, scale);
             context.setShaderColor(1f, 1f, 1f, 1f);
-            if (hint.count() > 0) {
-                context.drawCenteredTextWithShadow(textRenderer, String.valueOf(hint.count()),
-                        x + config.iconSize / 2, y + config.iconSize + 1, textColor);
+            if (labels[i] != null) {
+                context.drawCenteredTextWithShadow(textRenderer, labels[i], itemCenterX, y + config.iconSize + 1, textColor);
             }
-            x += config.iconSize + gap;
+            x += itemWidths[i] + gap;
         }
         return y + config.iconSize + textRenderer.fontHeight + 3;
     }

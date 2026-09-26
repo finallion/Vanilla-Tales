@@ -17,6 +17,8 @@ public final class StructureNames {
             Map.entry("igloo", "Igloo"),
             Map.entry("jungle_pyramid", "Jungle Temple"),
             Map.entry("mansion", "Woodland Mansion"),
+            Map.entry("mineshaft", "Mineshaft"),
+            Map.entry("mineshaft_mesa", "Badlands Mineshaft"),
             Map.entry("monument", "Ocean Monument"),
             Map.entry("ocean_ruin_cold", "Ocean Ruins"),
             Map.entry("ocean_ruin_warm", "Ocean Ruins"),

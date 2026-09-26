@@ -46,6 +46,9 @@ public final class LandmarkManager {
     /// Session-only, never saved. Tracks the pinned HUD structure per player, so a leave message can follow.
     private static final Map<UUID, Pinned> PINNED = new HashMap<>();
 
+    /// Session-only. Blocks a structure instance from re-pinning through the grown buffer alone after a leave.
+    private static final Map<UUID, String> LAST_LEFT_KEY = new HashMap<>();
+
     private record Pinned(String key, Identifier structureId) {}
 
     private LandmarkManager() {}
@@ -63,9 +66,16 @@ public final class LandmarkManager {
 
     private static void checkPlayer(ServerWorld world, Registry<Structure> structures, ServerPlayerEntity player) {
         ChunkPos chunkPos = player.getChunkPos();
-        if (!world.getChunkManager().isChunkLoaded(chunkPos.x, chunkPos.z)) return;
+        if (!world.getChunkManager().isChunkLoaded(chunkPos.x, chunkPos.z)) {
+            // Containment is not confirmed yet, most often right after a teleport; treat as outside for now.
+            updatePin(player, null, null);
+            return;
+        }
         Chunk chunk = world.getChunk(chunkPos.x, chunkPos.z, ChunkStatus.FULL, false);
-        if (chunk == null) return;
+        if (chunk == null) {
+            updatePin(player, null, null);
+            return;
+        }
         BlockPos pos = player.getBlockPos();
 
         Identifier pinStructureId = null;
@@ -79,6 +89,7 @@ public final class LandmarkManager {
             Identifier structureId = structures.getId(structure);
             if (structureId == null) continue;
             String key = keyFor(world, structureId, start);
+            if (key.equals(LAST_LEFT_KEY.get(player.getUuid())) && !containsTight(start, pos)) continue;
             if (pinKey == null) {
                 pinKey = key;
                 pinStructureId = structureId;
@@ -99,11 +110,25 @@ public final class LandmarkManager {
         Pinned previous = key == null
                 ? PINNED.remove(player.getUuid())
                 : PINNED.put(player.getUuid(), new Pinned(key, structureId));
-        if (previous != null && !previous.key().equals(key)) sendLeave(player, previous.structureId());
+        if (previous != null && !previous.key().equals(key)) {
+            LAST_LEFT_KEY.put(player.getUuid(), previous.key());
+            sendLeave(player, previous.structureId());
+        }
     }
 
     private static void sendLeave(ServerPlayerEntity player, Identifier structureId) {
         if (NetworkSender.canSend(player)) NetworkSender.send(player, LandmarkPayload.leave(structureId));
+    }
+
+    /// Forces the player out of any pinned structure at once, for a teleport, dimension change or respawn.
+    public static void clearPin(ServerPlayerEntity player) {
+        updatePin(player, null, null);
+    }
+
+    /// Drops a disconnected player's session state; the connection is gone, so no leave packet follows.
+    public static void forgetPlayer(UUID playerId) {
+        PINNED.remove(playerId);
+        LAST_LEFT_KEY.remove(playerId);
     }
 
     private static StructureStart resolveStartContaining(ServerWorld world, Structure structure, LongSet startChunkKeys, BlockPos pos) {
@@ -128,6 +153,14 @@ public final class LandmarkManager {
                 && pos.getZ() >= box.getMinZ() - GROWTH_HORIZONTAL && pos.getZ() <= box.getMaxZ() + GROWTH_HORIZONTAL;
     }
 
+    /// True only inside the structure's real piece boxes, never the grown buffer used to trigger early.
+    private static boolean containsTight(StructureStart start, BlockPos pos) {
+        for (StructurePiece piece : start.getChildren()) {
+            if (piece.getBoundingBox().contains(pos)) return true;
+        }
+        return false;
+    }
+
     /// Returns true only when a title was actually sent, so the caller can try the next overlapping structure otherwise.
     private static boolean onEnter(ServerWorld world, Registry<Structure> structures, ServerPlayerEntity player,
                                     Structure structure, StructureStart start, Identifier structureId, String key) {
@@ -149,11 +182,11 @@ public final class LandmarkManager {
         }
 
         visitState.recordVisit(key, player.getUuid(), world.getTime());
-        sendTitle(player, structureId, title, subtitle, buildHints(world, config, record, start));
+        sendTitle(player, structureId, title, subtitle, buildHints(world, config, record));
         return true;
     }
 
-    private static List<Hint> buildHints(ServerWorld world, WayfarersLandmarksConfig config, LandmarkRecord record, StructureStart start) {
+    private static List<Hint> buildHints(ServerWorld world, WayfarersLandmarksConfig config, LandmarkRecord record) {
         List<Hint> hints = new ArrayList<>();
         int unlooted = record.lootPositions.isEmpty() ? 0 : LandmarkScanner.countUnlooted(world, record);
 
@@ -170,11 +203,9 @@ public final class LandmarkManager {
         if (config.biomeHint && record.biomeCategory != null) {
             hints.add(new Hint(HintType.BIOME, 0, record.biomeCategory));
         }
-        if (config.monstersHint) {
-            int hostiles = LandmarkScanner.countHostiles(world, start);
-            if (hostiles > 0 || !record.monsterTypes.isEmpty()) {
-                hints.add(new Hint(HintType.MONSTERS, hostiles, monsterNames(record)));
-            }
+        // Counts the mob kinds the structure can spawn, not how many hostiles currently stand around.
+        if (config.monstersHint && !record.monsterTypes.isEmpty()) {
+            hints.add(new Hint(HintType.MONSTERS, record.monsterTypes.size(), monsterNames(record)));
         }
         if (config.redstoneHint && !record.redstonePositions.isEmpty()) {
             hints.add(new Hint(HintType.REDSTONE, record.redstonePositions.size(), ""));

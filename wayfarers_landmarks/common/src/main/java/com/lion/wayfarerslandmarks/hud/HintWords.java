@@ -1,0 +1,32 @@
+package com.lion.wayfarerslandmarks.hud;
+
+import com.lion.wayfarerslandmarks.network.Hint;
+import com.lion.wayfarerslandmarks.network.HintType;
+import net.minecraft.text.MutableText;
+import net.minecraft.text.Text;
+
+import java.util.Locale;
+
+/// The short word an intro icon shows next to its count, for example "3 traps".
+public final class HintWords {
+    private HintWords() {}
+
+    public static MutableText forCount(Hint hint) {
+        String key = "wayfarers_landmarks.hint.count." + hint.type().name().toLowerCase(Locale.ROOT);
+        return Text.translatableWithFallback(key, fallback(hint.type()), hint.count());
+    }
+
+    private static String fallback(HintType type) {
+        return switch (type) {
+            case LOOT -> "%s loot";
+            case LOOTED -> "%s looted";
+            case TRAPS -> "%s traps";
+            case SPAWNERS -> "%s spawners";
+            case BIOME -> "%s";
+            case MONSTERS -> "%s monster kinds";
+            case REDSTONE -> "%s redstone";
+            case HIDDEN_CONTAINERS -> "%s hidden";
+            case ARCHAEOLOGY -> "%s dig spots";
+        };
+    }
+}

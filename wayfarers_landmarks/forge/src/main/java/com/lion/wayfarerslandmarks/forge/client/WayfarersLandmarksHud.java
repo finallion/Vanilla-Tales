@@ -3,7 +3,9 @@ package com.lion.wayfarerslandmarks.forge.client;
 import com.lion.wayfarerslandmarks.WayfarersLandmarks;
 import com.lion.wayfarerslandmarks.client.LandmarkHudRenderer;
 import com.lion.wayfarerslandmarks.config.HudConfig;
+import com.lion.wayfarerslandmarks.hud.HudState;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -23,5 +25,10 @@ public final class WayfarersLandmarksHud {
     public static void onRegisterOverlays(RegisterGuiOverlaysEvent event) {
         event.registerAboveAll("title", (gui, context, partialTick, screenWidth, screenHeight) ->
                 LandmarkHudRenderer.render(context));
+    }
+
+    @SubscribeEvent
+    public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        HudState.reset();
     }
 }

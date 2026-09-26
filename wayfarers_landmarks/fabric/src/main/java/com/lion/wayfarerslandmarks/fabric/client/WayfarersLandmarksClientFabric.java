@@ -6,6 +6,7 @@ import com.lion.wayfarerslandmarks.hud.HudState;
 import com.lion.wayfarerslandmarks.network.LandmarkPayload;
 import com.lion.wayfarerslandmarks.platform.NetworkSender;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 
@@ -21,5 +22,6 @@ public class WayfarersLandmarksClientFabric implements ClientModInitializer {
             });
         });
         HudRenderCallback.EVENT.register((context, tickDelta) -> LandmarkHudRenderer.render(context));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> HudState.reset());
     }
 }

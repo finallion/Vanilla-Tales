@@ -22,6 +22,12 @@ public final class HudState {
         leftAtNanos = System.nanoTime();
     }
 
+    /// Drops any shown or fading structure at once, so a stale line never survives into a new session.
+    public static void reset() {
+        current = null;
+        leftAtNanos = -1;
+    }
+
     public static LandmarkPayload current() {
         return current;
     }
