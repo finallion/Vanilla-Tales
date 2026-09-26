@@ -4,11 +4,7 @@
   "compatibilityLevel": "JAVA_17",
   "minVersion": "0.8",
   "mixins": [
-    "CommandManagerAccessor",
-    "CommandManagerMixin",
-    "LivingEntityMixin",
     "LootableContainerAccessor",
-    "ServerWorldMixin",
     "ZombieEntityMixin"
   ],
   "injectors": {

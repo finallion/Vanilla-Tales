@@ -41,9 +41,10 @@ public class GhostCrewsConfig {
             "#6B5E3A", "#5A3A6B", "#2E5C4A", "#6B3A4E");
     public static final int DEFAULT_CREW_SIZE_MIN = 3;
     public static final int DEFAULT_CREW_SIZE_MAX = 6;
+    public static final double DEFAULT_HAT_CHANCE = 0.1;
 
     public int respawnCooldownTicks = 6000;
-    public double hatChance = 0.1;
+    public double hatChance = DEFAULT_HAT_CHANCE;
     public int activationRange = 48;
     public int spawnRange = 128;
 
@@ -82,6 +83,7 @@ public class GhostCrewsConfig {
             parseFailed = true;
         }
         instance.respawnCooldownTicks = Math.max(0, instance.respawnCooldownTicks);
+        if (!Double.isFinite(instance.hatChance)) instance.hatChance = DEFAULT_HAT_CHANCE;
         instance.hatChance = MathHelper.clamp(instance.hatChance, 0.0, 1.0);
         instance.activationRange = MathHelper.clamp(instance.activationRange, 16, 128);
         instance.spawnRange = MathHelper.clamp(instance.spawnRange, 48, 256);
@@ -107,7 +109,7 @@ public class GhostCrewsConfig {
     public static void save() {
         try {
             Files.writeString(file(), GSON.toJson(instance));
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             GhostCrews.LOGGER.error("Could not write {}", file(), e);
         }
     }

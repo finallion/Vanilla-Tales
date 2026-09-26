@@ -19,7 +19,9 @@ import net.minecraft.block.entity.SignText;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.SpawnReason;
+import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.mob.DrownedEntity;
 import net.minecraft.entity.mob.ZombieEntity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -58,17 +60,23 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 public final class WreckManager {
     private static final TagKey<Structure> WRECKS = TagKey.of(RegistryKeys.STRUCTURE,
             new Identifier(GhostCrews.MOD_ID, "wrecks"));
+    private static final Map<ServerWorld, Long> LAST_TICK_TIMES = new WeakHashMap<>();
 
     private WreckManager() {}
 
     public static void tick(ServerWorld world) {
-        if (world.getTime() % 100 != 0) return;
+        long time = world.getTime();
+        Long lastTime = LAST_TICK_TIMES.put(world, time);
+        // Carpet /tick freeze holds world time still; skip the work rather than run it every tick.
+        if (lastTime != null && lastTime == time) return;
+        if (time % 100 != 0) return;
         List<? extends PlayerEntity> players = List.copyOf(world.getPlayers());
         if (players.isEmpty()) return;
 
@@ -124,6 +132,14 @@ public final class WreckManager {
         return accessor.ghostCrews$getInvStackList().stream().anyMatch(stack -> !stack.isEmpty());
     }
 
+    public static void onCrewDeath(LivingEntity entity, DamageSource source) {
+        if (!(entity.getWorld() instanceof ServerWorld world)) return;
+        if (!(entity instanceof DrownedEntity drowned)) return;
+        if (!(entity instanceof GhostCrewDrownedAccess access) || !access.ghostCrews$hasWreck()) return;
+        PlayerEntity killer = source.getAttacker() instanceof PlayerEntity player ? player : null;
+        onCrewDeath(world, drowned, access.ghostCrews$getWreck(), access.ghostCrews$getCrewIndex(), killer);
+    }
+
     public static void onCrewDeath(ServerWorld world, DrownedEntity entity, long wreckKey, int crewIndex,
                                     @Nullable PlayerEntity killer) {
         WreckState state = WreckState.get(world);
@@ -131,7 +147,7 @@ public final class WreckManager {
         if (record == null) return;
         CrewMember member = findMember(record, crewIndex);
         if (member == null) return;
-        if (member.entityUuid != null && !member.entityUuid.equals(entity.getUuid())) return;
+        if (member.entityUuid == null || !member.entityUuid.equals(entity.getUuid())) return;
         member.entityUuid = null;
         member.lastDeathTick = world.getTime();
         state.markDirty();
@@ -150,6 +166,13 @@ public final class WreckManager {
             entity.dropStack(WreckItems.captainsHat(identity));
             if (killer instanceof ServerPlayerEntity serverKiller) {
                 Advancements.grant(serverKiller, "dressed_for_the_sea");
+            }
+        }
+        // A Lootr wreck never reports its chests empty, so the captain's death is its pacify trigger.
+        if (record.hasLootr && !record.pacified) {
+            StructureStart start = findWreckStart(world, wreckKey);
+            if (start != null && isBoxLoaded(world, wreckBox(start))) {
+                pacify(world, state, GhostCrewsConfig.get(), record, start, wreckKey);
             }
         }
     }
@@ -189,7 +212,12 @@ public final class WreckManager {
         }
         if (record.pacified) return;
 
-        if (!record.chestPositions.isEmpty() && allEmpty(world, record.chestPositions)) {
+        if (!record.hasLootr && hasLootrContainer(world, record.chestPositions)) {
+            record.hasLootr = true;
+            state.markDirty();
+        }
+
+        if (!record.hasLootr && !record.chestPositions.isEmpty() && allEmpty(world, record.chestPositions)) {
             pacify(world, state, config, record, start, key);
             return;
         }
@@ -221,7 +249,25 @@ public final class WreckManager {
             if (blockEntity instanceof ChestBlockEntity || blockEntity instanceof BarrelBlockEntity) {
                 record.chestPositions.add(pos.asLong());
             }
+            if (isLootrContainer(world, pos)) {
+                record.hasLootr = true;
+            }
         });
+    }
+
+    /// Lootr replaces a loot container with its own block, so its inventory never shows empty.
+    private static boolean isLootrContainer(ServerWorld world, BlockPos pos) {
+        Block block = world.getBlockState(pos).getBlock();
+        Identifier id = world.getRegistryManager().get(RegistryKeys.BLOCK).getId(block);
+        return "lootr".equals(id.getNamespace());
+    }
+
+    /// Catches a wreck scanned before Lootr converted its chests, on a later chunk load.
+    private static boolean hasLootrContainer(ServerWorld world, List<Long> chestPositions) {
+        for (long pos : chestPositions) {
+            if (isLootrContainer(world, BlockPos.fromLong(pos))) return true;
+        }
+        return false;
     }
 
     private static boolean allEmpty(ServerWorld world, List<Long> positions) {
@@ -427,6 +473,22 @@ public final class WreckManager {
             StructureStart start = startChunk.getStructureStart(structure);
             if (start != null && start.hasChildren()) consumer.accept(start);
         }
+    }
+
+    /// Resolves a wreck's own start chunk only, never a neighbour, and only if that chunk is loaded.
+    @Nullable
+    private static StructureStart findWreckStart(ServerWorld world, long key) {
+        if (!world.isChunkLoaded(key)) return null;
+        ChunkPos startPos = new ChunkPos(key);
+        Chunk chunk = world.getChunk(startPos.x, startPos.z, ChunkStatus.FULL, false);
+        if (chunk == null) return null;
+        Predicate<Structure> isWreck = wreckPredicate(world);
+        for (Structure structure : chunk.getStructureReferences().keySet()) {
+            if (!isWreck.test(structure)) continue;
+            StructureStart start = chunk.getStructureStart(structure);
+            if (start != null && start.hasChildren() && start.getPos().equals(startPos)) return start;
+        }
+        return null;
     }
 
     private static Predicate<Structure> wreckPredicate(ServerWorld world) {

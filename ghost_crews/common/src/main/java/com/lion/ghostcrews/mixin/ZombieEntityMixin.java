@@ -1,8 +1,11 @@
 package com.lion.ghostcrews.mixin;
 
 import com.lion.ghostcrews.access.GhostCrewDrownedAccess;
+import com.lion.ghostcrews.wreck.WreckManager;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.ZombieEntity;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.server.world.ServerWorld;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -51,6 +54,16 @@ public abstract class ZombieEntityMixin implements GhostCrewDrownedAccess {
             this.ghostCrews$hasWreck = true;
             this.ghostCrews$wreck = nbt.getLong("ghost_crews:wreck");
             this.ghostCrews$crewIndex = nbt.getInt("ghost_crews:crew_index");
+        }
+    }
+
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void ghostCrews$validateCrew(CallbackInfo ci) {
+        if (!this.ghostCrews$hasWreck) return;
+        Entity self = (Entity) (Object) this;
+        if (self.age % 100 != 0) return;
+        if (self.getWorld() instanceof ServerWorld serverWorld) {
+            WreckManager.validateCrewMember(serverWorld, self, this.ghostCrews$wreck, this.ghostCrews$crewIndex);
         }
     }
 }
