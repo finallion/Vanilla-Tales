@@ -6,7 +6,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 
-/// A captive mob is held, not for trade, talk or pickup by another mod.
 public final class CaptiveInteraction {
     private CaptiveInteraction() {}
 

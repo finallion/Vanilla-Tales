@@ -8,7 +8,6 @@ import net.minecraft.entity.raid.RaiderEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 
-/// Reacts to a garrison member's death: drops it from its village record and credits a captain kill.
 public final class GarrisonDeathEvents {
     private GarrisonDeathEvents() {}
 

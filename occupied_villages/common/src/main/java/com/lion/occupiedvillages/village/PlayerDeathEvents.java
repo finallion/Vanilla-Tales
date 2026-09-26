@@ -4,7 +4,6 @@ import com.lion.occupiedvillages.config.OccupiedVillagesConfig;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 
-/// A player's death heals every occupied garrison within activation range of their position.
 public final class PlayerDeathEvents {
     private PlayerDeathEvents() {}
 

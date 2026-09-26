@@ -5,7 +5,6 @@ import net.minecraft.server.world.ServerWorld;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-/// Drives the per-world tick, skipped once already run for a world's current game time.
 public final class VillageTicker {
     private static final Map<ServerWorld, Long> lastTickTime = new WeakHashMap<>();
 
