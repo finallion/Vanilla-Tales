@@ -39,6 +39,7 @@ public final class SherdFind {
     public static boolean isValid(@Nullable NbtCompound find) {
         return find != null
             && find.contains(STRUCTURE, NbtElement.STRING_TYPE)
+            && Identifier.tryParse(find.getString(STRUCTURE)) != null
             && find.contains(START, NbtElement.LONG_TYPE)
             && find.contains(POS, NbtElement.LONG_TYPE);
     }
