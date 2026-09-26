@@ -1,6 +1,9 @@
 package com.lion.zombiesieges.siege;
 
 import com.lion.zombiesieges.config.ZombieSiegesConfig;
+import com.lion.zombiesieges.mixin.MobEntityAccessor;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
@@ -13,7 +16,10 @@ import net.minecraft.world.poi.PointOfInterestTypes;
 
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 public final class SiegeManager extends PersistentState {
     public static final String ID = "zombie_sieges";
@@ -22,6 +28,7 @@ public final class SiegeManager extends PersistentState {
     private static final int ORIGIN_ATTEMPTS = 10;
 
     private final List<Siege> sieges = new ArrayList<>();
+    private final Set<UUID> strandedZombies = new LinkedHashSet<>();
 
     public static SiegeManager get(ServerWorld world) {
         ServerWorld overworld = world.getServer().getOverworld();
@@ -35,7 +42,9 @@ public final class SiegeManager extends PersistentState {
 
     public int stopAll(ServerWorld overworld) {
         int stopped = sieges.size();
-        for (Siege siege : sieges) siege.forceStop(overworld);
+        for (Siege siege : List.copyOf(sieges)) {
+            strandedZombies.addAll(siege.forceStop(overworld));
+        }
         sieges.clear();
         if (stopped > 0) markDirty();
         return stopped;
@@ -43,19 +52,39 @@ public final class SiegeManager extends PersistentState {
 
     public static void tickOverworld(ServerWorld overworld) {
         SiegeManager manager = overworld.getPersistentStateManager().get(SiegeManager::fromNbt, ID);
-        if (manager == null || manager.sieges.isEmpty()) return;
+        if (manager == null) return;
+        if (manager.sieges.isEmpty() && manager.strandedZombies.isEmpty()) return;
         manager.tick(overworld);
     }
 
     private void tick(ServerWorld overworld) {
-        ZombieSiegesConfig config = ZombieSiegesConfig.get();
-        markDirty();
-        Iterator<Siege> iterator = sieges.iterator();
+        if (!sieges.isEmpty()) {
+            ZombieSiegesConfig config = ZombieSiegesConfig.get();
+            markDirty();
+            List<Siege> finished = new ArrayList<>();
+            for (Siege siege : List.copyOf(sieges)) {
+                if (siege.tick(overworld, config)) finished.add(siege);
+            }
+            for (Siege siege : finished) strandedZombies.addAll(siege.collectStranded());
+            sieges.removeAll(finished);
+        }
+        clearStrandedPersistence(overworld);
+    }
+
+    /// A stranded zombie's siege is gone; drop its persistence once its chunk loads again.
+    private void clearStrandedPersistence(ServerWorld overworld) {
+        if (strandedZombies.isEmpty()) return;
+        boolean changed = false;
+        Iterator<UUID> iterator = strandedZombies.iterator();
         while (iterator.hasNext()) {
-            if (iterator.next().tick(overworld, config)) {
+            Entity entity = overworld.getEntity(iterator.next());
+            if (entity instanceof MobEntity mob) {
+                ((MobEntityAccessor) mob).zombiesieges$setPersistent(false);
                 iterator.remove();
+                changed = true;
             }
         }
+        if (changed) markDirty();
     }
 
     public static BlockPos findCenter(ServerWorld overworld, BlockPos anchor) {
@@ -81,6 +110,13 @@ public final class SiegeManager extends PersistentState {
         NbtList list = new NbtList();
         for (Siege siege : sieges) list.add(siege.writeNbt(new NbtCompound()));
         nbt.put("Sieges", list);
+        NbtList strandedList = new NbtList();
+        for (UUID uuid : strandedZombies) {
+            NbtCompound entry = new NbtCompound();
+            entry.putUuid("Id", uuid);
+            strandedList.add(entry);
+        }
+        nbt.put("StrandedZombies", strandedList);
         return nbt;
     }
 
@@ -89,6 +125,11 @@ public final class SiegeManager extends PersistentState {
         NbtList list = nbt.getList("Sieges", NbtElement.COMPOUND_TYPE);
         for (int i = 0; i < list.size(); i++) {
             manager.sieges.add(Siege.fromNbt(list.getCompound(i)));
+        }
+        NbtList strandedList = nbt.getList("StrandedZombies", NbtElement.COMPOUND_TYPE);
+        for (int i = 0; i < strandedList.size(); i++) {
+            NbtCompound entry = strandedList.getCompound(i);
+            if (entry.containsUuid("Id")) manager.strandedZombies.add(entry.getUuid("Id"));
         }
         return manager;
     }

@@ -1,5 +1,6 @@
 package com.lion.zombiesieges.siege;
 
+import com.lion.zombiesieges.advancement.Advancements;
 import com.lion.zombiesieges.config.ZombieSiegesConfig;
 import com.lion.zombiesieges.mixin.MobEntityAccessor;
 import net.minecraft.block.Block;
@@ -67,6 +68,7 @@ final class Siege {
     private long waveSpawnFinishedTick = -1;
     private final List<TrackedZombie> zombies = new ArrayList<>();
     private final Set<UUID> participants = new LinkedHashSet<>();
+    private Set<UUID> strandedOnStop = Set.of();
 
     private ServerBossBar bossBar;
 
@@ -103,16 +105,21 @@ final class Siege {
             return true;
         }
         if (currentTick - startTick >= TIMEOUT_TICKS) {
-            forceStop(world);
+            strandedOnStop = forceStop(world);
             return true;
         }
         return false;
     }
 
-    void forceStop(ServerWorld world) {
+    Set<UUID> collectStranded() {
+        return strandedOnStop;
+    }
+
+    Set<UUID> forceStop(ServerWorld world) {
         refreshZombies(world);
-        clearPersistence(world);
+        Set<UUID> unresolved = clearPersistence(world);
         cleanupBossBar();
+        return unresolved;
     }
 
     private void refreshZombies(ServerWorld world) {
@@ -271,23 +278,29 @@ final class Siege {
                 .add(LootContextParameters.ORIGIN, Vec3d.ofCenter(center))
                 .build(LootContextTypes.CHEST);
         BlockPos dropPos = center.up();
-        for (ServerPlayerEntity player : world.getPlayers()) {
+        for (ServerPlayerEntity player : List.copyOf(world.getPlayers())) {
             if (!participants.contains(player.getUuid())) continue;
             for (ItemStack stack : table.generateLoot(params)) {
                 Block.dropStack(world, dropPos, stack);
             }
             ExperienceOrbEntity.spawn(world, Vec3d.ofCenter(dropPos), config.xpPerPlayer);
             player.sendMessage(Text.literal("The village held. The siege is over."), false);
+            Advancements.grant(player, "hold_the_line");
         }
     }
 
-    private void clearPersistence(ServerWorld world) {
+    /// Zombies in unloaded chunks cannot be reached here; their UUID goes back to the caller.
+    private Set<UUID> clearPersistence(ServerWorld world) {
+        Set<UUID> unresolved = new LinkedHashSet<>();
         for (TrackedZombie zombie : zombies) {
             Entity entity = world.getEntity(zombie.id);
             if (entity instanceof MobEntity mob) {
                 ((MobEntityAccessor) mob).zombiesieges$setPersistent(false);
+            } else {
+                unresolved.add(zombie.id);
             }
         }
+        return unresolved;
     }
 
     NbtCompound writeNbt(NbtCompound nbt) {
