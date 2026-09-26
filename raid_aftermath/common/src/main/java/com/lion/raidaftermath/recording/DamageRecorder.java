@@ -21,17 +21,15 @@ import java.util.Set;
 public final class DamageRecorder {
     private DamageRecorder() {}
 
-    /// Positions inside a village piece that this blast affects, whether newly recorded or already open.
-    public static Set<Long> recordExplosion(ServerWorld world, List<BlockPos> affectedBlocks) {
+    public static void recordExplosion(ServerWorld world, List<BlockPos> affectedBlocks) {
         Set<Long> recordedPositions = new HashSet<>();
         Map<Long, List<StructureStart>> startsByChunk = new HashMap<>();
         for (BlockPos pos : affectedBlocks) {
             long chunkKey = new ChunkPos(pos).toLong();
             List<StructureStart> starts = startsByChunk.computeIfAbsent(chunkKey, key -> VillageLookup.startsInChunk(world, pos));
             StructureStart start = containingStart(starts, pos);
-            if (start != null) recordIfHouse(world, start, pos, world.getBlockState(pos), recordedPositions, true);
+            if (start != null) recordIfHouse(world, start, pos, world.getBlockState(pos), recordedPositions);
         }
-        return recordedPositions;
     }
 
     private static StructureStart containingStart(List<StructureStart> starts, BlockPos pos) {
@@ -41,40 +39,28 @@ public final class DamageRecorder {
         return null;
     }
 
-    /// True when this position now needs a drop suppressed, whether freshly recorded, unchanged, or rebuilt.
-    public static boolean recordRaidWindowBlock(ServerWorld world, BlockPos pos, boolean dropOwed) {
-        if (world.getRaidAt(pos) == null) return false;
-        return VillageLookup.findStart(world, pos)
-            .map(start -> recordIfHouse(world, start, pos, world.getBlockState(pos), null, dropOwed))
-            .orElse(false);
-    }
-
-    /// The door half the zombie keeps drops through a neighbour update, so both halves owe their drop.
-    public static Set<Long> recordDoorBreak(ServerWorld world, BlockPos pos) {
-        Set<Long> positions = new HashSet<>();
-        if (world.getRaidAt(pos) == null) return positions;
-        VillageLookup.findStart(world, pos)
-            .ifPresent(start -> recordIfHouse(world, start, pos, world.getBlockState(pos), positions, true));
-        return positions;
+    /// Shared by the ravager break and the door-break goal; both destroy a block during an active raid.
+    public static void recordRaidWindowBlock(ServerWorld world, BlockPos pos) {
+        if (world.getRaidAt(pos) == null) return;
+        VillageLookup.findStart(world, pos).ifPresent(start -> recordIfHouse(world, start, pos, world.getBlockState(pos), null));
     }
 
     /// The other half of a burning tall plant drops on its own, so fire never records a two-part block.
     public static void recordFireBlock(ServerWorld world, BlockPos pos) {
         if (TwoBlockStates.pairedPosition(pos, world.getBlockState(pos)) != null) return;
-        recordRaidWindowBlock(world, pos, false);
+        recordRaidWindowBlock(world, pos);
     }
 
-    private static boolean recordIfHouse(ServerWorld world, StructureStart start, BlockPos pos, BlockState state, @Nullable Set<Long> recordedPositions, boolean dropOwed) {
+    private static boolean recordIfHouse(ServerWorld world, StructureStart start, BlockPos pos, BlockState state, @Nullable Set<Long> recordedPositions) {
         BlockPos paired = TwoBlockStates.pairedPosition(pos, state);
         // A pair is recorded as a whole or not at all, so the cap never splits a door or bed.
         if (paired != null && !RaidAftermathState.get(world).hasRoomFor(VillageLookup.villageKey(start), pos, paired)) return false;
-        boolean suppress = recordSingle(world, start, pos, state, recordedPositions, dropOwed);
-        if (paired != null) recordSingle(world, start, paired, world.getBlockState(paired), recordedPositions, dropOwed);
-        return suppress;
+        boolean recorded = recordSingle(world, start, pos, state, recordedPositions);
+        if (paired != null) recordSingle(world, start, paired, world.getBlockState(paired), recordedPositions);
+        return recorded;
     }
 
-    /// Suppresses the drop for a newly recorded position, and replaces a record whose block reappeared.
-    private static boolean recordSingle(ServerWorld world, StructureStart start, BlockPos pos, BlockState state, @Nullable Set<Long> recordedPositions, boolean dropOwed) {
+    private static boolean recordSingle(ServerWorld world, StructureStart start, BlockPos pos, BlockState state, @Nullable Set<Long> recordedPositions) {
         if (recordedPositions != null && recordedPositions.contains(pos.asLong())) return true;
         if (BlockStates.isNeverRecorded(state)) return false;
         OptionalInt houseId = VillageLookup.pieceIndex(start, pos);
@@ -83,12 +69,12 @@ public final class DamageRecorder {
         RaidAftermathState raidState = RaidAftermathState.get(world);
         long villageKey = VillageLookup.villageKey(start);
         int house = houseId.getAsInt();
-        boolean suppress = raidState.recordFirst(state, villageKey, pos, house, dropOwed);
-        if (!suppress && dropOwed && raidState.matchesRecordedState(world, pos, state)) {
-            raidState.replaceRebuiltRecord(world, state, villageKey, pos, house, dropOwed);
-            suppress = true;
+        boolean recorded = raidState.recordFirst(state, villageKey, pos, house);
+        if (!recorded && raidState.matchesRecordedState(world, pos, state)) {
+            raidState.replaceRebuiltRecord(state, villageKey, pos, house);
+            recorded = true;
         }
-        if (suppress && recordedPositions != null) recordedPositions.add(pos.asLong());
-        return suppress;
+        if (recorded && recordedPositions != null) recordedPositions.add(pos.asLong());
+        return recorded;
     }
 }

@@ -1,7 +1,6 @@
 package com.lion.raidaftermath.tick;
 
 import com.lion.raidaftermath.config.RaidAftermathConfig;
-import com.lion.raidaftermath.recording.DropSuppression;
 import com.lion.raidaftermath.state.RaidAftermathState;
 import net.minecraft.server.world.ServerWorld;
 
@@ -16,8 +15,6 @@ public final class RaidAftermathTicker {
     private RaidAftermathTicker() {}
 
     public static void onWorldTick(ServerWorld world) {
-        // Every explosion and ravager tick ends its own scope before this fires; this is only a safety net.
-        DropSuppression.clear();
         long time = world.getTime();
         Long last = lastTickTime.put(world, time);
         if (last != null && last == time) return;

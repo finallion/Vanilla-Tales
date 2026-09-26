@@ -8,6 +8,7 @@ import net.minecraft.block.Blocks;
 import net.minecraft.block.BrewingStandBlock;
 import net.minecraft.block.LecternBlock;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.state.property.Properties;
 import net.minecraft.util.Identifier;
@@ -28,7 +29,12 @@ public final class BlockStates {
 
     /// TNT and an untagged block entity are never recorded, so a blast never suppresses their drop.
     public static boolean isNeverRecorded(BlockState state) {
-        return isAirOrFire(state) || state.isOf(Blocks.TNT) || (state.hasBlockEntity() && !state.isIn(REBUILDABLE));
+        return isAirOrFire(state) || state.isOf(Blocks.TNT) || isNature(state) || (state.hasBlockEntity() && !state.isIn(REBUILDABLE));
+    }
+
+    /// Grass, ferns, flowers, saplings and crops regrow on their own; a raid record would only stall a worker on them.
+    private static boolean isNature(BlockState state) {
+        return state.isIn(BlockTags.REPLACEABLE) || state.isIn(BlockTags.FLOWERS) || state.isIn(BlockTags.SAPLINGS) || state.isIn(BlockTags.CROPS);
     }
 
     /// Clears the ghost content flags a freshly placed job site would never start with on its own.
