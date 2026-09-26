@@ -2,5 +2,14 @@
   "illager_scouts.entity.scout.name": "Illager Scout",
   "illager_scouts.item.scouts_map.name": "Scout's Map",
   "illager_scouts.advancement.shoot_the_messenger.title": "Shoot the Messenger",
-  "illager_scouts.advancement.shoot_the_messenger.description": "Kill an illager scout before it warns its patrol"
+  "illager_scouts.advancement.shoot_the_messenger.description": "Kill an illager scout before it warns its patrol",
+  "illager_scouts.omen.message": "Something glints on the hill to the %s ...",
+  "illager_scouts.direction.north": "north",
+  "illager_scouts.direction.northeast": "northeast",
+  "illager_scouts.direction.east": "east",
+  "illager_scouts.direction.southeast": "southeast",
+  "illager_scouts.direction.south": "south",
+  "illager_scouts.direction.southwest": "southwest",
+  "illager_scouts.direction.west": "west",
+  "illager_scouts.direction.northwest": "northwest"
 }

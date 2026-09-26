@@ -22,20 +22,28 @@ import net.minecraft.item.map.MapIcon;
 import net.minecraft.item.map.MapState;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.tag.StructureTags;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.structure.StructurePiece;
+import net.minecraft.structure.StructureStart;
 import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.random.Random;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.SpawnHelper;
 import net.minecraft.world.World;
 import net.minecraft.world.gen.structure.Structure;
 import net.minecraft.world.poi.PointOfInterestStorage;
 import net.minecraft.world.poi.PointOfInterestTypes;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 import java.util.UUID;
@@ -47,7 +55,8 @@ public final class ForecastService {
 
     private static final int RING_SAMPLES = 24;
     private static final int POST_MIN_RADIUS = 24;
-    private static final int POST_MAX_RADIUS = 48;
+    private static final int POST_MAX_RADIUS = 64;
+    private static final int VILLAGE_PIECE_MARGIN = 8;
     private static final int LEADER_CANDIDATES = 10;
     private static final int LEADER_MIN_DISTANCE = 40;
     private static final int LEADER_MAX_DISTANCE = 56;
@@ -55,6 +64,13 @@ public final class ForecastService {
     private static final double PATROL_PLAYER_RANGE = 128.0;
     private static final long EXPIRE_AFTER_TICKS = 5L * 24000L;
     private static final int WORLD_TICK_INTERVAL = 20;
+    private static final int FLEE_RETREAT_DISTANCE = 16;
+    private static final long FLEE_COOLDOWN_TICKS = 60L * 20L;
+    private static final double EXTRA_MEMBER_VINDICATOR_CHANCE = 0.5;
+    private static final double OMEN_RADIUS = 64.0;
+    private static final String[] COMPASS_KEYS = {
+            "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"
+    };
 
     private static final Map<ServerWorld, Long> LAST_WORLD_TICK_TIME = new WeakHashMap<>();
 
@@ -77,7 +93,7 @@ public final class ForecastService {
         if (state.has(bellKey)) {
             return Result.ALREADY_FORECAST;
         }
-        BlockPos post = findScoutPost(world, bell, random);
+        BlockPos post = findScoutPost(world, bell, random, null, 0);
         if (post == null) {
             return Result.NO_LOOKOUT;
         }
@@ -86,7 +102,10 @@ public final class ForecastService {
             return Result.SPAWN_FAILED;
         }
         long due = world.getTime() + (long) IllagerScoutsConfig.get().leadDays * 24000L;
-        state.put(bellKey, new ScoutForecastState.Forecast(due, scout.getUuid(), post.asLong()));
+        BlockPos mapTargetPos = world.locateStructure(SCOUT_MAP_TARGET, post, 50, false);
+        Long mapTarget = mapTargetPos != null ? mapTargetPos.asLong() : null;
+        state.put(bellKey, new ScoutForecastState.Forecast(due, scout.getUuid(), post.asLong(), mapTarget));
+        announceOmen(world, bell, post);
         return Result.CREATED;
     }
 
@@ -146,9 +165,11 @@ public final class ForecastService {
     }
 
     public static void handleScoutDeath(ServerWorld world, PillagerEntity scout, ServerPlayerEntity killer) {
-        ScoutForecastState.get(world).removeForScout(scout.getUuid());
+        ScoutForecastState state = ScoutForecastState.get(world);
+        ScoutForecastState.Forecast forecast = state.findByScoutUuid(scout.getUuid());
+        state.removeForScout(scout.getUuid());
         if (killer != null) {
-            dropScoutMap(world, scout, killer);
+            dropScoutMap(world, scout, killer, forecast != null ? forecast.mapTarget() : null);
         }
     }
 
@@ -176,7 +197,8 @@ public final class ForecastService {
         return true;
     }
 
-    private static BlockPos findScoutPost(ServerWorld world, BlockPos bell, Random random) {
+    private static BlockPos findScoutPost(ServerWorld world, BlockPos bell, Random random, @Nullable BlockPos avoid, int avoidDistance) {
+        StructureStart village = world.getStructureAccessor().getStructureContaining(bell, StructureTags.VILLAGE);
         BlockPos best = null;
         int bestHeight = Integer.MIN_VALUE;
         for (int i = 0; i < RING_SAMPLES; i++) {
@@ -189,12 +211,29 @@ public final class ForecastService {
                 continue;
             }
             BlockPos top = world.getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, column);
-            if (top.getY() > bestHeight && isGoodLookout(world, top)) {
+            if (avoid != null && top.getSquaredDistance(avoid) < (double) avoidDistance * avoidDistance) {
+                continue;
+            }
+            if (top.getY() > bestHeight && isGoodLookout(world, top) && !isInsideVillage(village, top)) {
                 bestHeight = top.getY();
                 best = top;
             }
         }
         return best;
+    }
+
+    private static boolean isInsideVillage(StructureStart village, BlockPos pos) {
+        if (!village.hasChildren()) {
+            return false;
+        }
+        for (StructurePiece piece : village.getChildren()) {
+            BlockBox box = piece.getBoundingBox();
+            if (pos.getX() >= box.getMinX() - VILLAGE_PIECE_MARGIN && pos.getX() <= box.getMaxX() + VILLAGE_PIECE_MARGIN
+                    && pos.getZ() >= box.getMinZ() - VILLAGE_PIECE_MARGIN && pos.getZ() <= box.getMaxZ() + VILLAGE_PIECE_MARGIN) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean isGoodLookout(ServerWorld world, BlockPos top) {
@@ -257,7 +296,12 @@ public final class ForecastService {
         if (!world.isPlayerInRange(leaderSpot.getX() + 0.5, leaderSpot.getY() + 0.5, leaderSpot.getZ() + 0.5, PATROL_PLAYER_RANGE)) {
             return false;
         }
-        int count = (int) Math.ceil(world.getLocalDifficulty(leaderSpot).getLocalDifficulty()) + 1;
+        IllagerScoutsConfig config = IllagerScoutsConfig.get();
+        int baseCount = (int) Math.ceil(world.getLocalDifficulty(leaderSpot).getLocalDifficulty()) + 1;
+        int extraCount = config.extraPatrolMembersMin
+                + random.nextInt(config.extraPatrolMembersMax - config.extraPatrolMembersMin + 1);
+        int count = baseCount + extraCount;
+        boolean hard = world.getDifficulty() == Difficulty.HARD;
         BlockPos.Mutable mutable = leaderSpot.mutableCopy();
         for (int i = 0; i < count; i++) {
             if (i > 0) {
@@ -268,17 +312,25 @@ public final class ForecastService {
                     continue;
                 }
             }
-            PillagerEntity pillager = EntityType.PILLAGER.create(world);
-            if (pillager == null) {
+            EntityType<? extends PatrolEntity> type = EntityType.PILLAGER;
+            if (i >= baseCount) {
+                if (hard && random.nextDouble() < config.evokerChanceHard) {
+                    type = EntityType.EVOKER;
+                } else if (random.nextDouble() < EXTRA_MEMBER_VINDICATOR_CHANCE) {
+                    type = EntityType.VINDICATOR;
+                }
+            }
+            PatrolEntity member = type.create(world);
+            if (member == null) {
                 continue;
             }
             if (i == 0) {
-                pillager.setPatrolLeader(true);
+                member.setPatrolLeader(true);
             }
-            pillager.refreshPositionAndAngles(mutable, 0.0F, 0.0F);
-            pillager.initialize(world, world.getLocalDifficulty(mutable), SpawnReason.PATROL, null, null);
-            pillager.setPatrolTarget(bell);
-            world.spawnEntityAndPassengers(pillager);
+            member.refreshPositionAndAngles(mutable, 0.0F, 0.0F);
+            member.initialize(world, world.getLocalDifficulty(mutable), SpawnReason.PATROL, null, null);
+            member.setPatrolTarget(bell);
+            world.spawnEntityAndPassengers(member);
         }
         return true;
     }
@@ -300,6 +352,21 @@ public final class ForecastService {
         discardScout(world, scout);
     }
 
+    public static void handleFleeEnded(ServerWorld world, PillagerEntity scout, BlockPos threatPos) {
+        ScoutData data = (ScoutData) scout;
+        BlockPos bell = data.illagerScouts$getBell();
+        if (bell == null) {
+            return;
+        }
+        BlockPos newPost = findScoutPost(world, bell, world.random, threatPos, FLEE_RETREAT_DISTANCE);
+        if (newPost != null) {
+            data.illagerScouts$setPost(newPost);
+            data.illagerScouts$setReturnCooldownUntil(0L);
+        } else {
+            data.illagerScouts$setReturnCooldownUntil(world.getTime() + FLEE_COOLDOWN_TICKS);
+        }
+    }
+
     private static void removeScoutEntity(ServerWorld world, UUID scoutUuid) {
         Entity entity = world.getEntity(scoutUuid);
         if (entity != null) {
@@ -312,9 +379,9 @@ public final class ForecastService {
         entity.discard();
     }
 
-    private static void dropScoutMap(ServerWorld world, PillagerEntity scout, ServerPlayerEntity killer) {
+    private static void dropScoutMap(ServerWorld world, PillagerEntity scout, ServerPlayerEntity killer, @Nullable Long mapTarget) {
         BlockPos pos = scout.getBlockPos();
-        BlockPos target = world.locateStructure(SCOUT_MAP_TARGET, pos, 50, false);
+        BlockPos target = mapTarget != null ? BlockPos.fromLong(mapTarget) : world.locateStructure(SCOUT_MAP_TARGET, pos, 50, false);
         if (target == null) {
             return;
         }
@@ -337,5 +404,29 @@ public final class ForecastService {
             }
         }
         return nearest;
+    }
+
+    private static void announceOmen(ServerWorld world, BlockPos bell, BlockPos post) {
+        String directionKey = compassDirectionKey(bell, post);
+        Text direction = Text.translatableWithFallback("illager_scouts.direction." + directionKey, directionKey);
+        Text message = Text.translatableWithFallback(
+                "illager_scouts.omen.message", "Something glints on the hill to the %s ...", direction
+        ).formatted(Formatting.GRAY, Formatting.ITALIC);
+        for (ServerPlayerEntity player : world.getPlayers()) {
+            if (player.squaredDistanceTo(bell.getX() + 0.5, bell.getY() + 0.5, bell.getZ() + 0.5) <= OMEN_RADIUS * OMEN_RADIUS) {
+                player.sendMessage(message);
+            }
+        }
+    }
+
+    private static String compassDirectionKey(BlockPos bell, BlockPos post) {
+        double dx = post.getX() - bell.getX();
+        double dz = post.getZ() - bell.getZ();
+        double bearing = Math.toDegrees(MathHelper.atan2(dx, -dz));
+        if (bearing < 0.0) {
+            bearing += 360.0;
+        }
+        int index = (int) Math.round(bearing / 45.0) % COMPASS_KEYS.length;
+        return COMPASS_KEYS[index];
     }
 }

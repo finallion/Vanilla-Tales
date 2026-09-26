@@ -6,6 +6,7 @@ import net.minecraft.nbt.NbtHelper;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.world.PersistentState;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Iterator;
@@ -18,7 +19,8 @@ public final class ScoutForecastState extends PersistentState {
 
     private final Map<Long, Forecast> forecasts = new HashMap<>();
 
-    public record Forecast(long dueTick, UUID scoutUuid, long scoutPost) {}
+    /// A missing mapTarget means an older forecast; it is found again on scout death.
+    public record Forecast(long dueTick, UUID scoutUuid, long scoutPost, @Nullable Long mapTarget) {}
 
     public static ScoutForecastState get(ServerWorld world) {
         return world.getServer().getOverworld().getPersistentStateManager()
@@ -54,6 +56,16 @@ public final class ScoutForecastState extends PersistentState {
         }
     }
 
+    @Nullable
+    public Forecast findByScoutUuid(UUID scoutUuid) {
+        for (Forecast forecast : forecasts.values()) {
+            if (forecast.scoutUuid().equals(scoutUuid)) {
+                return forecast;
+            }
+        }
+        return null;
+    }
+
     public Map<Long, Forecast> snapshot() {
         return Map.copyOf(forecasts);
     }
@@ -72,7 +84,8 @@ public final class ScoutForecastState extends PersistentState {
             } catch (RuntimeException e) {
                 continue;
             }
-            state.forecasts.put(entry.getLong("Bell"), new Forecast(entry.getLong("Due"), scoutUuid, entry.getLong("Post")));
+            Long mapTarget = entry.contains("MapTarget", NbtElement.LONG_TYPE) ? entry.getLong("MapTarget") : null;
+            state.forecasts.put(entry.getLong("Bell"), new Forecast(entry.getLong("Due"), scoutUuid, entry.getLong("Post"), mapTarget));
         }
         return state;
     }
@@ -86,6 +99,9 @@ public final class ScoutForecastState extends PersistentState {
             entryNbt.putLong("Due", entry.getValue().dueTick());
             entryNbt.put("ScoutUuid", NbtHelper.fromUuid(entry.getValue().scoutUuid()));
             entryNbt.putLong("Post", entry.getValue().scoutPost());
+            if (entry.getValue().mapTarget() != null) {
+                entryNbt.putLong("MapTarget", entry.getValue().mapTarget());
+            }
             list.add(entryNbt);
         }
         nbt.put("Forecasts", list);

@@ -17,6 +17,9 @@ public final class IllagerScoutsConfig {
     public int leadDays = 2;
     public int villageSearchRadius = 160;
     public int fleeDistance = 12;
+    public int extraPatrolMembersMin = 1;
+    public int extraPatrolMembersMax = 3;
+    public double evokerChanceHard = 0.25;
 
     public static IllagerScoutsConfig get() {
         return instance;
@@ -46,6 +49,9 @@ public final class IllagerScoutsConfig {
         leadDays = Math.min(30, Math.max(1, leadDays));
         villageSearchRadius = Math.min(256, Math.max(1, villageSearchRadius));
         fleeDistance = Math.min(32, Math.max(1, fleeDistance));
+        extraPatrolMembersMin = Math.min(10, Math.max(0, extraPatrolMembersMin));
+        extraPatrolMembersMax = Math.min(10, Math.max(extraPatrolMembersMin, extraPatrolMembersMax));
+        evokerChanceHard = Math.min(1.0, Math.max(0.0, evokerChanceHard));
     }
 
     public static void save() {

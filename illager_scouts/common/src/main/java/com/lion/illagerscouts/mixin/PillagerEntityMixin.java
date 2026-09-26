@@ -25,6 +25,8 @@ public abstract class PillagerEntityMixin implements ScoutData {
     private BlockPos illagerScouts$bell;
     @Unique
     private BlockPos illagerScouts$post;
+    @Unique
+    private long illagerScouts$returnCooldownUntil;
 
     @Override
     public @Nullable BlockPos illagerScouts$getBell() {
@@ -46,6 +48,16 @@ public abstract class PillagerEntityMixin implements ScoutData {
         illagerScouts$post = post;
     }
 
+    @Override
+    public long illagerScouts$getReturnCooldownUntil() {
+        return illagerScouts$returnCooldownUntil;
+    }
+
+    @Override
+    public void illagerScouts$setReturnCooldownUntil(long tick) {
+        illagerScouts$returnCooldownUntil = tick;
+    }
+
     @Inject(method = "initGoals", at = @At("TAIL"))
     private void illagerScouts$addScoutGoals(CallbackInfo ci) {
         PillagerEntity self = (PillagerEntity) (Object) this;
@@ -65,6 +77,9 @@ public abstract class PillagerEntityMixin implements ScoutData {
         if (illagerScouts$post != null) {
             nbt.putLong("illager_scouts:post", illagerScouts$post.asLong());
         }
+        if (illagerScouts$returnCooldownUntil != 0L) {
+            nbt.putLong("illager_scouts:return_after", illagerScouts$returnCooldownUntil);
+        }
     }
 
     @Inject(method = "readCustomDataFromNbt", at = @At("TAIL"))
@@ -75,5 +90,8 @@ public abstract class PillagerEntityMixin implements ScoutData {
         illagerScouts$post = nbt.contains("illager_scouts:post", NbtElement.LONG_TYPE)
                 ? BlockPos.fromLong(nbt.getLong("illager_scouts:post"))
                 : null;
+        illagerScouts$returnCooldownUntil = nbt.contains("illager_scouts:return_after", NbtElement.LONG_TYPE)
+                ? nbt.getLong("illager_scouts:return_after")
+                : 0L;
     }
 }

@@ -2,5 +2,14 @@
   "illager_scouts.entity.scout.name": "Plünderer-Späher",
   "illager_scouts.item.scouts_map.name": "Karte des Spähers",
   "illager_scouts.advancement.shoot_the_messenger.title": "Erschieß den Boten",
-  "illager_scouts.advancement.shoot_the_messenger.description": "Töte einen Plünderer-Späher, bevor er seine Patrouille warnt"
+  "illager_scouts.advancement.shoot_the_messenger.description": "Töte einen Plünderer-Späher, bevor er seine Patrouille warnt",
+  "illager_scouts.omen.message": "Etwas glänzt auf dem Hügel im %s ...",
+  "illager_scouts.direction.north": "Norden",
+  "illager_scouts.direction.northeast": "Nordosten",
+  "illager_scouts.direction.east": "Osten",
+  "illager_scouts.direction.southeast": "Südosten",
+  "illager_scouts.direction.south": "Süden",
+  "illager_scouts.direction.southwest": "Südwesten",
+  "illager_scouts.direction.west": "Westen",
+  "illager_scouts.direction.northwest": "Nordwesten"
 }

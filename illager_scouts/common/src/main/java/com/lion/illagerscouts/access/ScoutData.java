@@ -13,4 +13,8 @@ public interface ScoutData {
     BlockPos illagerScouts$getPost();
 
     void illagerScouts$setPost(@Nullable BlockPos post);
+
+    long illagerScouts$getReturnCooldownUntil();
+
+    void illagerScouts$setReturnCooldownUntil(long tick);
 }
