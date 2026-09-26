@@ -26,6 +26,7 @@ public final class VillageRecord {
     public int totalGarrisonSpawned;
     public boolean reinforcementDone;
     public boolean pausedForPeaceful;
+    public boolean hadEvoker;
     public long alarmCooldownUntil;
     // Blocks re-entry of tryTriggerAlarm through setTarget. Not saved.
     public transient boolean alarmInProgress;
@@ -72,6 +73,7 @@ public final class VillageRecord {
         nbt.putInt("TotalGarrisonSpawned", totalGarrisonSpawned);
         nbt.putBoolean("ReinforcementDone", reinforcementDone);
         nbt.putBoolean("PausedForPeaceful", pausedForPeaceful);
+        nbt.putBoolean("HadEvoker", hadEvoker);
         nbt.putLong("AlarmCooldownUntil", alarmCooldownUntil);
 
         NbtList garrisonList = new NbtList();
@@ -135,6 +137,7 @@ public final class VillageRecord {
         record.totalGarrisonSpawned = nbt.contains("TotalGarrisonSpawned") ? nbt.getInt("TotalGarrisonSpawned") : record.initialGarrison;
         record.reinforcementDone = nbt.getBoolean("ReinforcementDone");
         record.pausedForPeaceful = nbt.getBoolean("PausedForPeaceful");
+        record.hadEvoker = nbt.getBoolean("HadEvoker");
         record.alarmCooldownUntil = nbt.getLong("AlarmCooldownUntil");
 
         for (NbtElement element : nbt.getList("Garrison", NbtElement.COMPOUND_TYPE)) {

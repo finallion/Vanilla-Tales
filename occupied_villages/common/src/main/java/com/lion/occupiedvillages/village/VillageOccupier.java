@@ -35,6 +35,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.village.raid.Raid;
 import net.minecraft.world.Difficulty;
@@ -136,7 +137,8 @@ public final class VillageOccupier {
             if (pool == null) pool = garrisonPool(world);
             BlockPos pos = randomSurfacePos(world, member.post, 8, random);
             if (pos == null) continue;
-            Entity spawned = pool.get(random.nextInt(pool.size())).spawn(world, pos, SpawnReason.EVENT);
+            EntityType<?> type = pool.get(random.nextInt(pool.size()));
+            Entity spawned = type.spawn(world, pos, SpawnReason.EVENT);
             if (!(spawned instanceof RaiderEntity raider)) continue;
             raider.setPersistent();
             raider.setAbleToJoinRaid(false);
@@ -144,16 +146,26 @@ public final class VillageOccupier {
             member.uuid = raider.getUuid();
             member.lastPos = raider.getBlockPos();
             member.pending = false;
+            if (type == EntityType.EVOKER) record.hadEvoker = true;
             changed = true;
         }
         return changed;
     }
 
+    /// Plays close to each listener, like the vanilla raid horn, so distance attenuation never mutes it.
     public static void playRaidHorn(ServerWorld world, BlockPos pos, double range) {
+        Vec3d source = Vec3d.ofCenter(pos);
+        long seed = world.getRandom().nextLong();
         for (ServerPlayerEntity player : world.getPlayers()) {
-            if (!pos.isWithinDistance(player.getBlockPos(), range)) continue;
-            player.networkHandler.sendPacket(new PlaySoundS2CPacket(SoundEvents.EVENT_RAID_HORN, SoundCategory.HOSTILE,
-                pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 64.0f, 1.0f, world.getRandom().nextLong()));
+            Vec3d playerPos = player.getPos();
+            double dx = source.x - playerPos.x;
+            double dz = source.z - playerPos.z;
+            double distance = Math.sqrt(dx * dx + dz * dz);
+            if (distance > range) continue;
+            double soundX = distance > 1.0E-4 ? playerPos.x + 13.0 / distance * dx : playerPos.x;
+            double soundZ = distance > 1.0E-4 ? playerPos.z + 13.0 / distance * dz : playerPos.z;
+            player.networkHandler.sendPacket(new PlaySoundS2CPacket(SoundEvents.EVENT_RAID_HORN, SoundCategory.NEUTRAL,
+                soundX, playerPos.y, soundZ, 64.0f, 1.0f, seed));
         }
     }
 
@@ -367,6 +379,7 @@ public final class VillageOccupier {
         raider.setAbleToJoinRaid(false);
         ((GarrisonMark) raider).occupiedVillages$setGarrison(key, raider.getBlockPos(), role, perimeterMin, perimeterMax);
         record.garrison.add(new VillageRecord.GarrisonMember(raider.getUuid(), raider.getBlockPos(), raider.getBlockPos(), role));
+        if (type == EntityType.EVOKER) record.hadEvoker = true;
         return true;
     }
 
@@ -402,7 +415,10 @@ public final class VillageOccupier {
             int z = center.getZ() + random.nextBetween(-radius, radius);
             if (!world.getChunkManager().isChunkLoaded(x >> 4, z >> 4)) continue;
             int y = world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z);
-            return new BlockPos(x, y, z);
+            BlockPos pos = new BlockPos(x, y, z);
+            // MOTION_BLOCKING tops out at a lake's surface; a dry ground check rejects that spot.
+            if (!world.getFluidState(pos).isEmpty() || !world.getFluidState(pos.down()).isEmpty()) continue;
+            return pos;
         }
         return null;
     }

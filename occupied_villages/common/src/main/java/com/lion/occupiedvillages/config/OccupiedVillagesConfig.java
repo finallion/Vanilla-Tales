@@ -19,6 +19,7 @@ public class OccupiedVillagesConfig {
     public int garrisonMax = 20;
     public int activationRange = 96;
     public int alarmCooldownSeconds = 30;
+    public int alarmRadius = 24;
 
     public static OccupiedVillagesConfig get() {
         return instance;
@@ -61,5 +62,6 @@ public class OccupiedVillagesConfig {
         garrisonMax = Math.min(64, Math.max(garrisonMin, garrisonMax));
         activationRange = Math.max(32, Math.min(160, activationRange));
         alarmCooldownSeconds = Math.max(1, alarmCooldownSeconds);
+        alarmRadius = Math.max(8, Math.min(64, alarmRadius));
     }
 }

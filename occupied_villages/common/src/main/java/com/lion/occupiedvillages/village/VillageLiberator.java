@@ -5,13 +5,16 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.entity.ChestBlockEntity;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.mob.VexEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.ItemScatterer;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.ArrayList;
@@ -27,9 +30,19 @@ public final class VillageLiberator {
     public static void liberate(ServerWorld world, VillageRecord record) {
         record.status = VillageStatus.LIBERATED;
         restorePendingDoors(world, record);
+        removeRaiderSummons(world, record);
         grantHeroOfTheVillage(world, record);
         FireworkFactory.celebrateLiberation(world, record.bellPos, world.getRandom(), 5);
         spawnSpoilsChests(world, record);
+    }
+
+    /// A vex outlives the evoker that summoned it and would otherwise kill the freed captives.
+    private static void removeRaiderSummons(ServerWorld world, VillageRecord record) {
+        Box box = new Box(record.perimeterMin.getX(), record.perimeterMin.getY(), record.perimeterMin.getZ(),
+            record.perimeterMax.getX() + 1, record.perimeterMax.getY() + 1, record.perimeterMax.getZ() + 1).expand(16.0);
+        for (VexEntity vex : world.getEntitiesByClass(VexEntity.class, box, Entity::isAlive)) {
+            vex.discard();
+        }
     }
 
     public static boolean restorePendingDoors(ServerWorld world, VillageRecord record) {
@@ -67,8 +80,9 @@ public final class VillageLiberator {
     }
 
     private static void spawnSpoilsChests(ServerWorld world, VillageRecord record) {
-        if (record.stash.isEmpty()) return;
         List<ItemStack> remaining = new ArrayList<>(record.stash);
+        remaining.addAll(SpoilsReward.build(world, record));
+        if (remaining.isEmpty()) return;
         int radius = 1;
         while (!remaining.isEmpty() && radius <= 8) {
             BlockPos spot = findFreeSpot(world, record.bellPos, radius);
@@ -96,11 +110,32 @@ public final class VillageLiberator {
         for (int dx = -radius; dx <= radius; dx++) {
             for (int dz = -radius; dz <= radius; dz++) {
                 if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
-                BlockPos pos = center.add(dx, 0, dz);
-                if (!world.getChunkManager().isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) continue;
-                if (world.getBlockState(pos).isAir() && world.getBlockState(pos.up()).isAir()) return pos;
+                int x = center.getX() + dx;
+                int z = center.getZ() + dz;
+                if (!world.getChunkManager().isChunkLoaded(x >> 4, z >> 4)) continue;
+                BlockPos spot = groundSpotBelow(world, x, center.getY(), z);
+                if (spot != null) return spot;
             }
         }
         return null;
+    }
+
+    /// Walks down from the bell's own height, so a chest never lands over a slope or a pit.
+    private static BlockPos groundSpotBelow(ServerWorld world, int x, int startY, int z) {
+        int bottom = Math.max(world.getBottomY(), startY - 8);
+        for (int y = startY; y >= bottom; y--) {
+            BlockPos pos = new BlockPos(x, y, z);
+            BlockPos below = pos.down();
+            if (isFreeDryAir(world, pos) && isFreeDryAir(world, pos.up())
+                && world.getBlockState(below).isSolidBlock(world, below) && world.getFluidState(below).isEmpty()) {
+                return pos;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isFreeDryAir(ServerWorld world, BlockPos pos) {
+        BlockState state = world.getBlockState(pos);
+        return (state.isAir() || state.isReplaceable()) && world.getFluidState(pos).isEmpty();
     }
 }

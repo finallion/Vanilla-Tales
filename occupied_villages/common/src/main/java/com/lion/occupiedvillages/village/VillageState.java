@@ -104,7 +104,7 @@ public class VillageState extends PersistentState {
         }
     }
 
-    public void tryTriggerAlarm(ServerWorld world, long key, ServerPlayerEntity target, OccupiedVillagesConfig config) {
+    public void tryTriggerAlarm(ServerWorld world, long key, BlockPos spotterPos, ServerPlayerEntity target, OccupiedVillagesConfig config) {
         VillageRecord record = villages.get(key);
         if (record == null || record.status != VillageStatus.OCCUPIED || record.alarmInProgress) return;
         long now = world.getTime();
@@ -118,7 +118,7 @@ public class VillageState extends PersistentState {
             VillageOccupier.playRaidHorn(world, record.bellPos, config.activationRange);
             for (VillageRecord.GarrisonMember member : record.garrison) {
                 Entity entity = world.getEntity(member.uuid);
-                if (entity instanceof MobEntity mob && mob.isAlive()) {
+                if (entity instanceof MobEntity mob && mob.isAlive() && mob.getBlockPos().isWithinDistance(spotterPos, config.alarmRadius)) {
                     mob.setTarget(target);
                 }
             }
@@ -160,7 +160,6 @@ public class VillageState extends PersistentState {
 
             StructureStart start = findStructureStartAt(world, new ChunkPos(key), structures, accessor);
             if (start == null) continue;
-            if (!withinRangeOfAny(start.getBoundingBox(), world, config.activationRange)) continue;
 
             if (peaceful) {
                 skippedVillages.add(key);
@@ -241,13 +240,6 @@ public class VillageState extends PersistentState {
         return null;
     }
 
-    private static boolean withinRangeOfAny(BlockBox box, ServerWorld world, double range) {
-        for (ServerPlayerEntity player : world.getPlayers()) {
-            if (!player.isSpectator() && withinRange(box, player.getBlockPos(), range)) return true;
-        }
-        return false;
-    }
-
     /// True when `pos` falls inside a village this state still counts as occupied.
     public boolean isInsideOccupiedVillage(BlockPos pos) {
         for (VillageRecord record : villages.values()) {
@@ -279,7 +271,7 @@ public class VillageState extends PersistentState {
 
             if (peaceful) {
                 ServerBossBar pausedBar = bossBars.get(key);
-                if (pausedBar != null) syncBarPlayers(pausedBar, world, record.bellPos, config.activationRange);
+                if (pausedBar != null) pausedBar.clearPlayers();
                 continue;
             }
             if (record.pausedForPeaceful) {
@@ -400,16 +392,6 @@ public class VillageState extends PersistentState {
             bossBars.remove(key);
             bossBarHideAt.remove(key);
         }
-    }
-
-    private static boolean withinRange(BlockBox box, BlockPos pos, double range) {
-        int cx = MathHelper.clamp(pos.getX(), box.getMinX(), box.getMaxX());
-        int cy = MathHelper.clamp(pos.getY(), box.getMinY(), box.getMaxY());
-        int cz = MathHelper.clamp(pos.getZ(), box.getMinZ(), box.getMaxZ());
-        double dx = pos.getX() - cx;
-        double dy = pos.getY() - cy;
-        double dz = pos.getZ() - cz;
-        return dx * dx + dy * dy + dz * dz <= range * range;
     }
 
     public static boolean boxLoaded(ServerWorld world, BlockBox box) {

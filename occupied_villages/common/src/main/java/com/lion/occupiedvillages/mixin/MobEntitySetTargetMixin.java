@@ -26,6 +26,6 @@ public abstract class MobEntitySetTargetMixin {
         if (!mark.occupiedVillages$isGarrison()) return;
 
         ServerWorld world = (ServerWorld) raider.getWorld();
-        VillageState.get(world).tryTriggerAlarm(world, mark.occupiedVillages$getGarrisonVillage(), player, OccupiedVillagesConfig.get());
+        VillageState.get(world).tryTriggerAlarm(world, mark.occupiedVillages$getGarrisonVillage(), raider.getBlockPos(), player, OccupiedVillagesConfig.get());
     }
 }
