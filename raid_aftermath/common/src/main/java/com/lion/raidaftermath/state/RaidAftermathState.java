@@ -72,6 +72,7 @@ public class RaidAftermathState extends PersistentState {
     private static final int STAND_SEARCH_UP = 1;
     private static final int MAX_RECORDS_PER_VILLAGE = 1024;
     private static final long CAN_PLACE_AT_TIMEOUT_TICKS = 24000L;
+    private static final int STACKED_HOLE_CHECK_RANGE = 4;
     private static final long TICKS_PER_DAY = 24000L;
     private static final TagKey<VillagerProfession> REPAIRERS =
         TagKey.of(RegistryKeys.VILLAGER_PROFESSION, new Identifier(RaidAftermath.MOD_ID, "repairers"));
@@ -239,7 +240,8 @@ public class RaidAftermathState extends PersistentState {
         List<DamageRecord> candidates = new ArrayList<>(villageRecords);
         candidates.removeIf(record -> occupied.contains(record.pos)
             || record.notBeforeTick > world.getTime()
-            || !isLoaded(world, BlockPos.fromLong(record.pos)));
+            || !isLoaded(world, BlockPos.fromLong(record.pos))
+            || hasOpenRecordBelow(villageRecords, BlockPos.fromLong(record.pos)));
         if (candidates.isEmpty()) return;
         candidates.sort(Comparator.comparingInt(record -> BlockPos.fromLong(record.pos).getY()));
 
@@ -306,6 +308,17 @@ public class RaidAftermathState extends PersistentState {
     private static boolean isRepairProfession(VillagerEntity villager) {
         VillagerProfession profession = villager.getVillagerData().getProfession();
         return Registries.VILLAGER_PROFESSION.getEntry(profession).isIn(REPAIRERS);
+    }
+
+    /// A hole fills bottom-up: a spot waits while a lower spot in its column is still open.
+    private static boolean hasOpenRecordBelow(List<DamageRecord> villageRecords, BlockPos pos) {
+        for (DamageRecord other : villageRecords) {
+            BlockPos otherPos = BlockPos.fromLong(other.pos);
+            if (otherPos.getX() != pos.getX() || otherPos.getZ() != pos.getZ()) continue;
+            int belowBy = pos.getY() - otherPos.getY();
+            if (belowBy > 0 && belowBy <= STACKED_HOLE_CHECK_RANGE) return true;
+        }
+        return false;
     }
 
     /// Nearest standable position from which the target is in reach, excluding the given positions.
