@@ -20,7 +20,6 @@ import net.minecraft.text.Text;
 import java.util.List;
 import java.util.Locale;
 
-/// Draws the RPG-style landmark title. Each loader's HUD event calls this once per frame.
 public final class LandmarkHudRenderer {
     /// Matches vanilla's own title alpha cutoff, so a near-zero alpha never flashes fully opaque text.
     private static final float MIN_VISIBLE_ALPHA = 8f / 255f;
