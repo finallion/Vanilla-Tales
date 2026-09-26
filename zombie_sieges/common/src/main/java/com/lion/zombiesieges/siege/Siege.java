@@ -16,7 +16,10 @@ import net.minecraft.entity.boss.ServerBossBar;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.ZombieEntity;
+import net.minecraft.entity.projectile.FireworkRocketEntity;
+import net.minecraft.item.FireworkRocketItem;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.loot.LootTable;
 import net.minecraft.loot.context.LootContextParameterSet;
 import net.minecraft.loot.context.LootContextParameters;
@@ -24,12 +27,14 @@ import net.minecraft.loot.context.LootContextTypes;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtHelper;
+import net.minecraft.nbt.NbtIntArray;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
+import net.minecraft.util.DyeColor;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
@@ -55,6 +60,12 @@ final class Siege {
     private static final long TIMEOUT_TICKS = 24000L;
     private static final int SPAWN_SEARCH_RADIUS = 8;
     private static final int SPAWN_ATTEMPTS = 10;
+    private static final int FIREWORK_MIN_COUNT = 3;
+    private static final int FIREWORK_MAX_COUNT = 5;
+    private static final int FIREWORK_INTERVAL_TICKS = 15;
+    private static final byte[] FIREWORK_SHAPES = {0, 1, 2, 4};
+    private static final DyeColor[] VILLAGE_FIREWORK_COLORS =
+            {DyeColor.YELLOW, DyeColor.ORANGE, DyeColor.WHITE, DyeColor.BROWN, DyeColor.LIGHT_GRAY};
 
     private final BlockPos center;
     private final BlockPos origin;
@@ -66,6 +77,8 @@ final class Siege {
     private int spawnedInWave;
     private int spawnCooldown;
     private long waveSpawnFinishedTick = -1;
+    private int victoryFireworksRemaining = -1;
+    private int victoryFireworksCooldown;
     private final List<TrackedZombie> zombies = new ArrayList<>();
     private final Set<UUID> participants = new LinkedHashSet<>();
     private Set<UUID> strandedOnStop = Set.of();
@@ -99,16 +112,68 @@ final class Siege {
         long spawnedTotal = (long) waveIndex * zombiesPerWaveTotal + spawnedInWave;
         updateBossBarProgress(alive, spawnedTotal, totalZombies);
 
+        if (victoryFireworksRemaining >= 0) {
+            return tickVictoryFireworks(world, config);
+        }
         if (spawnedTotal >= totalZombies && alive == 0) {
-            reward(world, config);
-            cleanupBossBar();
-            return true;
+            victoryFireworksRemaining = FIREWORK_MIN_COUNT + world.random.nextInt(FIREWORK_MAX_COUNT - FIREWORK_MIN_COUNT + 1);
+            victoryFireworksCooldown = 0;
+            return false;
         }
         if (currentTick - startTick >= TIMEOUT_TICKS) {
             strandedOnStop = forceStop(world);
             return true;
         }
         return false;
+    }
+
+    /// Spaces the victory show over a few seconds, then hands out the reward.
+    private boolean tickVictoryFireworks(ServerWorld world, ZombieSiegesConfig config) {
+        if (victoryFireworksRemaining == 0) {
+            reward(world, config);
+            cleanupBossBar();
+            return true;
+        }
+        if (victoryFireworksCooldown > 0) {
+            victoryFireworksCooldown--;
+            return false;
+        }
+        launchVictoryFirework(world);
+        victoryFireworksRemaining--;
+        victoryFireworksCooldown = FIREWORK_INTERVAL_TICKS;
+        return false;
+    }
+
+    private void launchVictoryFirework(ServerWorld world) {
+        BlockPos launchPos = center.up();
+        ItemStack stack = new ItemStack(Items.FIREWORK_ROCKET);
+        NbtCompound fireworks = stack.getOrCreateSubNbt(FireworkRocketItem.FIREWORKS_KEY);
+        fireworks.putByte(FireworkRocketItem.FLIGHT_KEY, (byte) 1);
+        NbtList explosions = new NbtList();
+        explosions.add(randomExplosion(world));
+        fireworks.put("Explosions", explosions);
+        FireworkRocketEntity rocket = new FireworkRocketEntity(world,
+                launchPos.getX() + 0.5, launchPos.getY(), launchPos.getZ() + 0.5, stack);
+        world.spawnEntity(rocket);
+    }
+
+    private static NbtCompound randomExplosion(ServerWorld world) {
+        NbtCompound explosion = new NbtCompound();
+        explosion.putByte(FireworkRocketItem.TYPE_KEY, FIREWORK_SHAPES[world.random.nextInt(FIREWORK_SHAPES.length)]);
+        explosion.put(FireworkRocketItem.COLORS_KEY, new NbtIntArray(pickVillageColors(world)));
+        if (world.random.nextBoolean()) {
+            explosion.put(FireworkRocketItem.FADE_COLORS_KEY, new NbtIntArray(pickVillageColors(world)));
+        }
+        return explosion;
+    }
+
+    private static int[] pickVillageColors(ServerWorld world) {
+        int count = 1 + world.random.nextInt(2);
+        int[] colors = new int[count];
+        for (int i = 0; i < count; i++) {
+            colors[i] = VILLAGE_FIREWORK_COLORS[world.random.nextInt(VILLAGE_FIREWORK_COLORS.length)].getFireworkColor();
+        }
+        return colors;
     }
 
     Set<UUID> collectStranded() {
@@ -281,8 +346,10 @@ final class Siege {
         BlockPos dropPos = center.up();
         for (ServerPlayerEntity player : List.copyOf(world.getPlayers())) {
             if (!participants.contains(player.getUuid())) continue;
-            for (ItemStack stack : table.generateLoot(params)) {
-                Block.dropStack(world, dropPos, stack);
+            for (int roll = 0; roll < wavesTotal; roll++) {
+                for (ItemStack stack : table.generateLoot(params)) {
+                    Block.dropStack(world, dropPos, stack);
+                }
             }
             ExperienceOrbEntity.spawn(world, Vec3d.ofCenter(dropPos), config.xpPerPlayer);
             player.sendMessage(Text.translatableWithFallback("zombie_sieges.message.siege_won",
@@ -315,6 +382,8 @@ final class Siege {
         nbt.putInt("SpawnedInWave", spawnedInWave);
         nbt.putInt("SpawnCooldown", spawnCooldown);
         nbt.putLong("WaveSpawnFinishedTick", waveSpawnFinishedTick);
+        nbt.putInt("VictoryFireworksRemaining", victoryFireworksRemaining);
+        nbt.putInt("VictoryFireworksCooldown", victoryFireworksCooldown);
         NbtList zombieList = new NbtList();
         for (TrackedZombie zombie : zombies) {
             NbtCompound entry = NbtHelper.fromBlockPos(zombie.lastPos);
@@ -344,6 +413,8 @@ final class Siege {
         siege.spawnedInWave = nbt.getInt("SpawnedInWave");
         siege.spawnCooldown = nbt.getInt("SpawnCooldown");
         siege.waveSpawnFinishedTick = nbt.contains("WaveSpawnFinishedTick") ? nbt.getLong("WaveSpawnFinishedTick") : -1;
+        siege.victoryFireworksRemaining = nbt.contains("VictoryFireworksRemaining") ? nbt.getInt("VictoryFireworksRemaining") : -1;
+        siege.victoryFireworksCooldown = nbt.getInt("VictoryFireworksCooldown");
         NbtList zombieList = nbt.getList("Zombies", NbtElement.COMPOUND_TYPE);
         for (int i = 0; i < zombieList.size(); i++) {
             NbtCompound entry = zombieList.getCompound(i);
