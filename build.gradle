@@ -10,6 +10,10 @@ architectury {
 
 def leaves = subprojects.findAll { it.name in ["common", "fabric", "forge", "neoforge"] }
 
+def minecraftJarGroup = { leaf -> leaf.name == "fabric" ? "common" : leaf.name }
+def sourcesOwners = [:]
+leaves.each { sourcesOwners.putIfAbsent(minecraftJarGroup(it), it) }
+
 configure(leaves) {
     apply plugin: "java"
     apply plugin: "architectury-plugin"
@@ -33,5 +37,14 @@ configure(leaves) {
     tasks.withType(JavaCompile).configureEach {
         options.encoding = "UTF-8"
         options.release = Integer.parseInt(rootProject.java_version)
+    }
+
+    // All leaves of one group decompile into the same shared Minecraft jar, so only the first one runs.
+    def sourcesOwner = sourcesOwners[minecraftJarGroup(project)]
+    if (sourcesOwner != project) {
+        tasks.withType(net.fabricmc.loom.task.GenerateSourcesTask).configureEach {
+            enabled = false
+            dependsOn "${sourcesOwner.path}:${name}"
+        }
     }
 }
