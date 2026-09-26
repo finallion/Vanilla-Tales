@@ -37,6 +37,6 @@ public abstract class FireBlockMixin {
 
     @Unique
     private static void raidaftermath$record(World world, BlockPos pos) {
-        if (world instanceof ServerWorld serverWorld) DamageRecorder.recordRaidWindowBlock(serverWorld, pos);
+        if (world instanceof ServerWorld serverWorld) DamageRecorder.recordRaidWindowBlock(serverWorld, pos, false);
     }
 }

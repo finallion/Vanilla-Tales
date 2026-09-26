@@ -19,6 +19,7 @@ import net.minecraft.entity.ai.pathing.PathNodeType;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
@@ -72,6 +73,7 @@ public class RaidAftermathState extends PersistentState {
     private static final int STAND_SEARCH_UP = 1;
     private static final int MAX_RECORDS_PER_VILLAGE = 1024;
     private static final long CAN_PLACE_AT_TIMEOUT_TICKS = 24000L;
+    private static final long TICKS_PER_DAY = 24000L;
     private static final TagKey<VillagerProfession> REPAIRERS =
         TagKey.of(RegistryKeys.VILLAGER_PROFESSION, new Identifier(RaidAftermath.MOD_ID, "repairers"));
 
@@ -89,11 +91,11 @@ public class RaidAftermathState extends PersistentState {
     }
 
     /// False when the position was already open or the village hit its record cap.
-    public boolean recordFirst(BlockState state, long villageKey, BlockPos pos, int houseId) {
+    public boolean recordFirst(BlockState state, long villageKey, BlockPos pos, int houseId, boolean dropOwed) {
         long key = pos.asLong();
         if (records.containsKey(key)) return false;
         if (countForVillage(villageKey) >= MAX_RECORDS_PER_VILLAGE) return false;
-        records.put(key, new DamageRecord(key, NbtHelper.fromBlockState(state), villageKey, houseId, 0L, -1L));
+        records.put(key, newRecord(state, villageKey, pos, houseId, dropOwed));
         markDirty();
         return true;
     }
@@ -102,6 +104,19 @@ public class RaidAftermathState extends PersistentState {
     public boolean matchesRecordedState(ServerWorld world, BlockPos pos, BlockState currentState) {
         DamageRecord record = records.get(pos.asLong());
         return record != null && readState(world, record).equals(currentState);
+    }
+
+    /// Pays the old record's own drop when its block reappeared, then opens a fresh record for this blast.
+    public void replaceRebuiltRecord(ServerWorld world, BlockState state, long villageKey, BlockPos pos, int houseId, boolean dropOwed) {
+        DamageRecord old = records.remove(pos.asLong());
+        if (old != null && old.dropOwed) dropNormalDrops(world, pos, state);
+        records.put(pos.asLong(), newRecord(state, villageKey, pos, houseId, dropOwed));
+        markDirty();
+    }
+
+    private static DamageRecord newRecord(BlockState state, long villageKey, BlockPos pos, int houseId, boolean dropOwed) {
+        NbtCompound nbt = NbtHelper.fromBlockState(BlockStates.resetTransientState(state));
+        return new DamageRecord(pos.asLong(), nbt, villageKey, houseId, 0L, -1L, 0L, dropOwed);
     }
 
     private int countForVillage(long villageKey) {
@@ -131,6 +146,10 @@ public class RaidAftermathState extends PersistentState {
     public void tick(ServerWorld world, RaidAftermathConfig config) {
         workers.entrySet().removeIf(entry -> !records.containsKey(entry.getValue().pos));
         workerCooldowns.values().removeIf(until -> until <= world.getTime());
+        if (records.isEmpty()) return;
+
+        advanceUnrepairedTicks(world);
+        dropAbandonedRecords(world, config);
         if (records.isEmpty() || !world.isDay()) return;
 
         Map<Long, List<DamageRecord>> byVillage = new HashMap<>();
@@ -139,6 +158,76 @@ public class RaidAftermathState extends PersistentState {
         }
         for (Map.Entry<Long, List<DamageRecord>> entry : byVillage.entrySet()) {
             tickVillage(world, config, entry.getKey(), entry.getValue());
+        }
+    }
+
+    /// Only a ticking record's clock moves, so a village the player never revisits waits indefinitely.
+    private void advanceUnrepairedTicks(ServerWorld world) {
+        boolean changed = false;
+        for (DamageRecord record : records.values()) {
+            if (world.shouldTickEntity(BlockPos.fromLong(record.pos))) {
+                record.unrepairedTicks += TICK_INTERVAL;
+                changed = true;
+            }
+        }
+        if (changed) markDirty();
+    }
+
+    /// Returns the owed drop of every record left unrepaired for abandonAfterDays, then frees its position.
+    private void dropAbandonedRecords(ServerWorld world, RaidAftermathConfig config) {
+        long abandonTicks = config.abandonAfterDays * TICKS_PER_DAY;
+        Set<Long> toRemove = new HashSet<>();
+        for (DamageRecord record : records.values()) {
+            if (toRemove.contains(record.pos) || record.unrepairedTicks < abandonTicks) continue;
+            BlockPos pos = BlockPos.fromLong(record.pos);
+            if (!isLoaded(world, pos)) continue;
+            Set<Long> handled = returnPairDrops(world, pos, record);
+            if (handled != null) toRemove.addAll(handled);
+        }
+        if (!toRemove.isEmpty()) {
+            for (long pos : toRemove) records.remove(pos);
+            markDirty();
+        }
+    }
+
+    /// Returns a suppressed drop only while the position is empty or holds a replaceable block.
+    private void returnOwedDrop(ServerWorld world, DamageRecord record) {
+        if (!record.dropOwed) return;
+        BlockPos pos = BlockPos.fromLong(record.pos);
+        BlockState state = readState(world, record);
+        if (!BlockStates.isFreeForDrop(world.getBlockState(pos), state)) return;
+        dropNormalDrops(world, pos, state);
+    }
+
+    /// Returns each half's own drop for a pair closed together; null keeps both for a later pass.
+    @Nullable
+    private Set<Long> returnPairDrops(ServerWorld world, BlockPos pos, DamageRecord record) {
+        BlockPos pairedPos = TwoBlockStates.pairedPosition(pos, readState(world, record));
+        DamageRecord pairedRecord = pairedPos != null ? records.get(pairedPos.asLong()) : null;
+        if (pairedRecord != null && !isLoaded(world, pairedPos)) return null;
+
+        returnOwedDrop(world, record);
+        Set<Long> handled = new HashSet<>();
+        handled.add(record.pos);
+        if (pairedRecord != null) {
+            returnOwedDrop(world, pairedRecord);
+            handled.add(pairedRecord.pos);
+        }
+        return handled;
+    }
+
+    /// False only while a partner's chunk is not loaded; the caller must retry later and keep both records.
+    private boolean removeRecordAndPair(ServerWorld world, BlockPos pos, DamageRecord record) {
+        Set<Long> handled = returnPairDrops(world, pos, record);
+        if (handled == null) return false;
+        for (long removed : handled) records.remove(removed);
+        markDirty();
+        return true;
+    }
+
+    private static void dropNormalDrops(ServerWorld world, BlockPos pos, BlockState state) {
+        for (ItemStack stack : Block.getDroppedStacks(state, world, pos, null)) {
+            Block.dropStack(world, pos, stack);
         }
     }
 
@@ -368,20 +457,17 @@ public class RaidAftermathState extends PersistentState {
     /// True when the position is settled, placed or dropped as unrepairable.
     private boolean finishRepair(ServerWorld world, RaidAftermathConfig config, BlockPos pos, DamageRecord record) {
         if (!isLoaded(world, pos)) return false;
+        BlockState state = readState(world, record);
 
-        if (!BlockStates.isFreeForRepair(world.getBlockState(pos))) {
-            dropPairAfterObstruction(world, pos, record);
-            return true;
+        if (!BlockStates.isFreeForDrop(world.getBlockState(pos), state)) {
+            return removeRecordAndPair(world, pos, record);
         }
 
-        BlockState state = readState(world, record);
         if (!state.canPlaceAt(world, pos)) {
             if (record.canPlaceAtFailSinceTick < 0L) {
                 record.canPlaceAtFailSinceTick = world.getTime();
             } else if (world.getTime() - record.canPlaceAtFailSinceTick > CAN_PLACE_AT_TIMEOUT_TICKS) {
-                records.remove(record.pos);
-                markDirty();
-                return true;
+                return removeRecordAndPair(world, pos, record);
             }
             record.notBeforeTick = world.getTime() + GIVE_UP_COOLDOWN_TICKS;
             markDirty();
@@ -395,23 +481,19 @@ public class RaidAftermathState extends PersistentState {
 
         if (pairedPos != null && pairedRecord != null) {
             if (!isLoaded(world, pairedPos)) return false;
-            if (!BlockStates.isFreeForRepair(world.getBlockState(pairedPos))) {
-                records.remove(record.pos);
-                records.remove(pairedRecord.pos);
-                markDirty();
-                return true;
+            BlockState pairedRecordState = readState(world, pairedRecord);
+            if (!BlockStates.isFreeForDrop(world.getBlockState(pairedPos), pairedRecordState)) {
+                return removeRecordAndPair(world, pos, record);
             }
-            pairedState = readState(world, pairedRecord);
+            pairedState = pairedRecordState;
         } else if (pairedPos != null) {
             BlockState derived = TwoBlockStates.pairedState(state);
             if (derived != null) {
                 if (!isLoaded(world, pairedPos)) return false;
                 BlockState currentPaired = world.getBlockState(pairedPos);
                 if (!currentPaired.equals(derived)) {
-                    if (!BlockStates.isFreeForRepair(currentPaired)) {
-                        records.remove(record.pos);
-                        markDirty();
-                        return true;
+                    if (!BlockStates.isFreeForDrop(currentPaired, derived)) {
+                        return removeRecordAndPair(world, pos, record);
                     }
                     pairedState = derived;
                 }
@@ -449,13 +531,6 @@ public class RaidAftermathState extends PersistentState {
                 Advancements.grant(player, GOOD_AS_NEW_ADVANCEMENT);
             }
         }
-    }
-
-    private void dropPairAfterObstruction(ServerWorld world, BlockPos pos, DamageRecord record) {
-        BlockPos pairedPos = TwoBlockStates.pairedPosition(pos, readState(world, record));
-        records.remove(record.pos);
-        if (pairedPos != null) records.remove(pairedPos.asLong());
-        markDirty();
     }
 
     private void place(ServerWorld world, BlockPos pos, BlockState state) {
@@ -537,6 +612,8 @@ public class RaidAftermathState extends PersistentState {
             entry.putInt("house", record.houseId);
             entry.putLong("not_before", record.notBeforeTick);
             entry.putLong("can_place_fail_since", record.canPlaceAtFailSinceTick);
+            entry.putLong("unrepaired_ticks", record.unrepairedTicks);
+            entry.putBoolean("drop_owed", record.dropOwed);
             list.add(entry);
         }
         nbt.put("records", list);
@@ -552,7 +629,9 @@ public class RaidAftermathState extends PersistentState {
                 if (NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(), blockState).isAir()) continue;
                 long pos = entry.getLong("pos");
                 long failSince = entry.contains("can_place_fail_since") ? entry.getLong("can_place_fail_since") : -1L;
-                state.records.put(pos, new DamageRecord(pos, blockState, entry.getLong("village"), entry.getInt("house"), entry.getLong("not_before"), failSince));
+                long unrepairedTicks = entry.getLong("unrepaired_ticks");
+                boolean dropOwed = entry.getBoolean("drop_owed");
+                state.records.put(pos, new DamageRecord(pos, blockState, entry.getLong("village"), entry.getInt("house"), entry.getLong("not_before"), failSince, unrepairedTicks, dropOwed));
             } catch (RuntimeException e) {
                 RaidAftermath.LOGGER.warn("Dropping unreadable raid_aftermath record: {}", e.getMessage());
             }

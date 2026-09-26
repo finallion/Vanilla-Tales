@@ -1,21 +1,50 @@
 package com.lion.raidaftermath.recording;
 
+import com.lion.raidaftermath.RaidAftermath;
+import net.minecraft.block.AbstractFurnaceBlock;
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.BrewingStandBlock;
+import net.minecraft.block.LecternBlock;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.tag.TagKey;
+import net.minecraft.state.property.Properties;
+import net.minecraft.util.Identifier;
 
 public final class BlockStates {
+    private static final TagKey<Block> REBUILDABLE = TagKey.of(RegistryKeys.BLOCK, new Identifier(RaidAftermath.MOD_ID, "rebuildable"));
+
     private BlockStates() {}
 
     public static boolean isAirOrFire(BlockState state) {
         return state.isAir() || state.isOf(Blocks.FIRE) || state.isOf(Blocks.SOUL_FIRE);
     }
 
-    public static boolean isFreeForRepair(BlockState state) {
-        return isAirOrFire(state) || state.isOf(Blocks.WATER);
+    /// Free for a drop when nothing occupies the spot yet and the recorded block has not simply come back.
+    public static boolean isFreeForDrop(BlockState current, BlockState recorded) {
+        return (current.isAir() || current.isReplaceable()) && !current.equals(recorded);
     }
 
-    /// TNT is never a drop, so a blast priming it cannot be suppressed; recording it would rebuild live TNT.
+    /// TNT and an untagged block entity are never recorded, so a blast never suppresses their drop.
     public static boolean isNeverRecorded(BlockState state) {
-        return isAirOrFire(state) || state.isOf(Blocks.TNT);
+        return isAirOrFire(state) || state.isOf(Blocks.TNT) || (state.hasBlockEntity() && !state.isIn(REBUILDABLE));
+    }
+
+    /// Clears the ghost content flags a freshly placed job site would never start with on its own.
+    public static BlockState resetTransientState(BlockState state) {
+        Block block = state.getBlock();
+        if (block instanceof AbstractFurnaceBlock && state.contains(Properties.LIT)) {
+            state = state.with(Properties.LIT, false);
+        }
+        if (block instanceof LecternBlock && state.contains(Properties.HAS_BOOK)) {
+            state = state.with(Properties.HAS_BOOK, false);
+        }
+        if (block instanceof BrewingStandBlock) {
+            if (state.contains(Properties.HAS_BOTTLE_0)) state = state.with(Properties.HAS_BOTTLE_0, false);
+            if (state.contains(Properties.HAS_BOTTLE_1)) state = state.with(Properties.HAS_BOTTLE_1, false);
+            if (state.contains(Properties.HAS_BOTTLE_2)) state = state.with(Properties.HAS_BOTTLE_2, false);
+        }
+        return state;
     }
 }

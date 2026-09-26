@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.OptionalInt;
 import java.util.Set;
 
-/// Only the first state of a position counts, so later damage never replaces the original block.
+/// The first state of a position counts, unless its block comes back and a new blast starts a fresh record.
 public final class DamageRecorder {
     private DamageRecorder() {}
 
@@ -29,7 +29,7 @@ public final class DamageRecorder {
             long chunkKey = new ChunkPos(pos).toLong();
             List<StructureStart> starts = startsByChunk.computeIfAbsent(chunkKey, key -> VillageLookup.startsInChunk(world, pos));
             StructureStart start = containingStart(starts, pos);
-            if (start != null) recordIfHouse(world, start, pos, world.getBlockState(pos), recordedPositions);
+            if (start != null) recordIfHouse(world, start, pos, world.getBlockState(pos), recordedPositions, true);
         }
         return recordedPositions;
     }
@@ -41,34 +41,41 @@ public final class DamageRecorder {
         return null;
     }
 
-    /// True when this position now needs a drop suppressed, either newly recorded or unchanged since.
-    public static boolean recordRaidWindowBlock(ServerWorld world, BlockPos pos) {
+    /// True when this position now needs a drop suppressed, whether freshly recorded, unchanged, or rebuilt.
+    public static boolean recordRaidWindowBlock(ServerWorld world, BlockPos pos, boolean dropOwed) {
         if (world.getRaidAt(pos) == null) return false;
         return VillageLookup.findStart(world, pos)
-            .map(start -> recordIfHouse(world, start, pos, world.getBlockState(pos), null))
+            .map(start -> recordIfHouse(world, start, pos, world.getBlockState(pos), null, dropOwed))
             .orElse(false);
     }
 
+    /// A broken door never drops on its own, so no abandoned record here ever owes a drop.
     public static void recordDoorBreak(ServerWorld world, BlockPos pos) {
-        recordRaidWindowBlock(world, pos);
+        recordRaidWindowBlock(world, pos, false);
     }
 
-    private static boolean recordIfHouse(ServerWorld world, StructureStart start, BlockPos pos, BlockState state, @Nullable Set<Long> recordedPositions) {
-        boolean suppress = recordSingle(world, start, pos, state, recordedPositions);
+    private static boolean recordIfHouse(ServerWorld world, StructureStart start, BlockPos pos, BlockState state, @Nullable Set<Long> recordedPositions, boolean dropOwed) {
+        boolean suppress = recordSingle(world, start, pos, state, recordedPositions, dropOwed);
         BlockPos paired = TwoBlockStates.pairedPosition(pos, state);
-        if (paired != null) recordSingle(world, start, paired, world.getBlockState(paired), recordedPositions);
+        if (paired != null) recordSingle(world, start, paired, world.getBlockState(paired), recordedPositions, dropOwed);
         return suppress;
     }
 
-    /// Suppresses the drop only for a newly recorded position, or one whose block never changed since.
-    private static boolean recordSingle(ServerWorld world, StructureStart start, BlockPos pos, BlockState state, @Nullable Set<Long> recordedPositions) {
+    /// Suppresses the drop for a newly recorded position, and replaces a record whose block reappeared.
+    private static boolean recordSingle(ServerWorld world, StructureStart start, BlockPos pos, BlockState state, @Nullable Set<Long> recordedPositions, boolean dropOwed) {
+        if (recordedPositions != null && recordedPositions.contains(pos.asLong())) return true;
         if (BlockStates.isNeverRecorded(state)) return false;
         OptionalInt houseId = VillageLookup.pieceIndex(start, pos);
         if (houseId.isEmpty()) return false;
 
         RaidAftermathState raidState = RaidAftermathState.get(world);
-        boolean newlyRecorded = raidState.recordFirst(state, VillageLookup.villageKey(start), pos, houseId.getAsInt());
-        boolean suppress = newlyRecorded || raidState.matchesRecordedState(world, pos, state);
+        long villageKey = VillageLookup.villageKey(start);
+        int house = houseId.getAsInt();
+        boolean suppress = raidState.recordFirst(state, villageKey, pos, house, dropOwed);
+        if (!suppress && dropOwed && raidState.matchesRecordedState(world, pos, state)) {
+            raidState.replaceRebuiltRecord(world, state, villageKey, pos, house, dropOwed);
+            suppress = true;
+        }
         if (suppress && recordedPositions != null) recordedPositions.add(pos.asLong());
         return suppress;
     }

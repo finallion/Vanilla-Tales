@@ -26,7 +26,7 @@ public abstract class RavagerEntityMixin {
         target = "Lnet/minecraft/world/World;breakBlock(Lnet/minecraft/util/math/BlockPos;ZLnet/minecraft/entity/Entity;)Z"))
     private BlockPos raidaftermath$recordRavagerBreak(BlockPos pos) {
         World world = ((RavagerEntity) (Object) this).getWorld();
-        if (world instanceof ServerWorld serverWorld && DamageRecorder.recordRaidWindowBlock(serverWorld, pos)) {
+        if (world instanceof ServerWorld serverWorld && DamageRecorder.recordRaidWindowBlock(serverWorld, pos, true)) {
             DropSuppression.add(pos);
         }
         return pos;

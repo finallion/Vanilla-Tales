@@ -17,7 +17,7 @@ public final class RaidAftermathTicker {
 
     public static void onWorldTick(ServerWorld world) {
         // Every explosion and ravager tick ends its own scope before this fires; this is only a safety net.
-        DropSuppression.end();
+        DropSuppression.clear();
         long time = world.getTime();
         Long last = lastTickTime.put(world, time);
         if (last != null && last == time) return;

@@ -18,6 +18,7 @@ public class RaidAftermathConfig {
     public boolean payFromChests = false;
     public int maxWorkersPerVillage = 3;
     public int workTicks = 60;
+    public int abandonAfterDays = 3;
 
     public static RaidAftermathConfig get() {
         return instance;
@@ -54,5 +55,6 @@ public class RaidAftermathConfig {
     private void clamp() {
         maxWorkersPerVillage = MathHelper.clamp(maxWorkersPerVillage, 1, 16);
         workTicks = MathHelper.clamp(workTicks, 1, 6000);
+        abandonAfterDays = MathHelper.clamp(abandonAfterDays, 1, 30);
     }
 }
