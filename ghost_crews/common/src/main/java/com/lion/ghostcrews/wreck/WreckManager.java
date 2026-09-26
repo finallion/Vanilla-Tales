@@ -323,10 +323,12 @@ public final class WreckManager {
         if (index == 0) {
             drowned.equipStack(EquipmentSlot.MAINHAND, new ItemStack(Items.TRIDENT));
             drowned.equipStack(EquipmentSlot.HEAD, WreckItems.captainCap());
-            drowned.setCustomName(Text.literal("Captain " + identity.captainSurname()));
+            drowned.setCustomName(Text.translatableWithFallback("ghost_crews.crew.captain_name", "Captain %s",
+                    identity.captainSurname()));
         } else if (index == 1) {
             drowned.equipStack(EquipmentSlot.HEAD, WreckItems.turtleHelmet());
-            drowned.setCustomName(Text.literal("Helmsman " + identity.crewName(index)));
+            drowned.setCustomName(Text.translatableWithFallback("ghost_crews.crew.helmsman_name", "Helmsman %s",
+                    identity.crewName(index)));
         } else {
             drowned.equipStack(EquipmentSlot.HEAD, WreckItems.sailorCap(identity.capColor()));
             drowned.setCustomName(Text.literal(identity.crewName(index)));
@@ -418,7 +420,7 @@ public final class WreckManager {
             if (world.getBlockEntity(target) instanceof SignBlockEntity sign) {
                 sign.setText(new SignText()
                         .withMessage(0, Text.literal(shipName))
-                        .withMessage(1, Text.literal("at rest")), true);
+                        .withMessage(1, Text.translatableWithFallback("ghost_crews.sign.at_rest", "at rest")), true);
                 sign.setWaxed(true);
                 sign.markDirty();
             }

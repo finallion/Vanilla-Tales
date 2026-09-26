@@ -1,0 +1,20 @@
+{
+  "ghost_crews.advancement.captains_log.title": "Logbuch des Kapitäns",
+  "ghost_crews.advancement.captains_log.description": "Töte den Kapitän einer Geistercrew und nimm das Logbuch des Schiffs",
+  "ghost_crews.advancement.dressed_for_the_sea.title": "Gekleidet für die See",
+  "ghost_crews.advancement.dressed_for_the_sea.description": "Hol dir den Kapitänshut vom Kapitän einer Geistercrew",
+  "ghost_crews.advancement.laid_to_rest.title": "Zur Ruhe gebettet",
+  "ghost_crews.advancement.laid_to_rest.description": "Leere die Truhen eines Wracks und lass seine Geistercrew zur Ruhe kommen",
+
+  "ghost_crews.item.captains_log.name": "Logbuch: %s",
+  "ghost_crews.item.captains_hat.name": "Kapitänshut",
+  "ghost_crews.item.captains_hat.lore": "Getragen von Kapitän %s (%s)",
+
+  "ghost_crews.book.route": "Aus %s, unterwegs nach %s.",
+  "ghost_crews.book.cargo": "Ladung: %s.",
+
+  "ghost_crews.crew.captain_name": "Kapitän %s",
+  "ghost_crews.crew.helmsman_name": "Steuermann %s",
+
+  "ghost_crews.sign.at_rest": "ruht"
+}

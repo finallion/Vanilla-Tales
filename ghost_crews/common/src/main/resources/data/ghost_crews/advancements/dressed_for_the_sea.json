@@ -5,10 +5,12 @@
       "item": "minecraft:leather_helmet"
     },
     "title": {
-      "text": "Dressed for the Sea"
+      "translate": "ghost_crews.advancement.dressed_for_the_sea.title",
+      "fallback": "Dressed for the Sea"
     },
     "description": {
-      "text": "Get the Captain's Hat from a ghost crew's captain"
+      "translate": "ghost_crews.advancement.dressed_for_the_sea.description",
+      "fallback": "Get the Captain's Hat from a ghost crew's captain"
     },
     "frame": "task",
     "show_toast": true,

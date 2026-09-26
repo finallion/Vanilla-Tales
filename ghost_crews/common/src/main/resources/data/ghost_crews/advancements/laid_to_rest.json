@@ -5,10 +5,12 @@
       "item": "minecraft:oak_sign"
     },
     "title": {
-      "text": "Laid to Rest"
+      "translate": "ghost_crews.advancement.laid_to_rest.title",
+      "fallback": "Laid to Rest"
     },
     "description": {
-      "text": "Empty a shipwreck's chests and let its ghost crew rest"
+      "translate": "ghost_crews.advancement.laid_to_rest.description",
+      "fallback": "Empty a shipwreck's chests and let its ghost crew rest"
     },
     "frame": "goal",
     "show_toast": true,

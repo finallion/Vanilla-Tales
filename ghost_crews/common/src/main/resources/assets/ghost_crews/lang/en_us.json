@@ -1,1 +1,20 @@
-{}
+{
+  "ghost_crews.advancement.captains_log.title": "Captain's Log",
+  "ghost_crews.advancement.captains_log.description": "Kill a ghost crew's captain and take the ship's logbook",
+  "ghost_crews.advancement.dressed_for_the_sea.title": "Dressed for the Sea",
+  "ghost_crews.advancement.dressed_for_the_sea.description": "Get the Captain's Hat from a ghost crew's captain",
+  "ghost_crews.advancement.laid_to_rest.title": "Laid to Rest",
+  "ghost_crews.advancement.laid_to_rest.description": "Empty a shipwreck's chests and let its ghost crew rest",
+
+  "ghost_crews.item.captains_log.name": "Log of %s",
+  "ghost_crews.item.captains_hat.name": "Captain's Hat",
+  "ghost_crews.item.captains_hat.lore": "Worn by Captain %s of %s",
+
+  "ghost_crews.book.route": "Out of %s, bound for %s.",
+  "ghost_crews.book.cargo": "Cargo: %s.",
+
+  "ghost_crews.crew.captain_name": "Captain %s",
+  "ghost_crews.crew.helmsman_name": "Helmsman %s",
+
+  "ghost_crews.sign.at_rest": "at rest"
+}

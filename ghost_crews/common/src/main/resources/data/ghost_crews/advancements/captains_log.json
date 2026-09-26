@@ -5,10 +5,12 @@
       "item": "minecraft:written_book"
     },
     "title": {
-      "text": "Captain's Log"
+      "translate": "ghost_crews.advancement.captains_log.title",
+      "fallback": "Captain's Log"
     },
     "description": {
-      "text": "Kill a ghost crew's captain and take the ship's logbook"
+      "translate": "ghost_crews.advancement.captains_log.description",
+      "fallback": "Kill a ghost crew's captain and take the ship's logbook"
     },
     "frame": "task",
     "show_toast": true,

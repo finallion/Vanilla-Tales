@@ -45,23 +45,29 @@ public final class WreckItems {
         nbt.putString("author", "Captain " + identity.captainSurname());
         nbt.putBoolean("resolved", true);
         NbtList pages = new NbtList();
-        pages.add(page("Out of " + identity.originPort() + ", bound for " + identity.destinationPort() + "."));
-        pages.add(page("Cargo: " + String.join(", ", identity.cargo()) + "."));
-        pages.add(page(identity.lastEntry()));
+        pages.add(page(Text.translatableWithFallback("ghost_crews.book.route", "Out of %s, bound for %s.",
+                identity.originPort(), identity.destinationPort())));
+        pages.add(page(Text.translatableWithFallback("ghost_crews.book.cargo", "Cargo: %s.",
+                String.join(", ", identity.cargo()))));
+        pages.add(page(Text.literal(identity.lastEntry())));
         nbt.put("pages", pages);
+        book.setCustomName(Text.translatableWithFallback("ghost_crews.item.captains_log.name", "Log of %s",
+                identity.shipName()).styled(style -> style.withItalic(false)));
         return book;
     }
 
-    private static NbtString page(String text) {
-        return NbtString.of(Text.Serializer.toJson(Text.literal(text)));
+    private static NbtString page(Text text) {
+        return NbtString.of(Text.Serializer.toJson(text));
     }
 
     public static ItemStack captainsHat(WreckIdentity identity) {
         ItemStack hat = dyedHelmet(CAPTAIN_COLOR);
-        hat.setCustomName(Text.literal("Captain's Hat").styled(style -> style.withColor(Formatting.GOLD).withItalic(false)));
+        hat.setCustomName(Text.translatableWithFallback("ghost_crews.item.captains_hat.name", "Captain's Hat")
+                .styled(style -> style.withColor(Formatting.GOLD).withItalic(false)));
         NbtList lore = new NbtList();
-        lore.add(NbtString.of(Text.Serializer.toJson(Text.literal(
-                "Worn by Captain " + identity.captainSurname() + " of " + identity.shipName()))));
+        lore.add(NbtString.of(Text.Serializer.toJson(Text.translatableWithFallback(
+                "ghost_crews.item.captains_hat.lore", "Worn by Captain %s of %s",
+                identity.captainSurname(), identity.shipName()))));
         hat.getOrCreateSubNbt("display").put("Lore", lore);
         NbtList enchantments = new NbtList();
         enchantments.add(new NbtCompound());
