@@ -3,6 +3,7 @@ package com.lion.illagerscouts.mixin;
 import com.lion.illagerscouts.access.ScoutData;
 import com.lion.illagerscouts.config.IllagerScoutsConfig;
 import com.lion.illagerscouts.goal.ScoutFleeGoal;
+import com.lion.illagerscouts.goal.ScoutOrphanCheckGoal;
 import com.lion.illagerscouts.goal.ScoutWatchVillageGoal;
 import net.minecraft.entity.ai.goal.GoalSelector;
 import net.minecraft.entity.mob.PillagerEntity;
@@ -53,6 +54,7 @@ public abstract class PillagerEntityMixin implements ScoutData {
         goalSelector.add(0, new ScoutFleeGoal<>(self, PlayerEntity.class, fleeDistance));
         goalSelector.add(0, new ScoutFleeGoal<>(self, IronGolemEntity.class, fleeDistance));
         goalSelector.add(6, new ScoutWatchVillageGoal(self));
+        goalSelector.add(7, new ScoutOrphanCheckGoal(self));
     }
 
     @Inject(method = "writeCustomDataToNbt", at = @At("TAIL"))

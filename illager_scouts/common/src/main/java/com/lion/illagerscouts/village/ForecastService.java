@@ -13,6 +13,8 @@ import net.minecraft.entity.mob.PatrolEntity;
 import net.minecraft.entity.mob.PillagerEntity;
 import net.minecraft.block.BlockState;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.item.FilledMapItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -37,6 +39,7 @@ import net.minecraft.world.poi.PointOfInterestTypes;
 
 import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 public final class ForecastService {
     private static final TagKey<Structure> SCOUT_MAP_TARGET =
@@ -51,6 +54,9 @@ public final class ForecastService {
     private static final double LEADER_ANGLE_SPREAD_DEGREES = 45.0;
     private static final double PATROL_PLAYER_RANGE = 128.0;
     private static final long EXPIRE_AFTER_TICKS = 5L * 24000L;
+    private static final int WORLD_TICK_INTERVAL = 20;
+
+    private static final Map<ServerWorld, Long> LAST_WORLD_TICK_TIME = new WeakHashMap<>();
 
     private ForecastService() {}
 
@@ -82,6 +88,34 @@ public final class ForecastService {
         long due = world.getTime() + (long) IllagerScoutsConfig.get().leadDays * 24000L;
         state.put(bellKey, new ScoutForecastState.Forecast(due, scout.getUuid(), post.asLong()));
         return Result.CREATED;
+    }
+
+    /// Carpet's `/tick freeze` still fires the world tick event; skip it when time has not moved.
+    public static void onEndWorldTick(ServerWorld world) {
+        if (world.getRegistryKey() != World.OVERWORLD) {
+            return;
+        }
+        long now = world.getTime();
+        Long last = LAST_WORLD_TICK_TIME.put(world, now);
+        if (last != null && last == now) {
+            return;
+        }
+        if (now % WORLD_TICK_INTERVAL != 0) {
+            return;
+        }
+        tickForecasts(world);
+    }
+
+    public static void onLivingDeath(LivingEntity entity, DamageSource damageSource) {
+        if (!(entity instanceof PillagerEntity scout) || ((ScoutData) scout).illagerScouts$getBell() == null) {
+            return;
+        }
+        if (!(entity.getWorld() instanceof ServerWorld world)) {
+            return;
+        }
+        Entity attacker = damageSource.getAttacker();
+        ServerPlayerEntity killer = attacker instanceof ServerPlayerEntity player && !player.isSpectator() ? player : null;
+        handleScoutDeath(world, scout, killer);
     }
 
     public static void tickForecasts(ServerWorld world) {
@@ -129,7 +163,7 @@ public final class ForecastService {
 
     /// The POI search below scans this same chunk square; an unloaded chunk in it forces a disk read.
     private static boolean allChunksLoaded(ServerWorld world, BlockPos pos, int radius) {
-        int chunkRadius = radius >> 4;
+        int chunkRadius = Math.floorDiv(radius, 16) + 1;
         int centerX = pos.getX() >> 4;
         int centerZ = pos.getZ() >> 4;
         for (int x = centerX - chunkRadius; x <= centerX + chunkRadius; x++) {

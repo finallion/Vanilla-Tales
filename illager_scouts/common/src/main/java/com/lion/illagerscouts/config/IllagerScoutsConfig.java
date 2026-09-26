@@ -27,17 +27,19 @@ public final class IllagerScoutsConfig {
     }
 
     public static void load() {
+        Path file = file();
+        boolean parseFailed = false;
         try {
-            if (Files.exists(file())) {
-                IllagerScoutsConfig loaded = GSON.fromJson(Files.readString(file()), IllagerScoutsConfig.class);
-                instance = loaded != null ? loaded : new IllagerScoutsConfig();
+            if (Files.exists(file)) {
+                IllagerScoutsConfig loaded = GSON.fromJson(Files.readString(file), IllagerScoutsConfig.class);
+                if (loaded != null) instance = loaded;
             }
         } catch (IOException | JsonSyntaxException e) {
-            IllagerScouts.LOGGER.error("Could not read {}, using defaults", file(), e);
-            instance = new IllagerScoutsConfig();
+            IllagerScouts.LOGGER.error("Could not read {}, using defaults", file, e);
+            parseFailed = true;
         }
         instance.clamp();
-        save();
+        if (!parseFailed) save();
     }
 
     private void clamp() {
@@ -49,7 +51,7 @@ public final class IllagerScoutsConfig {
     public static void save() {
         try {
             Files.writeString(file(), GSON.toJson(instance));
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             IllagerScouts.LOGGER.error("Could not write {}", file(), e);
         }
     }
