@@ -100,13 +100,21 @@ public class RaidAftermathState extends PersistentState {
         return true;
     }
 
+    public boolean hasRoomFor(long villageKey, BlockPos... positions) {
+        int needed = 0;
+        for (BlockPos pos : positions) {
+            if (!records.containsKey(pos.asLong())) needed++;
+        }
+        return countForVillage(villageKey) + needed <= MAX_RECORDS_PER_VILLAGE;
+    }
+
     /// True when an open record at this position still targets exactly the given current state.
     public boolean matchesRecordedState(ServerWorld world, BlockPos pos, BlockState currentState) {
         DamageRecord record = records.get(pos.asLong());
         return record != null && readState(world, record).equals(currentState);
     }
 
-    /// Pays the old record's own drop when its block reappeared, then opens a fresh record for this blast.
+    /// Pays the old record's own drop when its block reappeared, then opens a fresh record for the new damage.
     public void replaceRebuiltRecord(ServerWorld world, BlockState state, long villageKey, BlockPos pos, int houseId, boolean dropOwed) {
         DamageRecord old = records.remove(pos.asLong());
         if (old != null && old.dropOwed) dropNormalDrops(world, pos, state);

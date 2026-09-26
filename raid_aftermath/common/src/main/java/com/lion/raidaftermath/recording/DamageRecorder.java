@@ -49,14 +49,26 @@ public final class DamageRecorder {
             .orElse(false);
     }
 
-    /// A broken door never drops on its own, so no abandoned record here ever owes a drop.
-    public static void recordDoorBreak(ServerWorld world, BlockPos pos) {
+    /// The door half the zombie keeps drops through a neighbour update, so both halves owe their drop.
+    public static Set<Long> recordDoorBreak(ServerWorld world, BlockPos pos) {
+        Set<Long> positions = new HashSet<>();
+        if (world.getRaidAt(pos) == null) return positions;
+        VillageLookup.findStart(world, pos)
+            .ifPresent(start -> recordIfHouse(world, start, pos, world.getBlockState(pos), positions, true));
+        return positions;
+    }
+
+    /// The other half of a burning tall plant drops on its own, so fire never records a two-part block.
+    public static void recordFireBlock(ServerWorld world, BlockPos pos) {
+        if (TwoBlockStates.pairedPosition(pos, world.getBlockState(pos)) != null) return;
         recordRaidWindowBlock(world, pos, false);
     }
 
     private static boolean recordIfHouse(ServerWorld world, StructureStart start, BlockPos pos, BlockState state, @Nullable Set<Long> recordedPositions, boolean dropOwed) {
-        boolean suppress = recordSingle(world, start, pos, state, recordedPositions, dropOwed);
         BlockPos paired = TwoBlockStates.pairedPosition(pos, state);
+        // A pair is recorded as a whole or not at all, so the cap never splits a door or bed.
+        if (paired != null && !RaidAftermathState.get(world).hasRoomFor(VillageLookup.villageKey(start), pos, paired)) return false;
+        boolean suppress = recordSingle(world, start, pos, state, recordedPositions, dropOwed);
         if (paired != null) recordSingle(world, start, paired, world.getBlockState(paired), recordedPositions, dropOwed);
         return suppress;
     }
