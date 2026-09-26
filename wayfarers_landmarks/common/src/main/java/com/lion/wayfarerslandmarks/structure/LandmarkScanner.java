@@ -45,18 +45,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 /// Scans structure pieces for hint positions once each piece's chunks are loaded, and caches the result in memory.
 public final class LandmarkScanner {
     private static final int MAX_CACHE_ENTRIES = 256;
 
-    /// Access order plus a bounded size gives a simple LRU. Only the server tick thread ever touches this map.
-    private static final Map<String, LandmarkRecord> CACHE = new LinkedHashMap<>(32, 0.75f, true) {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, LandmarkRecord> eldest) {
-            return size() > MAX_CACHE_ENTRIES;
-        }
-    };
+    /// Keyed by world so a second world never reuses a stale structure key. Only the server tick thread touches this.
+    private static final Map<ServerWorld, Map<String, LandmarkRecord>> CACHE = new WeakHashMap<>();
+
+    private static Map<String, LandmarkRecord> cacheFor(ServerWorld world) {
+        return CACHE.computeIfAbsent(world, w -> new LinkedHashMap<>(32, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, LandmarkRecord> eldest) {
+                return size() > MAX_CACHE_ENTRIES;
+            }
+        });
+    }
 
     private static final List<Map.Entry<TagKey<Biome>, String>> CATEGORY_TAGS = List.of(
             Map.entry(BiomeTags.IS_NETHER, "Nether"),
@@ -76,14 +81,9 @@ public final class LandmarkScanner {
 
     private LandmarkScanner() {}
 
-    /// Drops every cached scan. Call on server stop, so a later world never reuses a stale structure key.
-    public static void clearCache() {
-        CACHE.clear();
-    }
-
     public static LandmarkRecord scan(ServerWorld world, Identifier structureId, Structure structure,
                                        StructureStart start, String cacheKey) {
-        LandmarkRecord record = CACHE.computeIfAbsent(cacheKey, key -> new LandmarkRecord(structureId));
+        LandmarkRecord record = cacheFor(world).computeIfAbsent(cacheKey, key -> new LandmarkRecord(structureId));
         List<StructurePiece> pieces = start.getChildren();
         for (int i = 0; i < pieces.size(); i++) {
             if (record.scannedPieces.contains(i)) continue;
@@ -126,9 +126,10 @@ public final class LandmarkScanner {
         return unlooted;
     }
 
-    /// Groups adjacent trap blocks (for example a whole TNT wall) into one trap, so the count matches mechanisms, not blocks.
+    /// Counts mechanisms, not blocks: tripwire and redstone dust link trap blocks into one trap.
     public static int countTrapClusters(LandmarkRecord record) {
         Set<Long> remaining = new HashSet<>(record.trapPositions);
+        Set<Long> visitedConnectors = new HashSet<>();
         int clusters = 0;
         Deque<Long> stack = new ArrayDeque<>();
         while (!remaining.isEmpty()) {
@@ -142,7 +143,11 @@ public final class LandmarkScanner {
                         for (int dz = -1; dz <= 1; dz++) {
                             if (dx == 0 && dy == 0 && dz == 0) continue;
                             long neighbour = pos.add(dx, dy, dz).asLong();
-                            if (remaining.remove(neighbour)) stack.push(neighbour);
+                            if (remaining.remove(neighbour)) {
+                                stack.push(neighbour);
+                            } else if (record.trapConnectorPositions.contains(neighbour) && visitedConnectors.add(neighbour)) {
+                                stack.push(neighbour);
+                            }
                         }
                     }
                 }
@@ -169,6 +174,8 @@ public final class LandmarkScanner {
                 record.trapPositions.add(pos.asLong());
             } else if (block instanceof AbstractPressurePlateBlock && isNearDanger(world, pos)) {
                 record.trapPositions.add(pos.asLong());
+            } else if (block == Blocks.TRIPWIRE || block == Blocks.REDSTONE_WIRE) {
+                record.trapConnectorPositions.add(pos.asLong());
             }
 
             if (block == Blocks.PISTON || block == Blocks.STICKY_PISTON || block == Blocks.REPEATER

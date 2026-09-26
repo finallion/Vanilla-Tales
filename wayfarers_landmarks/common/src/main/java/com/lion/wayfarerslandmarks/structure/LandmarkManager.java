@@ -29,13 +29,20 @@ import net.minecraft.world.gen.structure.Structure;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.stream.Collectors;
 
 public final class LandmarkManager {
+    /// Per-world, never saved. Lets a Carpet "/tick freeze" stop this check instead of running every tick.
+    private static final Map<ServerWorld, Long> LAST_TICK_TIMES = new WeakHashMap<>();
+
     private LandmarkManager() {}
 
     public static void tick(ServerWorld world) {
-        if (world.getTime() % 20 != 0) return;
+        long time = world.getTime();
+        Long lastTime = LAST_TICK_TIMES.put(world, time);
+        if (lastTime != null && lastTime == time) return;
+        if (time % 20 != 0) return;
         Registry<Structure> structures = world.getRegistryManager().get(RegistryKeys.STRUCTURE);
         for (ServerPlayerEntity player : world.getPlayers()) {
             if (!player.isSpectator()) checkPlayer(world, structures, player);

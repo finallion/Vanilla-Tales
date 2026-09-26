@@ -28,11 +28,9 @@ public final class GhostCrewsBridge {
     public static String shipName(long seed, long key) {
         if (!isLoaded() || reflectionFailed) return null;
         try {
-            Class<?> namingClass = Class.forName("com.lion.ghostcrews.wreck.WreckNaming");
-            Method generate = namingClass.getMethod("generate", long.class, long.class);
-            Object identity = generate.invoke(null, seed, key);
-            Method shipName = identity.getClass().getMethod("shipName");
-            Object name = shipName.invoke(identity);
+            Class<?> shipNamesClass = Class.forName("com.lion.ghostcrews.api.ShipNames");
+            Method shipNameMethod = shipNamesClass.getMethod("shipName", long.class, long.class);
+            Object name = shipNameMethod.invoke(null, seed, key);
             return name instanceof String text ? text : null;
         } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
             WayfarersLandmarks.LOGGER.debug("Ghost Crews ship name lookup failed, falling back to the structure name", e);

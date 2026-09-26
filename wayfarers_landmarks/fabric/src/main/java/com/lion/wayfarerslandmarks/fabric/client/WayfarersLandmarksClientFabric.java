@@ -1,5 +1,6 @@
 package com.lion.wayfarerslandmarks.fabric.client;
 
+import com.lion.wayfarerslandmarks.client.LandmarkHudRenderer;
 import com.lion.wayfarerslandmarks.config.HudConfig;
 import com.lion.wayfarerslandmarks.hud.HudState;
 import com.lion.wayfarerslandmarks.network.LandmarkPayload;
@@ -16,6 +17,6 @@ public class WayfarersLandmarksClientFabric implements ClientModInitializer {
             LandmarkPayload payload = LandmarkPayload.read(buf);
             client.execute(() -> HudState.show(payload));
         });
-        HudRenderCallback.EVENT.register(LandmarkHudRenderer::render);
+        HudRenderCallback.EVENT.register((context, tickDelta) -> LandmarkHudRenderer.render(context));
     }
 }

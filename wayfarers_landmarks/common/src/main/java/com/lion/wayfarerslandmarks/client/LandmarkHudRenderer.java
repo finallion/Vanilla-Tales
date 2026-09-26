@@ -1,4 +1,4 @@
-package com.lion.wayfarerslandmarks.fabric.client;
+package com.lion.wayfarerslandmarks.client;
 
 import com.lion.wayfarerslandmarks.config.HudConfig;
 import com.lion.wayfarerslandmarks.hud.FadeTimer;
@@ -7,6 +7,7 @@ import com.lion.wayfarerslandmarks.hud.HudToggles;
 import com.lion.wayfarerslandmarks.hud.IconAtlas;
 import com.lion.wayfarerslandmarks.network.Hint;
 import com.lion.wayfarerslandmarks.network.LandmarkPayload;
+import com.lion.wayfarerslandmarks.platform.ModPresence;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
@@ -17,14 +18,16 @@ import net.minecraft.text.Text;
 import java.util.List;
 import java.util.Locale;
 
-/// Draws the RPG-style landmark title. Fabric's HudRenderCallback calls this once per frame.
+/// Draws the RPG-style landmark title. Each loader's HUD event calls this once per frame.
 public final class LandmarkHudRenderer {
     /// Matches vanilla's own title alpha cutoff, so a near-zero alpha never flashes fully opaque text.
     private static final float MIN_VISIBLE_ALPHA = 8f / 255f;
 
+    private static Boolean travelersTitlesLoaded;
+
     private LandmarkHudRenderer() {}
 
-    public static void render(DrawContext context, float tickDelta) {
+    public static void render(DrawContext context) {
         LandmarkPayload payload = HudState.current();
         if (payload == null) return;
         HudConfig config = HudConfig.get();
@@ -58,7 +61,14 @@ public final class LandmarkHudRenderer {
         List<Hint> visible = payload.hints().stream().filter(hint -> HudToggles.enabled(config, hint.type())).toList();
         if (visible.isEmpty()) return;
         y = renderIcons(context, textRenderer, visible, config, centerX, y, alpha);
-        renderDetails(context, textRenderer, visible, centerX, y, alpha);
+        if (!skipDetails(config)) renderDetails(context, textRenderer, visible, centerX, y, alpha);
+    }
+
+    /// Traveler's Titles draws its own title in the same screen area, so its detail lines are dropped instead.
+    private static boolean skipDetails(HudConfig config) {
+        if (!config.avoidTravelersTitlesOverlap) return false;
+        if (travelersTitlesLoaded == null) travelersTitlesLoaded = ModPresence.isLoaded("travelerstitles");
+        return travelersTitlesLoaded;
     }
 
     private static int renderIcons(DrawContext context, TextRenderer textRenderer, List<Hint> visible,

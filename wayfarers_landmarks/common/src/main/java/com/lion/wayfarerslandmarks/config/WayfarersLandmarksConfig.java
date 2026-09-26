@@ -35,24 +35,25 @@ public class WayfarersLandmarksConfig {
     }
 
     public static void load() {
-        if (Files.exists(file())) {
-            try {
-                WayfarersLandmarksConfig loaded = GSON.fromJson(Files.readString(file()), WayfarersLandmarksConfig.class);
+        Path file = file();
+        boolean parseFailed = false;
+        try {
+            if (Files.exists(file)) {
+                WayfarersLandmarksConfig loaded = GSON.fromJson(Files.readString(file), WayfarersLandmarksConfig.class);
                 if (loaded != null) instance = loaded;
-            } catch (JsonSyntaxException e) {
-                WayfarersLandmarks.LOGGER.error("Malformed {}, keeping defaults", file(), e);
-            } catch (IOException e) {
-                WayfarersLandmarks.LOGGER.error("Could not read {}", file(), e);
             }
+        } catch (IOException | JsonSyntaxException e) {
+            WayfarersLandmarks.LOGGER.error("Could not read {}, using defaults", file, e);
+            parseFailed = true;
         }
         instance.showAgainAfterMinutes = Math.max(0, instance.showAgainAfterMinutes);
-        save();
+        if (!parseFailed) save();
     }
 
     public static void save() {
         try {
             Files.writeString(file(), GSON.toJson(instance));
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             WayfarersLandmarks.LOGGER.error("Could not write {}", file(), e);
         }
     }

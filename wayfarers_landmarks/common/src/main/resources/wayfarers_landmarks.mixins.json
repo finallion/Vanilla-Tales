@@ -5,9 +5,7 @@
   "minVersion": "0.8",
   "mixins": [
     "LootableContainerAccessor",
-    "MinecraftServerMixin",
-    "ServerPlayNetworkHandlerAccessor",
-    "ServerWorldMixin"
+    "ServerPlayNetworkHandlerAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

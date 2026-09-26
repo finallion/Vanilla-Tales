@@ -1,6 +1,7 @@
 package com.lion.wayfarerslandmarks.forge.client;
 
 import com.lion.wayfarerslandmarks.WayfarersLandmarks;
+import com.lion.wayfarerslandmarks.client.LandmarkHudRenderer;
 import com.lion.wayfarerslandmarks.config.HudConfig;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
@@ -21,6 +22,6 @@ public final class WayfarersLandmarksHud {
     @SubscribeEvent
     public static void onRegisterOverlays(RegisterGuiOverlaysEvent event) {
         event.registerAboveAll("title", (gui, context, partialTick, screenWidth, screenHeight) ->
-                LandmarkHudOverlay.render(context, screenWidth));
+                LandmarkHudRenderer.render(context));
     }
 }

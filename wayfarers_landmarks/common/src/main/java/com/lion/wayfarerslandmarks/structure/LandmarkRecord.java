@@ -11,6 +11,7 @@ public final class LandmarkRecord {
 
     public final Set<Long> lootPositions = new HashSet<>();
     public final Set<Long> trapPositions = new HashSet<>();
+    public final Set<Long> trapConnectorPositions = new HashSet<>();
     public final Set<Long> spawnerPositions = new HashSet<>();
     public final Set<Long> hiddenContainerPositions = new HashSet<>();
     public final Set<Long> archaeologyPositions = new HashSet<>();

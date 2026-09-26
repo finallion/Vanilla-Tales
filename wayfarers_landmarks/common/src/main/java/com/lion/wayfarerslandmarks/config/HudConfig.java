@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonSyntaxException;
 import com.lion.wayfarerslandmarks.WayfarersLandmarks;
 import com.lion.wayfarerslandmarks.platform.ConfigDirectory;
+import net.minecraft.util.math.MathHelper;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -24,6 +25,7 @@ public class HudConfig {
     public int holdTicks = 60;
     public int fadeOutTicks = 20;
     public int iconSize = 16;
+    public boolean avoidTravelersTitlesOverlap = true;
 
     public boolean showLoot = true;
     public boolean showLooted = true;
@@ -44,23 +46,39 @@ public class HudConfig {
     }
 
     public static void load() {
-        if (Files.exists(file())) {
-            try {
-                HudConfig loaded = GSON.fromJson(Files.readString(file()), HudConfig.class);
+        Path file = file();
+        boolean parseFailed = false;
+        try {
+            if (Files.exists(file)) {
+                HudConfig loaded = GSON.fromJson(Files.readString(file), HudConfig.class);
                 if (loaded != null) instance = loaded;
-            } catch (JsonSyntaxException e) {
-                WayfarersLandmarks.LOGGER.error("Malformed {}, keeping defaults", file(), e);
-            } catch (IOException e) {
-                WayfarersLandmarks.LOGGER.error("Could not read {}", file(), e);
             }
+        } catch (IOException | JsonSyntaxException e) {
+            WayfarersLandmarks.LOGGER.error("Could not read {}, using defaults", file, e);
+            parseFailed = true;
         }
-        save();
+        sanitize();
+        if (!parseFailed) save();
+    }
+
+    /// Gson accepts NaN and Infinity for a float; a non-finite scale would break the HUD scale matrix.
+    private static void sanitize() {
+        if (!Float.isFinite(instance.titleScale)) instance.titleScale = 1.5f;
+        if (!Float.isFinite(instance.subtitleScale)) instance.subtitleScale = 1.0f;
+        instance.titleScale = MathHelper.clamp(instance.titleScale, 0.1f, 10f);
+        instance.subtitleScale = MathHelper.clamp(instance.subtitleScale, 0.1f, 10f);
+        instance.offsetX = MathHelper.clamp(instance.offsetX, -2000, 2000);
+        instance.offsetY = MathHelper.clamp(instance.offsetY, -2000, 2000);
+        instance.fadeInTicks = MathHelper.clamp(instance.fadeInTicks, 0, 600);
+        instance.holdTicks = MathHelper.clamp(instance.holdTicks, 0, 1200);
+        instance.fadeOutTicks = MathHelper.clamp(instance.fadeOutTicks, 0, 600);
+        instance.iconSize = MathHelper.clamp(instance.iconSize, 4, 64);
     }
 
     public static void save() {
         try {
             Files.writeString(file(), GSON.toJson(instance));
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             WayfarersLandmarks.LOGGER.error("Could not write {}", file(), e);
         }
     }
