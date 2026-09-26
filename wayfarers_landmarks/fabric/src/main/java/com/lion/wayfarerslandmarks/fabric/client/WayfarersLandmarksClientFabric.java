@@ -15,7 +15,10 @@ public class WayfarersLandmarksClientFabric implements ClientModInitializer {
         HudConfig.load();
         ClientPlayNetworking.registerGlobalReceiver(NetworkSender.CHANNEL, (client, handler, buf, sender) -> {
             LandmarkPayload payload = LandmarkPayload.read(buf);
-            client.execute(() -> HudState.show(payload));
+            client.execute(() -> {
+                if (payload.leave()) HudState.leave(payload.structureId());
+                else HudState.show(payload);
+            });
         });
         HudRenderCallback.EVENT.register((context, tickDelta) -> LandmarkHudRenderer.render(context));
     }

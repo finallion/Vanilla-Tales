@@ -20,6 +20,7 @@ import net.minecraft.structure.StructureStart;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.chunk.Chunk;
@@ -27,14 +28,25 @@ import net.minecraft.world.chunk.ChunkStatus;
 import net.minecraft.world.gen.structure.Structure;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.stream.Collectors;
 
 public final class LandmarkManager {
+    private static final int CHECK_INTERVAL_TICKS = 10;
+    private static final int GROWTH_HORIZONTAL = 4;
+    private static final int GROWTH_VERTICAL = 2;
+
     /// Per-world, never saved. Lets a Carpet "/tick freeze" stop this check instead of running every tick.
     private static final Map<ServerWorld, Long> LAST_TICK_TIMES = new WeakHashMap<>();
+
+    /// Session-only, never saved. Tracks the pinned HUD structure per player, so a leave message can follow.
+    private static final Map<UUID, Pinned> PINNED = new HashMap<>();
+
+    private record Pinned(String key, Identifier structureId) {}
 
     private LandmarkManager() {}
 
@@ -42,7 +54,7 @@ public final class LandmarkManager {
         long time = world.getTime();
         Long lastTime = LAST_TICK_TIMES.put(world, time);
         if (lastTime != null && lastTime == time) return;
-        if (time % 20 != 0) return;
+        if (time % CHECK_INTERVAL_TICKS != 0) return;
         Registry<Structure> structures = world.getRegistryManager().get(RegistryKeys.STRUCTURE);
         for (ServerPlayerEntity player : world.getPlayers()) {
             if (!player.isSpectator()) checkPlayer(world, structures, player);
@@ -56,13 +68,42 @@ public final class LandmarkManager {
         if (chunk == null) return;
         BlockPos pos = player.getBlockPos();
 
+        Identifier pinStructureId = null;
+        String pinKey = null;
+
         for (Map.Entry<Structure, LongSet> entry : chunk.getStructureReferences().entrySet()) {
             Structure structure = entry.getKey();
             if (!structures.getEntry(structure).isIn(LandmarkTags.TITLED)) continue;
             StructureStart start = resolveStartContaining(world, structure, entry.getValue(), pos);
+            if (start == null) continue;
+            Identifier structureId = structures.getId(structure);
+            if (structureId == null) continue;
+            String key = keyFor(world, structureId, start);
+            if (pinKey == null) {
+                pinKey = key;
+                pinStructureId = structureId;
+            }
             // Keep checking further structures at this position; the first one may already be shown to this player.
-            if (start != null && onEnter(world, structures, player, structure, start)) return;
+            if (onEnter(world, structures, player, structure, start, structureId, key)) break;
         }
+        updatePin(player, pinKey, pinStructureId);
+    }
+
+    private static String keyFor(ServerWorld world, Identifier structureId, StructureStart start) {
+        return world.getRegistryKey().getValue() + "|" + structureId + "@"
+                + ChunkPos.toLong(start.getPos().x, start.getPos().z);
+    }
+
+    /// Sends a leave message once the player's pinned structure differs from what they are inside now.
+    private static void updatePin(ServerPlayerEntity player, String key, Identifier structureId) {
+        Pinned previous = key == null
+                ? PINNED.remove(player.getUuid())
+                : PINNED.put(player.getUuid(), new Pinned(key, structureId));
+        if (previous != null && !previous.key().equals(key)) sendLeave(player, previous.structureId());
+    }
+
+    private static void sendLeave(ServerPlayerEntity player, Identifier structureId) {
+        if (NetworkSender.canSend(player)) NetworkSender.send(player, LandmarkPayload.leave(structureId));
     }
 
     private static StructureStart resolveStartContaining(ServerWorld world, Structure structure, LongSet startChunkKeys, BlockPos pos) {
@@ -74,20 +115,22 @@ public final class LandmarkManager {
             StructureStart start = startChunk.getStructureStart(structure);
             if (start == null || !start.hasChildren()) continue;
             for (StructurePiece piece : start.getChildren()) {
-                if (piece.getBoundingBox().contains(pos)) return start;
+                if (containsGrown(piece.getBoundingBox(), pos)) return start;
             }
         }
         return null;
     }
 
+    /// Counts a player as inside slightly outside the piece box, so the title fires before they fully step in.
+    private static boolean containsGrown(BlockBox box, BlockPos pos) {
+        return pos.getX() >= box.getMinX() - GROWTH_HORIZONTAL && pos.getX() <= box.getMaxX() + GROWTH_HORIZONTAL
+                && pos.getY() >= box.getMinY() - GROWTH_VERTICAL && pos.getY() <= box.getMaxY() + GROWTH_VERTICAL
+                && pos.getZ() >= box.getMinZ() - GROWTH_HORIZONTAL && pos.getZ() <= box.getMaxZ() + GROWTH_HORIZONTAL;
+    }
+
     /// Returns true only when a title was actually sent, so the caller can try the next overlapping structure otherwise.
     private static boolean onEnter(ServerWorld world, Registry<Structure> structures, ServerPlayerEntity player,
-                                    Structure structure, StructureStart start) {
-        Identifier structureId = structures.getId(structure);
-        if (structureId == null) return false;
-        String key = world.getRegistryKey().getValue() + "|" + structureId + "@"
-                + ChunkPos.toLong(start.getPos().x, start.getPos().z);
-
+                                    Structure structure, StructureStart start, Identifier structureId, String key) {
         WayfarersLandmarksConfig config = WayfarersLandmarksConfig.get();
         long cooldownTicks = config.showAgainAfterMinutes * 60L * 20L;
         LandmarkVisitState visitState = LandmarkVisitState.get(world);
@@ -154,7 +197,7 @@ public final class LandmarkManager {
 
     private static void sendTitle(ServerPlayerEntity player, Identifier structureId, Text title, Text subtitle, List<Hint> hints) {
         if (NetworkSender.canSend(player)) {
-            NetworkSender.send(player, new LandmarkPayload(structureId, title, subtitle, hints));
+            NetworkSender.send(player, new LandmarkPayload(structureId, title, subtitle, hints, false));
         } else {
             player.networkHandler.sendPacket(new TitleS2CPacket(title));
             player.networkHandler.sendPacket(new SubtitleS2CPacket(vanillaSubtitle(subtitle, hints)));

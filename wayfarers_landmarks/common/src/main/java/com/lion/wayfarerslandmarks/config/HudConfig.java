@@ -26,6 +26,8 @@ public class HudConfig {
     public int fadeOutTicks = 20;
     public int iconSize = 16;
     public boolean avoidTravelersTitlesOverlap = true;
+    public boolean pinAfterIntro = true;
+    public float introSeconds = 3f;
 
     public boolean showLoot = true;
     public boolean showLooted = true;
@@ -73,6 +75,8 @@ public class HudConfig {
         instance.holdTicks = MathHelper.clamp(instance.holdTicks, 0, 1200);
         instance.fadeOutTicks = MathHelper.clamp(instance.fadeOutTicks, 0, 600);
         instance.iconSize = MathHelper.clamp(instance.iconSize, 4, 64);
+        if (!Float.isFinite(instance.introSeconds)) instance.introSeconds = 3f;
+        instance.introSeconds = MathHelper.clamp(instance.introSeconds, 0f, 60f);
     }
 
     public static void save() {

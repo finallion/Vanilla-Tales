@@ -26,7 +26,10 @@ public final class WayfarersNetwork {
         CHANNEL.registerMessage(0, LandmarkPayload.class, LandmarkPayload::write, LandmarkPayload::read,
                 (payload, contextSupplier) -> {
                     var context = contextSupplier.get();
-                    context.enqueueWork(() -> HudState.show(payload));
+                    context.enqueueWork(() -> {
+                        if (payload.leave()) HudState.leave(payload.structureId());
+                        else HudState.show(payload);
+                    });
                     context.setPacketHandled(true);
                 }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
