@@ -5,10 +5,12 @@
       "item": "minecraft:bell"
     },
     "title": {
-      "text": "Liberator"
+      "translate": "occupied_villages.advancement.liberator.title",
+      "fallback": "Liberator"
     },
     "description": {
-      "text": "Free an occupied village by defeating its whole garrison"
+      "translate": "occupied_villages.advancement.liberator.description",
+      "fallback": "Free an occupied village by defeating its whole garrison"
     },
     "frame": "goal",
     "show_toast": true,

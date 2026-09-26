@@ -17,7 +17,7 @@ public final class CaptiveInteraction {
         }
         if (!mark.occupiedVillages$isCaptive()) return false;
         if (!target.getWorld().isClient) {
-            player.sendMessage(Text.literal("This villager is held captive."), true);
+            player.sendMessage(Text.translatableWithFallback("occupied_villages.captive.held", "This villager is held captive."), true);
         }
         return true;
     }

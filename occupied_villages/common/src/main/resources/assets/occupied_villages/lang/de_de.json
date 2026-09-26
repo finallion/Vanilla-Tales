@@ -1,0 +1,15 @@
+{
+  "occupied_villages.advancement.captain_down.title": "Hauptmann gefallen",
+  "occupied_villages.advancement.captain_down.description": "Töte den Hauptmann, der die Garnison eines besetzten Dorfes anführt",
+  "occupied_villages.advancement.liberator.title": "Befreier",
+  "occupied_villages.advancement.liberator.description": "Befreie ein besetztes Dorf, indem du seine gesamte Garnison besiegst",
+
+  "occupied_villages.bossbar.garrison": "Besetztes Dorf: %s Besatzer",
+  "occupied_villages.bossbar.liberated": "Dorf befreit",
+
+  "occupied_villages.captive.held": "Dieser Dorfbewohner wird gefangen gehalten.",
+
+  "occupied_villages.chest.spoils": "Beute",
+
+  "occupied_villages.entity.garrison_captain": "Garnisonshauptmann"
+}

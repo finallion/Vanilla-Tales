@@ -351,7 +351,7 @@ public final class VillageOccupier {
         if (!(leaderEntity instanceof RaiderEntity leader)) return null;
         leader.setPersistent();
         leader.setAbleToJoinRaid(false);
-        leader.setCustomName(Text.literal("Garrison Captain"));
+        leader.setCustomName(Text.translatableWithFallback("occupied_villages.entity.garrison_captain", "Garrison Captain"));
         leader.setCustomNameVisible(true);
         leader.equipStack(EquipmentSlot.HEAD, Raid.getOminousBanner());
         leader.setEquipmentDropChance(EquipmentSlot.HEAD, 0.0f);

@@ -351,9 +351,10 @@ public class VillageState extends PersistentState {
     }
 
     private void updateOccupiedBar(ServerWorld world, long key, VillageRecord record, int alive, OccupiedVillagesConfig config) {
+        Text name = Text.translatableWithFallback("occupied_villages.bossbar.garrison", "Occupied Village: %s occupiers", alive);
         ServerBossBar bar = bossBars.computeIfAbsent(key,
-            k -> new ServerBossBar(Text.literal("Occupied Village"), BossBar.Color.RED, BossBar.Style.PROGRESS));
-        bar.setName(Text.literal("Occupied Village: " + alive + " occupiers"));
+            k -> new ServerBossBar(name, BossBar.Color.RED, BossBar.Style.PROGRESS));
+        bar.setName(name);
         bar.setPercent(MathHelper.clamp((float) alive / Math.max(1, record.totalGarrisonSpawned), 0.0f, 1.0f));
         syncBarPlayers(bar, world, record.bellPos, config.activationRange);
     }
@@ -373,12 +374,13 @@ public class VillageState extends PersistentState {
 
     private void showLiberationBar(ServerWorld world, long key, VillageRecord record, OccupiedVillagesConfig config) {
         ServerBossBar bar = bossBars.get(key);
+        Text liberatedName = Text.translatableWithFallback("occupied_villages.bossbar.liberated", "Village Liberated");
         if (bar == null) {
-            bar = new ServerBossBar(Text.literal("Village Liberated"), BossBar.Color.GREEN, BossBar.Style.PROGRESS);
+            bar = new ServerBossBar(liberatedName, BossBar.Color.GREEN, BossBar.Style.PROGRESS);
             bossBars.put(key, bar);
         } else {
             bar.setColor(BossBar.Color.GREEN);
-            bar.setName(Text.literal("Village Liberated"));
+            bar.setName(liberatedName);
         }
         bar.setPercent(1.0f);
         for (ServerPlayerEntity player : world.getPlayers()) {

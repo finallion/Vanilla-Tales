@@ -78,7 +78,7 @@ public final class VillageLiberator {
             }
             world.setBlockState(spot, Blocks.CHEST.getDefaultState(), Block.NOTIFY_ALL);
             if (world.getBlockEntity(spot) instanceof ChestBlockEntity chest) {
-                chest.setCustomName(Text.literal("Spoils"));
+                chest.setCustomName(Text.translatableWithFallback("occupied_villages.chest.spoils", "Spoils"));
                 for (int slot = 0; slot < chest.size() && !remaining.isEmpty(); slot++) {
                     chest.setStack(slot, remaining.remove(0));
                 }

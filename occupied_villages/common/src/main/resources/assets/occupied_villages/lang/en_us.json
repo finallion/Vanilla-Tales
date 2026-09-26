@@ -1,1 +1,15 @@
-{}
+{
+  "occupied_villages.advancement.captain_down.title": "Captain Down",
+  "occupied_villages.advancement.captain_down.description": "Kill the captain leading an occupied village's garrison",
+  "occupied_villages.advancement.liberator.title": "Liberator",
+  "occupied_villages.advancement.liberator.description": "Free an occupied village by defeating its whole garrison",
+
+  "occupied_villages.bossbar.garrison": "Occupied Village: %s occupiers",
+  "occupied_villages.bossbar.liberated": "Village Liberated",
+
+  "occupied_villages.captive.held": "This villager is held captive.",
+
+  "occupied_villages.chest.spoils": "Spoils",
+
+  "occupied_villages.entity.garrison_captain": "Garrison Captain"
+}

@@ -5,10 +5,12 @@
       "item": "minecraft:crossbow"
     },
     "title": {
-      "text": "Captain Down"
+      "translate": "occupied_villages.advancement.captain_down.title",
+      "fallback": "Captain Down"
     },
     "description": {
-      "text": "Kill the captain leading an occupied village's garrison"
+      "translate": "occupied_villages.advancement.captain_down.description",
+      "fallback": "Kill the captain leading an occupied village's garrison"
     },
     "frame": "task",
     "show_toast": true,
