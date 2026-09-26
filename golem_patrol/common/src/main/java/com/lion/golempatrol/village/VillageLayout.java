@@ -127,13 +127,13 @@ public final class VillageLayout {
         return layout;
     }
 
+    /// Matches the chunk ring PointOfInterestStorage#getInSquare scans around the centre chunk.
     private static boolean allChunksLoaded(ServerWorld world, BlockPos center, int radius) {
-        int minChunkX = ChunkSectionPos.getSectionCoord(center.getX() - radius);
-        int maxChunkX = ChunkSectionPos.getSectionCoord(center.getX() + radius);
-        int minChunkZ = ChunkSectionPos.getSectionCoord(center.getZ() - radius);
-        int maxChunkZ = ChunkSectionPos.getSectionCoord(center.getZ() + radius);
-        for (int x = minChunkX; x <= maxChunkX; x++) {
-            for (int z = minChunkZ; z <= maxChunkZ; z++) {
+        int centerChunkX = ChunkSectionPos.getSectionCoord(center.getX());
+        int centerChunkZ = ChunkSectionPos.getSectionCoord(center.getZ());
+        int ringRadius = Math.floorDiv(radius, 16) + 1;
+        for (int x = centerChunkX - ringRadius; x <= centerChunkX + ringRadius; x++) {
+            for (int z = centerChunkZ - ringRadius; z <= centerChunkZ + ringRadius; z++) {
                 if (!world.isChunkLoaded(x, z)) return false;
             }
         }
@@ -292,7 +292,8 @@ public final class VillageLayout {
                     double distanceSq = cursor.getSquaredDistance(centroid);
                     if (distanceSq > (double) DOOR_SEARCH_RANGE * DOOR_SEARCH_RANGE || distanceSq >= nearestDistanceSq) continue;
                     BlockState state = world.getBlockState(cursor);
-                    if (!state.isIn(BlockTags.WOODEN_DOORS) || state.get(DoorBlock.HALF) != DoubleBlockHalf.LOWER) continue;
+                    if (!state.isIn(BlockTags.WOODEN_DOORS) || !state.contains(DoorBlock.HALF)
+                        || state.get(DoorBlock.HALF) != DoubleBlockHalf.LOWER) continue;
                     nearest = cursor.toImmutable();
                     nearestDistanceSq = distanceSq;
                 }

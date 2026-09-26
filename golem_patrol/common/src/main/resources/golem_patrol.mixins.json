@@ -6,7 +6,6 @@
   "mixins": [
     "BellBlockMixin",
     "IronGolemEntityMixin",
-    "MinecraftServerMixin",
     "MobEntityAccessor"
   ],
   "injectors": {

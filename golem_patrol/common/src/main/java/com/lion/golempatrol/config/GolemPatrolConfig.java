@@ -29,24 +29,25 @@ public class GolemPatrolConfig {
     }
 
     public static void load() {
-        if (Files.exists(file())) {
-            try {
-                GolemPatrolConfig loaded = GSON.fromJson(Files.readString(file()), GolemPatrolConfig.class);
+        Path file = file();
+        boolean parseFailed = false;
+        try {
+            if (Files.exists(file)) {
+                GolemPatrolConfig loaded = GSON.fromJson(Files.readString(file), GolemPatrolConfig.class);
                 if (loaded != null) instance = loaded;
-            } catch (JsonSyntaxException e) {
-                GolemPatrol.LOGGER.error("Malformed {}, keeping defaults", file(), e);
-            } catch (IOException e) {
-                GolemPatrol.LOGGER.error("Could not read {}", file(), e);
             }
+        } catch (IOException | JsonSyntaxException e) {
+            GolemPatrol.LOGGER.error("Could not read {}, using defaults", file, e);
+            parseFailed = true;
         }
         instance.bellCallRange = Math.max(1, Math.min(128, instance.bellCallRange));
-        save();
+        if (!parseFailed) save();
     }
 
     public static void save() {
         try {
             Files.writeString(file(), GSON.toJson(instance));
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             GolemPatrol.LOGGER.error("Could not write {}", file(), e);
         }
     }

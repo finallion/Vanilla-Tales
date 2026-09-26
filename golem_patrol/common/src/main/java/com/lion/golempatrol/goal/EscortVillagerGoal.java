@@ -6,9 +6,7 @@ import net.minecraft.entity.ai.brain.MemoryModuleType;
 import net.minecraft.entity.ai.goal.Goal;
 import net.minecraft.entity.passive.IronGolemEntity;
 import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.world.World;
 
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -16,12 +14,18 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 public class EscortVillagerGoal extends Goal {
     private record EscortClaim(UUID golemUuid, long expiryTick) {
     }
 
-    private static final Map<RegistryKey<World>, Map<UUID, EscortClaim>> ESCORTED = new HashMap<>();
+    private static final class WorldEscorts {
+        private final Map<UUID, EscortClaim> claims = new HashMap<>();
+        private long nextPruneTick;
+    }
+
+    private static final Map<ServerWorld, WorldEscorts> ESCORTED = new WeakHashMap<>();
 
     private static final double SPEED = 0.7;
     private static final double SEARCH_RANGE = 16.0;
@@ -34,8 +38,6 @@ public class EscortVillagerGoal extends Goal {
     private static final int LOOK_INTERVAL = 10;
     private static final int CHECK_INTERVAL = 30;
     private static final int PRUNE_INTERVAL = 200;
-
-    private static long nextPruneTick;
 
     private final IronGolemEntity golem;
     private VillagerEntity target;
@@ -153,17 +155,12 @@ public class EscortVillagerGoal extends Goal {
     }
 
     private static Map<UUID, EscortClaim> claims(ServerWorld world) {
-        Map<UUID, EscortClaim> claims = ESCORTED.computeIfAbsent(world.getRegistryKey(), key -> new HashMap<>());
+        WorldEscorts escorts = ESCORTED.computeIfAbsent(world, w -> new WorldEscorts());
         long time = world.getTime();
-        if (time >= nextPruneTick) {
-            nextPruneTick = time + PRUNE_INTERVAL;
-            claims.entrySet().removeIf(entry -> !isActiveGolem(world, entry.getValue().golemUuid()));
+        if (time >= escorts.nextPruneTick) {
+            escorts.nextPruneTick = time + PRUNE_INTERVAL;
+            escorts.claims.entrySet().removeIf(entry -> !isActiveGolem(world, entry.getValue().golemUuid()));
         }
-        return claims;
-    }
-
-    /// Drops every escort claim; called when the server stops so no world outlives its data.
-    public static void clearAll() {
-        ESCORTED.clear();
+        return escorts.claims;
     }
 }
