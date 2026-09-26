@@ -1,1 +1,149 @@
-{}
+{
+  "sherd_stories.phrase.angler.figure": "The Angler",
+  "sherd_stories.phrase.angler.deed": "who caught",
+  "sherd_stories.phrase.angler.object": "the Catch",
+  "sherd_stories.phrase.angler.object_linked": "of the Catch",
+  "sherd_stories.phrase.angler.closing": "beside the Water",
+
+  "sherd_stories.phrase.archer.figure": "The Archer",
+  "sherd_stories.phrase.archer.deed": "who guarded",
+  "sherd_stories.phrase.archer.object": "the Harvest",
+  "sherd_stories.phrase.archer.object_linked": "of the Harvest",
+  "sherd_stories.phrase.archer.closing": "beneath the Watchtower",
+
+  "sherd_stories.phrase.arms_up.figure": "The Victor",
+  "sherd_stories.phrase.arms_up.deed": "who won",
+  "sherd_stories.phrase.arms_up.object": "the Battle",
+  "sherd_stories.phrase.arms_up.object_linked": "of the Battle",
+  "sherd_stories.phrase.arms_up.closing": "amid the Cheering",
+
+  "sherd_stories.phrase.blade.figure": "The Warrior",
+  "sherd_stories.phrase.blade.deed": "who wielded",
+  "sherd_stories.phrase.blade.object": "the Blade",
+  "sherd_stories.phrase.blade.object_linked": "of the Blade",
+  "sherd_stories.phrase.blade.closing": "through the Siege",
+
+  "sherd_stories.phrase.brewer.figure": "The Brewer",
+  "sherd_stories.phrase.brewer.deed": "who brewed",
+  "sherd_stories.phrase.brewer.object": "the Potion",
+  "sherd_stories.phrase.brewer.object_linked": "of the Potion",
+  "sherd_stories.phrase.brewer.closing": "beside the Cauldron",
+
+  "sherd_stories.phrase.burn.figure": "The Survivor",
+  "sherd_stories.phrase.burn.deed": "who endured",
+  "sherd_stories.phrase.burn.object": "the Fire",
+  "sherd_stories.phrase.burn.object_linked": "of the Fire",
+  "sherd_stories.phrase.burn.closing": "amid the Ashes",
+
+  "sherd_stories.phrase.danger.figure": "The Watcher",
+  "sherd_stories.phrase.danger.deed": "who sensed",
+  "sherd_stories.phrase.danger.object": "the Danger",
+  "sherd_stories.phrase.danger.object_linked": "of the Danger",
+  "sherd_stories.phrase.danger.closing": "before the Storm",
+
+  "sherd_stories.phrase.explorer.figure": "The Explorer",
+  "sherd_stories.phrase.explorer.deed": "who mapped",
+  "sherd_stories.phrase.explorer.object": "the Unknown",
+  "sherd_stories.phrase.explorer.object_linked": "of the Unknown",
+  "sherd_stories.phrase.explorer.closing": "beyond the Horizon",
+
+  "sherd_stories.phrase.friend.figure": "The Friend",
+  "sherd_stories.phrase.friend.deed": "who stood by",
+  "sherd_stories.phrase.friend.object": "the Traveler",
+  "sherd_stories.phrase.friend.object_linked": "of the Traveler",
+  "sherd_stories.phrase.friend.closing": "through the Hardship",
+
+  "sherd_stories.phrase.heart.figure": "The Beloved",
+  "sherd_stories.phrase.heart.deed": "who cherished",
+  "sherd_stories.phrase.heart.object": "the Heart",
+  "sherd_stories.phrase.heart.object_linked": "of the Heart",
+  "sherd_stories.phrase.heart.closing": "close to the Heart",
+
+  "sherd_stories.phrase.heartbreak.figure": "The Mourned",
+  "sherd_stories.phrase.heartbreak.deed": "who lost",
+  "sherd_stories.phrase.heartbreak.object": "the Sorrow",
+  "sherd_stories.phrase.heartbreak.object_linked": "of the Sorrow",
+  "sherd_stories.phrase.heartbreak.closing": "beneath the Willow",
+
+  "sherd_stories.phrase.howl.figure": "The Hunter",
+  "sherd_stories.phrase.howl.deed": "who answered",
+  "sherd_stories.phrase.howl.object": "the Howl",
+  "sherd_stories.phrase.howl.object_linked": "of the Howl",
+  "sherd_stories.phrase.howl.closing": "beneath the Moon",
+
+  "sherd_stories.phrase.miner.figure": "The Miner",
+  "sherd_stories.phrase.miner.deed": "who delved",
+  "sherd_stories.phrase.miner.object": "the Depths",
+  "sherd_stories.phrase.miner.object_linked": "of the Depths",
+  "sherd_stories.phrase.miner.closing": "beneath the Stone",
+
+  "sherd_stories.phrase.mourner.figure": "The Mourner",
+  "sherd_stories.phrase.mourner.deed": "who mourned",
+  "sherd_stories.phrase.mourner.object": "the Fallen",
+  "sherd_stories.phrase.mourner.object_linked": "of the Fallen",
+  "sherd_stories.phrase.mourner.closing": "beside the Grave",
+
+  "sherd_stories.phrase.plenty.figure": "The Farmer",
+  "sherd_stories.phrase.plenty.deed": "who reaped",
+  "sherd_stories.phrase.plenty.object": "the Harvest",
+  "sherd_stories.phrase.plenty.object_linked": "of the Harvest",
+  "sherd_stories.phrase.plenty.closing": "in a Season of Plenty",
+
+  "sherd_stories.phrase.prize.figure": "The Champion",
+  "sherd_stories.phrase.prize.deed": "who won",
+  "sherd_stories.phrase.prize.object": "the Prize",
+  "sherd_stories.phrase.prize.object_linked": "of the Prize",
+  "sherd_stories.phrase.prize.closing": "before the Crowd",
+
+  "sherd_stories.phrase.sheaf.figure": "The Reaper",
+  "sherd_stories.phrase.sheaf.deed": "who gathered",
+  "sherd_stories.phrase.sheaf.object": "the Sheaf",
+  "sherd_stories.phrase.sheaf.object_linked": "of the Sheaf",
+  "sherd_stories.phrase.sheaf.closing": "at the Harvest's End",
+
+  "sherd_stories.phrase.shelter.figure": "The Wanderer",
+  "sherd_stories.phrase.shelter.deed": "who sought",
+  "sherd_stories.phrase.shelter.object": "Shelter",
+  "sherd_stories.phrase.shelter.object_linked": "of Shelter",
+  "sherd_stories.phrase.shelter.closing": "from the Storm",
+
+  "sherd_stories.phrase.skull.figure": "The Fallen",
+  "sherd_stories.phrase.skull.deed": "who braved",
+  "sherd_stories.phrase.skull.object": "the Ruins",
+  "sherd_stories.phrase.skull.object_linked": "of the Ruins",
+  "sherd_stories.phrase.skull.closing": "beneath the Skull",
+
+  "sherd_stories.phrase.snort.figure": "The Beast",
+  "sherd_stories.phrase.snort.deed": "who charged",
+  "sherd_stories.phrase.snort.object": "the Herd",
+  "sherd_stories.phrase.snort.object_linked": "of the Herd",
+  "sherd_stories.phrase.snort.closing": "amid the Dust",
+
+  "sherd_stories.title.none": "A Tale",
+  "sherd_stories.title.figure_object": "%1$s %2$s",
+  "sherd_stories.title.figure_deed_object": "%1$s %2$s %3$s",
+  "sherd_stories.title.object_only": "A Tale %1$s",
+  "sherd_stories.title.with_closing": "%1$s, %2$s",
+
+  "sherd_stories.structure.minecraft.trail_ruins": "Trail Ruins",
+  "sherd_stories.structure.minecraft.ocean_ruin_cold": "Ocean Ruins",
+  "sherd_stories.structure.minecraft.ocean_ruin_warm": "Ocean Ruins",
+  "sherd_stories.structure.minecraft.desert_pyramid": "Desert Pyramid",
+
+  "sherd_stories.lore.find": "%1$s at %2$s, %3$s",
+  "sherd_stories.lore.complete_story": "A complete story",
+
+  "sherd_stories.chat.find_line": "%1$s, %2$s %3$s",
+
+  "sherd_stories.direction.north": "north",
+  "sherd_stories.direction.northeast": "northeast",
+  "sherd_stories.direction.east": "east",
+  "sherd_stories.direction.southeast": "southeast",
+  "sherd_stories.direction.south": "south",
+  "sherd_stories.direction.southwest": "southwest",
+  "sherd_stories.direction.west": "west",
+  "sherd_stories.direction.northwest": "northwest",
+
+  "sherd_stories.advancement.complete_story.title": "A Complete Story",
+  "sherd_stories.advancement.complete_story.description": "Craft a decorated pot from four sherds of one ruin"
+}

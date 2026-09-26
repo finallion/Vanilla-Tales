@@ -1,5 +1,7 @@
 package com.lion.sherdstories.story;
 
+import net.minecraft.text.Text;
+
 import java.util.Locale;
 
 /// Absolute compass bearing and human-readable distance between two horizontal positions.
@@ -9,11 +11,12 @@ public final class CompassDirection {
 
     private CompassDirection() {}
 
-    public static String bearing(double dx, double dz) {
+    public static Text bearing(double dx, double dz) {
         double degrees = Math.toDegrees(Math.atan2(dx, -dz));
         if (degrees < 0) degrees += 360;
         int index = (int) Math.round(degrees / 45.0) % DIRECTIONS.length;
-        return DIRECTIONS[index];
+        String id = DIRECTIONS[index];
+        return Text.translatableWithFallback("sherd_stories.direction." + id, id);
     }
 
     public static String distance(double blocks) {

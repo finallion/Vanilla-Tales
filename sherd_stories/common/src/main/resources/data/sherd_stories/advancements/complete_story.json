@@ -5,10 +5,12 @@
       "item": "minecraft:decorated_pot"
     },
     "title": {
-      "text": "A Complete Story"
+      "translate": "sherd_stories.advancement.complete_story.title",
+      "fallback": "A Complete Story"
     },
     "description": {
-      "text": "Craft a decorated pot from four sherds of one ruin"
+      "translate": "sherd_stories.advancement.complete_story.description",
+      "fallback": "Craft a decorated pot from four sherds of one ruin"
     },
     "frame": "goal",
     "show_toast": true,

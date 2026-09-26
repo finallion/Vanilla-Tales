@@ -14,20 +14,23 @@ import java.util.List;
 
 /// Sends a right-clicked pot's title and find directions to the player who asked.
 public final class PotChat {
+    private static final String FIND_LINE_KEY = "sherd_stories.chat.find_line";
+    private static final String FIND_LINE_FALLBACK = "%1$s, %2$s %3$s";
+
     private PotChat() {}
 
     public static boolean sendStory(ServerPlayerEntity player, DecoratedPotBlockEntity pot) {
         NbtList finds = ((SherdFindsAccess) pot).sherdstories$getFinds();
-        String title = StoryTitle.build(pot.getSherds());
+        Text title = StoryTitle.build(pot.getSherds());
 
         List<Text> lines = new ArrayList<>();
-        if (title != null) lines.add(Text.literal(title));
+        if (title != null) lines.add(title);
 
         Identifier dimension = player.getWorld().getRegistryKey().getValue();
         for (int i = 0; i < finds.size(); i++) {
             NbtCompound find = finds.getCompound(i);
             if (!SherdFind.isValid(find) || !SherdFind.inDimension(find, dimension)) continue;
-            lines.add(Text.literal(findLine(player, find)));
+            lines.add(findLine(player, find));
         }
 
         if (lines.isEmpty()) return false;
@@ -35,12 +38,14 @@ public final class PotChat {
         return true;
     }
 
-    private static String findLine(ServerPlayerEntity player, NbtCompound find) {
+    private static Text findLine(ServerPlayerEntity player, NbtCompound find) {
         BlockPos pos = SherdFind.pos(find);
         double dx = pos.getX() - player.getX();
         double dz = pos.getZ() - player.getZ();
         double distance = Math.sqrt(dx * dx + dz * dz);
-        String name = StoryDisplay.formatStructureName(SherdFind.structureId(find));
-        return name + ", " + CompassDirection.distance(distance) + " " + CompassDirection.bearing(dx, dz);
+        Text name = StructureTitles.of(SherdFind.structureId(find));
+        String distanceText = CompassDirection.distance(distance);
+        Text bearing = CompassDirection.bearing(dx, dz);
+        return Text.translatableWithFallback(FIND_LINE_KEY, FIND_LINE_FALLBACK, name, distanceText, bearing);
     }
 }
