@@ -15,7 +15,7 @@ public final class TwoBlockStates {
         if (state.contains(Properties.DOUBLE_BLOCK_HALF)) {
             return state.get(Properties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER ? pos.up() : pos.down();
         }
-        if (state.contains(Properties.BED_PART)) {
+        if (state.contains(Properties.BED_PART) && state.contains(Properties.HORIZONTAL_FACING)) {
             var facing = state.get(Properties.HORIZONTAL_FACING);
             return state.get(Properties.BED_PART) == BedPart.FOOT ? pos.offset(facing) : pos.offset(facing.getOpposite());
         }

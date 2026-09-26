@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(BreakDoorGoal.class)
 public abstract class BreakDoorGoalMixin {
-    @Inject(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;removeBlock(Lnet/minecraft/util/math/BlockPos;Z)Z"))
+    @Inject(method = "tick", require = 0, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;removeBlock(Lnet/minecraft/util/math/BlockPos;Z)Z"))
     private void raidaftermath$recordDoorHalves(CallbackInfo ci) {
         DoorInteractGoalAccessor accessor = (DoorInteractGoalAccessor) this;
         World world = accessor.raidaftermath$getMob().getWorld();

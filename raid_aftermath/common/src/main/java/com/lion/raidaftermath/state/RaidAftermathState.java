@@ -1,6 +1,7 @@
 package com.lion.raidaftermath.state;
 
 import com.lion.raidaftermath.RaidAftermath;
+import com.lion.raidaftermath.advancement.Advancements;
 import com.lion.raidaftermath.config.RaidAftermathConfig;
 import com.lion.raidaftermath.recording.BlockStates;
 import com.lion.raidaftermath.village.TwoBlockStates;
@@ -25,8 +26,10 @@ import net.minecraft.nbt.NbtHelper;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.BlockSoundGroup;
 import net.minecraft.sound.SoundCategory;
@@ -60,9 +63,13 @@ public class RaidAftermathState extends PersistentState {
     private static final long GIVE_UP_COOLDOWN_TICKS = 1200L;
     private static final long CHEST_MISS_COOLDOWN = 24000L;
     private static final double WORKER_SEARCH_RANGE = 48.0;
+    private static final double ADVANCEMENT_RANGE = 64.0;
+    private static final String GOOD_AS_NEW_ADVANCEMENT = "good_as_new";
     private static final int STAND_SEARCH_HORIZONTAL = 3;
     private static final int STAND_SEARCH_DOWN = 6;
     private static final int STAND_SEARCH_UP = 1;
+    private static final int MAX_RECORDS_PER_VILLAGE = 1024;
+    private static final long CAN_PLACE_AT_TIMEOUT_TICKS = 24000L;
 
     private final Map<Long, DamageRecord> records = new LinkedHashMap<>();
     private final Map<UUID, WorkerJob> workers = new HashMap<>();
@@ -80,8 +87,17 @@ public class RaidAftermathState extends PersistentState {
     public void recordFirst(BlockState state, long villageKey, BlockPos pos, int houseId) {
         long key = pos.asLong();
         if (records.containsKey(key)) return;
-        records.put(key, new DamageRecord(key, NbtHelper.fromBlockState(state), villageKey, houseId, 0L));
+        if (countForVillage(villageKey) >= MAX_RECORDS_PER_VILLAGE) return;
+        records.put(key, new DamageRecord(key, NbtHelper.fromBlockState(state), villageKey, houseId, 0L, -1L));
         markDirty();
+    }
+
+    private int countForVillage(long villageKey) {
+        int count = 0;
+        for (DamageRecord record : records.values()) {
+            if (record.villageKey == villageKey) count++;
+        }
+        return count;
     }
 
     public List<DamageRecord> openRecordsFor(long villageKey) {
@@ -348,10 +364,18 @@ public class RaidAftermathState extends PersistentState {
 
         BlockState state = readState(world, record);
         if (!state.canPlaceAt(world, pos)) {
+            if (record.canPlaceAtFailSinceTick < 0L) {
+                record.canPlaceAtFailSinceTick = world.getTime();
+            } else if (world.getTime() - record.canPlaceAtFailSinceTick > CAN_PLACE_AT_TIMEOUT_TICKS) {
+                records.remove(record.pos);
+                markDirty();
+                return true;
+            }
             record.notBeforeTick = world.getTime() + GIVE_UP_COOLDOWN_TICKS;
             markDirty();
             return true;
         }
+        record.canPlaceAtFailSinceTick = -1L;
 
         BlockPos pairedPos = TwoBlockStates.pairedPosition(pos, state);
         DamageRecord pairedRecord = pairedPos != null ? records.get(pairedPos.asLong()) : null;
@@ -401,7 +425,18 @@ public class RaidAftermathState extends PersistentState {
         records.remove(record.pos);
         if (pairedRecord != null) records.remove(pairedRecord.pos);
         markDirty();
+        if (openRecordsFor(record.villageKey).isEmpty()) announceGoodAsNew(world, pos);
         return true;
+    }
+
+    /// Fires only when a placement clears the village's last open record.
+    private void announceGoodAsNew(ServerWorld world, BlockPos pos) {
+        Vec3d center = Vec3d.ofCenter(pos);
+        for (ServerPlayerEntity player : world.getPlayers(EntityPredicates.EXCEPT_SPECTATOR)) {
+            if (player.getPos().isInRange(center, ADVANCEMENT_RANGE)) {
+                Advancements.grant(player, GOOD_AS_NEW_ADVANCEMENT);
+            }
+        }
     }
 
     private void dropPairAfterObstruction(ServerWorld world, BlockPos pos, DamageRecord record) {
@@ -489,6 +524,7 @@ public class RaidAftermathState extends PersistentState {
             entry.putLong("village", record.villageKey);
             entry.putInt("house", record.houseId);
             entry.putLong("not_before", record.notBeforeTick);
+            entry.putLong("can_place_fail_since", record.canPlaceAtFailSinceTick);
             list.add(entry);
         }
         nbt.put("records", list);
@@ -503,7 +539,8 @@ public class RaidAftermathState extends PersistentState {
                 NbtCompound blockState = entry.getCompound("state");
                 if (NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(), blockState).isAir()) continue;
                 long pos = entry.getLong("pos");
-                state.records.put(pos, new DamageRecord(pos, blockState, entry.getLong("village"), entry.getInt("house"), entry.getLong("not_before")));
+                long failSince = entry.contains("can_place_fail_since") ? entry.getLong("can_place_fail_since") : -1L;
+                state.records.put(pos, new DamageRecord(pos, blockState, entry.getLong("village"), entry.getInt("house"), entry.getLong("not_before"), failSince));
             } catch (RuntimeException e) {
                 RaidAftermath.LOGGER.warn("Dropping unreadable raid_aftermath record: {}", e.getMessage());
             }
