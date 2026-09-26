@@ -2,6 +2,7 @@ package com.lion.golempatrol.access;
 
 import com.lion.golempatrol.advancement.Advancements;
 import com.lion.golempatrol.config.GolemPatrolConfig;
+import com.lion.golempatrol.village.NaturalVillage;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.passive.IronGolemEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -23,7 +24,8 @@ public record BellCall(@Nullable UUID ringerUuid, BlockPos bellPos, long expiryT
         double range = config.bellCallRange;
         double rangeSq = range * range;
         List<IronGolemEntity> golems = world.getEntitiesByClass(IronGolemEntity.class, new Box(bellPos).expand(range),
-            golem -> golem.getBlockPos().getSquaredDistance(bellPos) <= rangeSq);
+            golem -> golem.getBlockPos().getSquaredDistance(bellPos) <= rangeSq
+                && NaturalVillage.isInside(world, golem.getBlockPos()));
         for (IronGolemEntity golem : golems) {
             ((GolemBellCallAccess) golem).golempatrol$setBellCall(ringer, bellPos, expiryTick);
         }

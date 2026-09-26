@@ -33,6 +33,8 @@ public final class VillageLayout {
     private static final int HULL_PUSHOUT = 3;
     private static final int HOUSE_CLUSTER_DISTANCE_SQ = 6 * 6;
     private static final int DOOR_SEARCH_RANGE = 8;
+    private static final int GUARD_SPOT_PUSHOUT = 2;
+    private static final int MAX_HEIGHT_DELTA = 24;
 
     private static final Map<ServerWorld, Map<Object, VillageLayout>> CACHE = new WeakHashMap<>();
 
@@ -175,22 +177,39 @@ public final class VillageLayout {
         List<BlockPos> hull = convexHull(points);
         List<BlockPos> pushed = new ArrayList<>(hull.size());
         for (BlockPos vertex : hull) {
-            double dx = vertex.getX() - center.getX();
-            double dz = vertex.getZ() - center.getZ();
-            double length = Math.sqrt(dx * dx + dz * dz);
-            if (length < 1.0E-6) {
-                dx = 1.0;
-                dz = 0.0;
-                length = 1.0;
-            }
-            int x = vertex.getX() + (int) Math.round(dx / length * HULL_PUSHOUT);
-            int z = vertex.getZ() + (int) Math.round(dz / length * HULL_PUSHOUT);
+            BlockPos standable = standableTowards(world, vertex, center, HULL_PUSHOUT);
+            if (standable != null) pushed.add(standable);
+        }
+        pushed.sort(Comparator.comparingDouble(v -> angleAround(v, center)));
+        return pushed;
+    }
+
+    /// The nearest dry, village-level surface spot on the way from a point towards or away from a reference,
+    /// tried at decreasing distance down to the point itself.
+    @Nullable
+    private static BlockPos standableTowards(ServerWorld world, BlockPos from, BlockPos reference, int maxPushout) {
+        double dx = from.getX() - reference.getX();
+        double dz = from.getZ() - reference.getZ();
+        double length = Math.sqrt(dx * dx + dz * dz);
+        if (length < 1.0E-6) {
+            dx = 1.0;
+            dz = 0.0;
+            length = 1.0;
+        }
+        for (int pushout = maxPushout; pushout >= 0; pushout--) {
+            int x = from.getX() + (int) Math.round(dx / length * pushout);
+            int z = from.getZ() + (int) Math.round(dz / length * pushout);
             if (!isChunkLoaded(world, x, z)) continue;
             BlockPos top = world.getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
-            pushed.add(top);
+            if (Math.abs(top.getY() - reference.getY()) > MAX_HEIGHT_DELTA) continue;
+            if (isWater(world, top)) continue;
+            return top;
         }
-        pushed.sort(Comparator.comparingDouble(vertex -> angleAround(vertex, center)));
-        return pushed;
+        return null;
+    }
+
+    private static boolean isWater(ServerWorld world, BlockPos surface) {
+        return !world.getFluidState(surface).isEmpty() || !world.getFluidState(surface.down()).isEmpty();
     }
 
     /// Monotone chain hull of the POI positions, flattened onto the X/Z plane.
@@ -270,7 +289,7 @@ public final class VillageLayout {
             }
             BlockPos centroid = new BlockPos((int) (sumX / cluster.size()), (int) (sumY / cluster.size()), (int) (sumZ / cluster.size()));
             BlockPos door = findDoor(world, centroid);
-            BlockPos guardSpot = guardSpot(centroid, door);
+            BlockPos guardSpot = guardSpot(world, centroid, door);
             houses.add(new House(centroid, cluster.size(), door, guardSpot));
         }
 
@@ -306,7 +325,7 @@ public final class VillageLayout {
         return world.isChunkLoaded(ChunkSectionPos.getSectionCoord(x), ChunkSectionPos.getSectionCoord(z));
     }
 
-    private static BlockPos guardSpot(BlockPos centroid, BlockPos door) {
+    private static BlockPos guardSpot(ServerWorld world, BlockPos centroid, @Nullable BlockPos door) {
         if (door == null) return centroid;
         double dx = door.getX() - centroid.getX();
         double dz = door.getZ() - centroid.getZ();
@@ -316,9 +335,13 @@ public final class VillageLayout {
             dz = 0.0;
             length = 1.0;
         }
-        int x = door.getX() + (int) Math.round(dx / length * 2);
-        int z = door.getZ() + (int) Math.round(dz / length * 2);
-        return new BlockPos(x, door.getY(), z);
+        for (int pushout = GUARD_SPOT_PUSHOUT; pushout >= 0; pushout--) {
+            int x = door.getX() + (int) Math.round(dx / length * pushout);
+            int z = door.getZ() + (int) Math.round(dz / length * pushout);
+            BlockPos spot = new BlockPos(x, door.getY(), z);
+            if (!isWater(world, spot)) return spot;
+        }
+        return door;
     }
 
     private static int find(int[] parent, int i) {

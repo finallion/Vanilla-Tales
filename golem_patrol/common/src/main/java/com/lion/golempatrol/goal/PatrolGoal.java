@@ -1,5 +1,6 @@
 package com.lion.golempatrol.goal;
 
+import com.lion.golempatrol.village.NaturalVillage;
 import com.lion.golempatrol.village.VillageLayout;
 import net.minecraft.entity.ai.goal.Goal;
 import net.minecraft.entity.passive.IronGolemEntity;
@@ -12,8 +13,11 @@ import java.util.List;
 /// Walks the golem's arc of the village hull back and forth during the day.
 public class PatrolGoal extends Goal {
     private static final double SPEED = 0.6;
-    private static final double REACH_DISTANCE_SQ = 3.0 * 3.0;
+    private static final double REACH_DISTANCE = 3.0;
+    private static final double REACH_DISTANCE_SQ = REACH_DISTANCE * REACH_DISTANCE;
     private static final int STUCK_TICKS = 400;
+    private static final int PROGRESS_WINDOW = 60;
+    private static final double PROGRESS_MIN_DELTA = 1.0;
     private static final int REFRESH_INTERVAL = 100;
     private static final int CHECK_INTERVAL = 30;
 
@@ -24,6 +28,8 @@ public class PatrolGoal extends Goal {
     private long waypointStartTick;
     private long lastRefreshTick;
     private long nextCheckTick;
+    private double progressReferenceDistance;
+    private long nextProgressCheckTick;
 
     public PatrolGoal(IronGolemEntity golem) {
         this.golem = golem;
@@ -38,6 +44,7 @@ public class PatrolGoal extends Goal {
         long time = world.getTime();
         if (time < this.nextCheckTick) return false;
         this.nextCheckTick = time + CHECK_INTERVAL;
+        if (!NaturalVillage.isInside(world, this.golem.getBlockPos())) return false;
         this.refresh(world);
         return this.waypoints.size() >= 2;
     }
@@ -52,12 +59,15 @@ public class PatrolGoal extends Goal {
         long time = this.golem.getWorld().getTime();
         this.waypointStartTick = time;
         this.lastRefreshTick = time;
+        this.resetProgressTracking(time);
+        WaterAvoidance.apply(this.golem);
         this.moveToCurrentWaypoint();
     }
 
     @Override
     public void stop() {
         this.golem.getNavigation().stop();
+        WaterAvoidance.clear(this.golem);
     }
 
     @Override
@@ -72,12 +82,27 @@ public class PatrolGoal extends Goal {
         if (this.waypoints.size() < 2) return;
 
         BlockPos target = this.waypoints.get(this.index);
-        if (this.golem.getBlockPos().getSquaredDistance(target) <= REACH_DISTANCE_SQ || time - this.waypointStartTick > STUCK_TICKS) {
+        double distance = Math.sqrt(this.golem.getBlockPos().getSquaredDistance(target));
+        if (distance <= REACH_DISTANCE || time - this.waypointStartTick > STUCK_TICKS || this.isStuck(time, distance)) {
             this.advance();
             this.moveToCurrentWaypoint();
         } else if (this.golem.getNavigation().isIdle()) {
             this.moveToCurrentWaypoint();
         }
+    }
+
+    /// No progress towards the waypoint for a few seconds means the golem is stuck, likely on a corner.
+    private boolean isStuck(long time, double distance) {
+        if (time < this.nextProgressCheckTick) return false;
+        boolean stuck = this.progressReferenceDistance - distance < PROGRESS_MIN_DELTA;
+        this.progressReferenceDistance = distance;
+        this.nextProgressCheckTick = time + PROGRESS_WINDOW;
+        return stuck;
+    }
+
+    private void resetProgressTracking(long time) {
+        this.progressReferenceDistance = Double.MAX_VALUE;
+        this.nextProgressCheckTick = time + PROGRESS_WINDOW;
     }
 
     private void moveToCurrentWaypoint() {
@@ -87,7 +112,9 @@ public class PatrolGoal extends Goal {
     }
 
     private void advance() {
-        this.waypointStartTick = this.golem.getWorld().getTime();
+        long time = this.golem.getWorld().getTime();
+        this.waypointStartTick = time;
+        this.resetProgressTracking(time);
         int size = this.waypoints.size();
         if (this.direction == 0) {
             this.index = (this.index + 1) % size;
@@ -106,6 +133,10 @@ public class PatrolGoal extends Goal {
     private void refresh(ServerWorld world) {
         VillageLayout layout = VillageLayout.forGolem(world, this.golem);
         if (layout == null) return;
+        if (!layout.hasBell()) {
+            this.waypoints = List.of();
+            return;
+        }
         List<IronGolemEntity> golems = VillageLayout.golemsInVillage(world, layout.center());
         int count = Math.max(1, golems.size());
         int myIndex = Math.max(0, golems.indexOf(this.golem));

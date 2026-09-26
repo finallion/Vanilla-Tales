@@ -44,6 +44,7 @@ public class BellCallGoal extends Goal {
 
     @Override
     public void start() {
+        WaterAvoidance.apply(this.golem);
         this.moveToTarget();
     }
 
@@ -57,6 +58,7 @@ public class BellCallGoal extends Goal {
     @Override
     public void stop() {
         this.golem.getNavigation().stop();
+        WaterAvoidance.clear(this.golem);
         this.access().golempatrol$clearBellCall();
     }
 

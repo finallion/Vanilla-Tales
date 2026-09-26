@@ -1,5 +1,6 @@
 package com.lion.golempatrol.goal;
 
+import com.lion.golempatrol.village.NaturalVillage;
 import com.lion.golempatrol.village.VillageLayout;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ai.brain.MemoryModuleType;
@@ -58,6 +59,7 @@ public class EscortVillagerGoal extends Goal {
         long time = world.getTime();
         if (time < this.nextCheckTick) return false;
         this.nextCheckTick = time + CHECK_INTERVAL;
+        if (!NaturalVillage.isInside(world, this.golem.getBlockPos())) return false;
         VillagerEntity found = findVillager(world);
         if (found == null) return false;
         if (VillageLayout.findBell(world, this.golem.getBlockPos()) == null) return false;
@@ -76,6 +78,7 @@ public class EscortVillagerGoal extends Goal {
     @Override
     public void start() {
         this.updateCountdown = 0;
+        WaterAvoidance.apply(this.golem);
         if (this.golem.getWorld() instanceof ServerWorld world) {
             this.startTick = world.getTime();
             claims(world).put(this.target.getUuid(), new EscortClaim(this.golem.getUuid(), this.startTick + MAX_TICKS));
@@ -93,6 +96,7 @@ public class EscortVillagerGoal extends Goal {
         }
         this.target = null;
         this.golem.getNavigation().stop();
+        WaterAvoidance.clear(this.golem);
     }
 
     @Override
