@@ -18,7 +18,7 @@ public class GolemPatrolConfig {
     public boolean nightWatchEnabled = true;
     public boolean escortEnabled = true;
     public boolean bellCallEnabled = true;
-    public int bellCallRange = 48;
+    public int bellCallRange = 96;
 
     public static GolemPatrolConfig get() {
         return instance;

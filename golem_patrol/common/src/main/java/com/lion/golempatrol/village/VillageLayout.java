@@ -168,6 +168,7 @@ public final class VillageLayout {
         List<BlockPos> beds = pois.stream()
             .filter(poi -> poi.getType().matchesKey(PointOfInterestTypes.HOME))
             .map(PointOfInterest::getPos)
+            .filter(bed -> NaturalVillage.isInside(world, bed))
             .collect(Collectors.toList());
         List<House> houses = buildHouses(world, beds);
         return new VillageLayout(center, hasBell, hull, houses, world.getTime());

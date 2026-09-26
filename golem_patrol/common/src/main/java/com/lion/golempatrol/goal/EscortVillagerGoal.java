@@ -36,7 +36,6 @@ public class EscortVillagerGoal extends Goal {
     private static final double FAR_DISTANCE_SQ = 3.0 * 3.0;
     private static final double HOME_ARRIVED_DISTANCE_SQ = 2.0 * 2.0;
     private static final int MAX_TICKS = 600;
-    private static final int LOOK_INTERVAL = 10;
     private static final int CHECK_INTERVAL = 30;
     private static final int PRUNE_INTERVAL = 200;
 
@@ -44,7 +43,6 @@ public class EscortVillagerGoal extends Goal {
     private VillagerEntity target;
     private long startTick;
     private long nextCheckTick;
-    private int updateCountdown;
 
     public EscortVillagerGoal(IronGolemEntity golem) {
         this.golem = golem;
@@ -77,7 +75,6 @@ public class EscortVillagerGoal extends Goal {
 
     @Override
     public void start() {
-        this.updateCountdown = 0;
         WaterAvoidance.apply(this.golem);
         if (this.golem.getWorld() instanceof ServerWorld world) {
             this.startTick = world.getTime();
@@ -102,11 +99,11 @@ public class EscortVillagerGoal extends Goal {
     @Override
     public void tick() {
         this.golem.getLookControl().lookAt(this.target, 10.0F, this.golem.getMaxLookPitchChange());
-        if (--this.updateCountdown > 0) return;
-        this.updateCountdown = LOOK_INTERVAL;
         double distanceSq = this.golem.squaredDistanceTo(this.target);
         if (distanceSq > FAR_DISTANCE_SQ) {
-            this.golem.getNavigation().startMovingTo(this.target, SPEED);
+            if (this.golem.getNavigation().isIdle()) {
+                this.golem.getNavigation().startMovingTo(this.target, SPEED);
+            }
         } else if (distanceSq < CLOSE_DISTANCE_SQ) {
             this.golem.getNavigation().stop();
         }
