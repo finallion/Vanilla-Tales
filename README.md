@@ -1,7 +1,9 @@
 # VanillaTales
 
 An Architectury multi-mod repository for Minecraft 1.20.1 (Fabric + Forge, Java 17, Yarn mappings).
-Eight independent mods share one build; each produces its own Fabric jar and its own Forge jar.
+Nine independent mods share one build; each produces its own Fabric jar and its own Forge jar.
+On Fabric every mod needs Fabric API. Eight mods are server-side only; Wayfarer's Landmarks has an optional
+client overlay. Texts are in English and German. License: GPL-3.0-only (see `LICENSE`).
 
 | Mod ID | Name | Description |
 | --- | --- | --- |
@@ -13,11 +15,12 @@ Eight independent mods share one build; each produces its own Fabric jar and its
 | `bonded_pairs` | Bonded Pairs | Some mobs spawn as a bonded pair that fights and falls together. |
 | `golem_patrol` | Golem Patrol | Iron golems walk rounds, keep night watch and answer the village bell. |
 | `raid_aftermath` | Raid Aftermath | Villagers repair the damage a raid left behind. |
+| `wayfarers_landmarks` | Wayfarer's Landmarks | Shows a title with hint icons when a player enters a structure. |
 
 ## Build commands
 
 ```
-gradlew build                          # all eight mods, 16 jars
+gradlew build                          # all nine mods, 18 jars
 gradlew build -Pmods=<id>[,<id>...]    # only the listed mods, e.g. -Pmods=sherd_stories,bonded_pairs
 gradlew :<id>:fabric:runClient         # dev client for one mod on Fabric
 gradlew :<id>:forge:runClient          # dev client for one mod on Forge

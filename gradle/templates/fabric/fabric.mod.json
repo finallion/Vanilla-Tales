@@ -7,7 +7,8 @@
   "authors": [
     "Finallion"
   ],
-  "license": "CC0-1.0",
+  "license": "GPL-3.0-only",
+  "icon": "assets/${mod_id}/icon.png",
   "environment": "*",
   "mixins": [
     "${mod_id}.mixins.json"
@@ -25,5 +26,12 @@
     "fabric-api": "*",
     "minecraft": "${minecraft_dependency_fabric}",
     "java": ">=${java_version}"
+  },
+  "custom": {
+    "modmenu": {
+      "links": {
+        "modmenu.donate": "https://www.patreon.com/cw/LithiumPlus"
+      }
+    }
   }
 }
