@@ -15,7 +15,10 @@
   "entrypoints": {
     "main": [
       "${mod_package}.fabric.${mod_main_class}Fabric"
-    ]
+    ]<% if (mod_client_class) { %>,
+    "client": [
+      "${mod_package}.fabric.${mod_client_class}Fabric"
+    ]<% } %>
   },
   "depends": {
     "fabricloader": "${fabric_loader_dependency}",

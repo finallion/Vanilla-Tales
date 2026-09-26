@@ -10,6 +10,7 @@ ext.modMeta = [
         mod_description            : modProps.getProperty("mod_description"),
         mod_package                : modProps.getProperty("mod_package"),
         mod_main_class             : modProps.getProperty("mod_main_class"),
+        mod_client_class           : modProps.getProperty("mod_client_class", ""),
         java_version               : rootProject.java_version,
         pack_format                : rootProject.pack_format,
         fabric_loader_dependency   : rootProject.fabric_loader_dependency,
