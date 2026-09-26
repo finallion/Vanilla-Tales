@@ -38,7 +38,7 @@ public final class StructureNames {
     public static MutableText titleFor(Identifier structureId) {
         String fallback = structureId.getNamespace().equals("minecraft")
                 ? VANILLA_FALLBACKS.getOrDefault(structureId.getPath(), ReadableNames.titleCase(structureId.getPath()))
-                : ReadableNames.titleCase(structureId.getPath());
+                : ReadableNames.structureTitleCase(structureId.getPath());
         String key = "wayfarers_landmarks.structure." + structureId.getNamespace() + "." + structureId.getPath();
         return Text.translatableWithFallback(key, fallback);
     }

@@ -1,8 +1,8 @@
 {
-  "wayfarers_landmarks.structure.minecraft.ancient_city": "Antike Stadt",
-  "wayfarers_landmarks.structure.minecraft.bastion_remnant": "Bastion-Überrest",
-  "wayfarers_landmarks.structure.minecraft.desert_pyramid": "Wüstenpyramide",
-  "wayfarers_landmarks.structure.minecraft.end_city": "Endstadt",
+  "wayfarers_landmarks.structure.minecraft.ancient_city": "Antike Stätte",
+  "wayfarers_landmarks.structure.minecraft.bastion_remnant": "Bastionsruine",
+  "wayfarers_landmarks.structure.minecraft.desert_pyramid": "Wüstentempel",
+  "wayfarers_landmarks.structure.minecraft.end_city": "Endsiedlung",
   "wayfarers_landmarks.structure.minecraft.fortress": "Netherfestung",
   "wayfarers_landmarks.structure.minecraft.igloo": "Iglu",
   "wayfarers_landmarks.structure.minecraft.jungle_pyramid": "Dschungeltempel",
@@ -15,7 +15,7 @@
   "wayfarers_landmarks.structure.minecraft.shipwreck_beached": "Schiffswrack",
   "wayfarers_landmarks.structure.minecraft.stronghold": "Festung",
   "wayfarers_landmarks.structure.minecraft.swamp_hut": "Hexenhütte",
-  "wayfarers_landmarks.structure.minecraft.trail_ruins": "Wegruinen",
+  "wayfarers_landmarks.structure.minecraft.trail_ruins": "Pfadruine",
   "wayfarers_landmarks.structure.minecraft.village_desert": "Wüstendorf",
   "wayfarers_landmarks.structure.minecraft.village_plains": "Dorf",
   "wayfarers_landmarks.structure.minecraft.village_savanna": "Savannendorf",
@@ -30,5 +30,20 @@
   "wayfarers_landmarks.hint.monsters": "Monster",
   "wayfarers_landmarks.hint.redstone": "Redstone-Mechanik",
   "wayfarers_landmarks.hint.hidden_containers": "Versteckte Behälter",
-  "wayfarers_landmarks.hint.archaeology": "Archäologie"
+  "wayfarers_landmarks.hint.archaeology": "Archäologie",
+
+  "wayfarers_landmarks.biome_category.nether": "Nether",
+  "wayfarers_landmarks.biome_category.the_end": "Das Ende",
+  "wayfarers_landmarks.biome_category.deep_ocean": "Tiefsee",
+  "wayfarers_landmarks.biome_category.ocean": "Ozean",
+  "wayfarers_landmarks.biome_category.beach": "Strand",
+  "wayfarers_landmarks.biome_category.river": "Fluss",
+  "wayfarers_landmarks.biome_category.badlands": "Ödland",
+  "wayfarers_landmarks.biome_category.jungle": "Dschungel",
+  "wayfarers_landmarks.biome_category.taiga": "Taiga",
+  "wayfarers_landmarks.biome_category.savanna": "Savanne",
+  "wayfarers_landmarks.biome_category.forest": "Wald",
+  "wayfarers_landmarks.biome_category.mountains": "Berge",
+  "wayfarers_landmarks.biome_category.hills": "Hügel",
+  "wayfarers_landmarks.biome_category.unknown": "Unbekannt"
 }

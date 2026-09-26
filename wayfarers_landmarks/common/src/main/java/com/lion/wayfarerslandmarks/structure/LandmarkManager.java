@@ -175,7 +175,7 @@ public final class LandmarkManager {
             case LOOTED -> "✔";
             case TRAPS -> "☠" + countSuffix(hint.count());
             case SPAWNERS -> "⚙" + countSuffix(hint.count());
-            case BIOME -> hint.detail();
+            case BIOME -> BiomeCategoryNames.fallbackFor(hint.detail());
             case MONSTERS -> "⚔" + countSuffix(hint.count());
             case REDSTONE -> "⚡" + countSuffix(hint.count());
             case HIDDEN_CONTAINERS -> "?" + countSuffix(hint.count());

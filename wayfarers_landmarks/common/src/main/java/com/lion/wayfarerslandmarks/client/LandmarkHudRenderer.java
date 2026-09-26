@@ -6,8 +6,10 @@ import com.lion.wayfarerslandmarks.hud.HudState;
 import com.lion.wayfarerslandmarks.hud.HudToggles;
 import com.lion.wayfarerslandmarks.hud.IconAtlas;
 import com.lion.wayfarerslandmarks.network.Hint;
+import com.lion.wayfarerslandmarks.network.HintType;
 import com.lion.wayfarerslandmarks.network.LandmarkPayload;
 import com.lion.wayfarerslandmarks.platform.ModPresence;
+import com.lion.wayfarerslandmarks.structure.BiomeCategoryNames;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
@@ -102,7 +104,8 @@ public final class LandmarkHudRenderer {
         for (Hint hint : visible) {
             if (hint.detail().isEmpty()) continue;
             Text label = Text.translatable("wayfarers_landmarks.hint." + hint.type().name().toLowerCase(Locale.ROOT));
-            Text line = label.copy().append(": ").append(hint.detail());
+            Text detail = hint.type() == HintType.BIOME ? BiomeCategoryNames.titleFor(hint.detail()) : Text.literal(hint.detail());
+            Text line = label.copy().append(": ").append(detail);
             context.drawCenteredTextWithShadow(textRenderer, line, centerX, y, color);
             y += textRenderer.fontHeight + 1;
         }

@@ -64,19 +64,19 @@ public final class LandmarkScanner {
     }
 
     private static final List<Map.Entry<TagKey<Biome>, String>> CATEGORY_TAGS = List.of(
-            Map.entry(BiomeTags.IS_NETHER, "Nether"),
-            Map.entry(BiomeTags.IS_END, "The End"),
-            Map.entry(BiomeTags.IS_DEEP_OCEAN, "Deep Ocean"),
-            Map.entry(BiomeTags.IS_OCEAN, "Ocean"),
-            Map.entry(BiomeTags.IS_BEACH, "Beach"),
-            Map.entry(BiomeTags.IS_RIVER, "River"),
-            Map.entry(BiomeTags.IS_BADLANDS, "Badlands"),
-            Map.entry(BiomeTags.IS_JUNGLE, "Jungle"),
-            Map.entry(BiomeTags.IS_TAIGA, "Taiga"),
-            Map.entry(BiomeTags.IS_SAVANNA, "Savanna"),
-            Map.entry(BiomeTags.IS_FOREST, "Forest"),
-            Map.entry(BiomeTags.IS_MOUNTAIN, "Mountains"),
-            Map.entry(BiomeTags.IS_HILL, "Hills")
+            Map.entry(BiomeTags.IS_NETHER, "nether"),
+            Map.entry(BiomeTags.IS_END, "the_end"),
+            Map.entry(BiomeTags.IS_DEEP_OCEAN, "deep_ocean"),
+            Map.entry(BiomeTags.IS_OCEAN, "ocean"),
+            Map.entry(BiomeTags.IS_BEACH, "beach"),
+            Map.entry(BiomeTags.IS_RIVER, "river"),
+            Map.entry(BiomeTags.IS_BADLANDS, "badlands"),
+            Map.entry(BiomeTags.IS_JUNGLE, "jungle"),
+            Map.entry(BiomeTags.IS_TAIGA, "taiga"),
+            Map.entry(BiomeTags.IS_SAVANNA, "savanna"),
+            Map.entry(BiomeTags.IS_FOREST, "forest"),
+            Map.entry(BiomeTags.IS_MOUNTAIN, "mountains"),
+            Map.entry(BiomeTags.IS_HILL, "hills")
     );
 
     private LandmarkScanner() {}
@@ -271,7 +271,7 @@ public final class LandmarkScanner {
             if (biomeEntry.isIn(category.getKey())) return category.getValue();
         }
         Identifier biomeId = biomeEntry.getKey().map(RegistryKey::getValue).orElse(null);
-        return biomeId == null ? "Unknown" : ReadableNames.titleCase(biomeId.getPath());
+        return biomeId == null ? "unknown" : ReadableNames.titleCase(biomeId.getPath());
     }
 
     private static BlockPos center(StructureStart start) {

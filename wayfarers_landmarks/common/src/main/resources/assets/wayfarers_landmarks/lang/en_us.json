@@ -30,5 +30,20 @@
   "wayfarers_landmarks.hint.monsters": "Monsters",
   "wayfarers_landmarks.hint.redstone": "Redstone mechanisms",
   "wayfarers_landmarks.hint.hidden_containers": "Hidden containers",
-  "wayfarers_landmarks.hint.archaeology": "Archaeology"
+  "wayfarers_landmarks.hint.archaeology": "Archaeology",
+
+  "wayfarers_landmarks.biome_category.nether": "Nether",
+  "wayfarers_landmarks.biome_category.the_end": "The End",
+  "wayfarers_landmarks.biome_category.deep_ocean": "Deep Ocean",
+  "wayfarers_landmarks.biome_category.ocean": "Ocean",
+  "wayfarers_landmarks.biome_category.beach": "Beach",
+  "wayfarers_landmarks.biome_category.river": "River",
+  "wayfarers_landmarks.biome_category.badlands": "Badlands",
+  "wayfarers_landmarks.biome_category.jungle": "Jungle",
+  "wayfarers_landmarks.biome_category.taiga": "Taiga",
+  "wayfarers_landmarks.biome_category.savanna": "Savanna",
+  "wayfarers_landmarks.biome_category.forest": "Forest",
+  "wayfarers_landmarks.biome_category.mountains": "Mountains",
+  "wayfarers_landmarks.biome_category.hills": "Hills",
+  "wayfarers_landmarks.biome_category.unknown": "Unknown"
 }

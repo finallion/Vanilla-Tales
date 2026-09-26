@@ -1,0 +1,38 @@
+package com.lion.wayfarerslandmarks.structure;
+
+import net.minecraft.text.MutableText;
+import net.minecraft.text.Text;
+
+import java.util.Map;
+
+public final class BiomeCategoryNames {
+    private static final Map<String, String> FALLBACKS = Map.ofEntries(
+            Map.entry("nether", "Nether"),
+            Map.entry("the_end", "The End"),
+            Map.entry("deep_ocean", "Deep Ocean"),
+            Map.entry("ocean", "Ocean"),
+            Map.entry("beach", "Beach"),
+            Map.entry("river", "River"),
+            Map.entry("badlands", "Badlands"),
+            Map.entry("jungle", "Jungle"),
+            Map.entry("taiga", "Taiga"),
+            Map.entry("savanna", "Savanna"),
+            Map.entry("forest", "Forest"),
+            Map.entry("mountains", "Mountains"),
+            Map.entry("hills", "Hills"),
+            Map.entry("unknown", "Unknown")
+    );
+
+    private BiomeCategoryNames() {}
+
+    /// The English display text for a category slug, unchanged for an unmapped modded biome's own readable text.
+    public static String fallbackFor(String slug) {
+        return FALLBACKS.getOrDefault(slug, slug);
+    }
+
+    public static MutableText titleFor(String slug) {
+        String fallback = FALLBACKS.get(slug);
+        if (fallback == null) return Text.literal(slug);
+        return Text.translatableWithFallback("wayfarers_landmarks.biome_category." + slug, fallback);
+    }
+}
