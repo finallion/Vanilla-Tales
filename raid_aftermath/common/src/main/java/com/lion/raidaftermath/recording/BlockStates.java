@@ -13,4 +13,9 @@ public final class BlockStates {
     public static boolean isFreeForRepair(BlockState state) {
         return isAirOrFire(state) || state.isOf(Blocks.WATER);
     }
+
+    /// TNT is never a drop, so a blast priming it cannot be suppressed; recording it would rebuild live TNT.
+    public static boolean isNeverRecorded(BlockState state) {
+        return isAirOrFire(state) || state.isOf(Blocks.TNT);
+    }
 }

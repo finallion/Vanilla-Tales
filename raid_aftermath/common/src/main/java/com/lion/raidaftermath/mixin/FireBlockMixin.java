@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /// Vanilla names the target `trySpreadingFire` and Forge names it `tryCatchFire`. One resolves per loader.
 @Mixin(FireBlock.class)
 public abstract class FireBlockMixin {
-    @Group(name = "fire", min = 2, max = 2)
+    @Group(name = "fire", min = 1, max = 2)
     @Inject(method = "trySpreadingFire", require = 0, at = {
         @At(value = "INVOKE", target = "Lnet/minecraft/world/World;setBlockState(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/BlockState;I)Z"),
         @At(value = "INVOKE", target = "Lnet/minecraft/world/World;removeBlock(Lnet/minecraft/util/math/BlockPos;Z)Z")
@@ -26,7 +26,7 @@ public abstract class FireBlockMixin {
         raidaftermath$record(world, pos);
     }
 
-    @Group(name = "fire", min = 2, max = 2)
+    @Group(name = "fire", min = 1, max = 2)
     @Inject(method = "tryCatchFire", require = 0, at = {
         @At(value = "INVOKE", target = "Lnet/minecraft/world/World;setBlockState(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/BlockState;I)Z"),
         @At(value = "INVOKE", target = "Lnet/minecraft/world/World;removeBlock(Lnet/minecraft/util/math/BlockPos;Z)Z")

@@ -29,12 +29,14 @@ import net.minecraft.particle.ParticleTypes;
 import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.tag.TagKey;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.BlockSoundGroup;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.structure.StructureStart;
 import net.minecraft.util.Hand;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
@@ -70,6 +72,8 @@ public class RaidAftermathState extends PersistentState {
     private static final int STAND_SEARCH_UP = 1;
     private static final int MAX_RECORDS_PER_VILLAGE = 1024;
     private static final long CAN_PLACE_AT_TIMEOUT_TICKS = 24000L;
+    private static final TagKey<VillagerProfession> REPAIRERS =
+        TagKey.of(RegistryKeys.VILLAGER_PROFESSION, new Identifier(RaidAftermath.MOD_ID, "repairers"));
 
     private final Map<Long, DamageRecord> records = new LinkedHashMap<>();
     private final Map<UUID, WorkerJob> workers = new HashMap<>();
@@ -84,12 +88,20 @@ public class RaidAftermathState extends PersistentState {
         return !records.isEmpty();
     }
 
-    public void recordFirst(BlockState state, long villageKey, BlockPos pos, int houseId) {
+    /// False when the position was already open or the village hit its record cap.
+    public boolean recordFirst(BlockState state, long villageKey, BlockPos pos, int houseId) {
         long key = pos.asLong();
-        if (records.containsKey(key)) return;
-        if (countForVillage(villageKey) >= MAX_RECORDS_PER_VILLAGE) return;
+        if (records.containsKey(key)) return false;
+        if (countForVillage(villageKey) >= MAX_RECORDS_PER_VILLAGE) return false;
         records.put(key, new DamageRecord(key, NbtHelper.fromBlockState(state), villageKey, houseId, 0L, -1L));
         markDirty();
+        return true;
+    }
+
+    /// True when an open record at this position still targets exactly the given current state.
+    public boolean matchesRecordedState(ServerWorld world, BlockPos pos, BlockState currentState) {
+        DamageRecord record = records.get(pos.asLong());
+        return record != null && readState(world, record).equals(currentState);
     }
 
     private int countForVillage(long villageKey) {
@@ -239,7 +251,7 @@ public class RaidAftermathState extends PersistentState {
 
     private static boolean isRepairProfession(VillagerEntity villager) {
         VillagerProfession profession = villager.getVillagerData().getProfession();
-        return profession == VillagerProfession.MASON || profession == VillagerProfession.TOOLSMITH || profession == VillagerProfession.NITWIT;
+        return Registries.VILLAGER_PROFESSION.getEntry(profession).isIn(REPAIRERS);
     }
 
     /// Nearest standable position from which the target is in reach, excluding the given positions.

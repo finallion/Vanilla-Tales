@@ -1,15 +1,12 @@
 package com.lion.raidaftermath.mixin;
 
-import com.lion.raidaftermath.state.RaidAftermathState;
-import com.lion.raidaftermath.village.VillageLookup;
+import com.lion.raidaftermath.bell.BellRingAnnouncer;
 import net.minecraft.block.BellBlock;
 import net.minecraft.block.BlockState;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.text.Text;
 import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -26,12 +23,6 @@ public abstract class BellBlockMixin {
     private void raidaftermath$announceDamage(World world, BlockState state, BlockHitResult hitResult, @Nullable PlayerEntity player,
                                                boolean checkHitPos, CallbackInfoReturnable<Boolean> cir) {
         if (!cir.getReturnValue() || !(player instanceof ServerPlayerEntity serverPlayer) || !(world instanceof ServerWorld serverWorld)) return;
-        BlockPos bellPos = hitResult.getBlockPos();
-        VillageLookup.findStart(serverWorld, bellPos).ifPresent(start -> {
-            int houses = RaidAftermathState.get(serverWorld).houseCountFor(VillageLookup.villageKey(start));
-            if (houses == 0) return;
-            String message = houses == 1 ? "1 house damaged" : houses + " houses damaged";
-            serverPlayer.sendMessage(Text.literal(message), true);
-        });
+        BellRingAnnouncer.onPlayerRing(serverWorld, serverPlayer, hitResult.getBlockPos());
     }
 }

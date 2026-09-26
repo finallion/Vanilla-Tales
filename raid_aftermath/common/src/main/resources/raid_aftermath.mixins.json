@@ -4,14 +4,14 @@
   "compatibilityLevel": "JAVA_17",
   "minVersion": "0.8",
   "mixins": [
+    "AbstractBlockStateMixin",
     "BellBlockMixin",
+    "BlockMixin",
     "BreakDoorGoalMixin",
-    "CommandManagerMixin",
     "DoorInteractGoalAccessor",
     "ExplosionMixin",
     "FireBlockMixin",
-    "RavagerEntityMixin",
-    "ServerWorldTickMixin"
+    "RavagerEntityMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -5,6 +5,7 @@ import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.tag.StructureTags;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.structure.PoolStructurePiece;
 import net.minecraft.structure.StructurePiece;
 import net.minecraft.structure.StructureStart;
 import net.minecraft.util.math.BlockPos;
@@ -44,10 +45,12 @@ public final class VillageLookup {
         return registry.getEntry(registry.getRawId(structure)).map(entry -> entry.isIn(StructureTags.VILLAGE)).orElse(false);
     }
 
+    /// Only jigsaw village pieces count as houses; another mod may append its own pieces to a start.
     public static OptionalInt pieceIndex(StructureStart start, BlockPos pos) {
         List<StructurePiece> pieces = start.getChildren();
         for (int i = 0; i < pieces.size(); i++) {
-            if (pieces.get(i).getBoundingBox().contains(pos)) return OptionalInt.of(i);
+            StructurePiece piece = pieces.get(i);
+            if (piece instanceof PoolStructurePiece && piece.getBoundingBox().contains(pos)) return OptionalInt.of(i);
         }
         return OptionalInt.empty();
     }

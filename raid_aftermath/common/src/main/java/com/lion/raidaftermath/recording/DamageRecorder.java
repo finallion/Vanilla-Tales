@@ -8,6 +8,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.structure.StructureStart;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -40,26 +41,35 @@ public final class DamageRecorder {
         return null;
     }
 
-    public static void recordRaidWindowBlock(ServerWorld world, BlockPos pos) {
-        if (world.getRaidAt(pos) == null) return;
-        VillageLookup.findStart(world, pos).ifPresent(start -> recordIfHouse(world, start, pos, world.getBlockState(pos), null));
+    /// True when this position now needs a drop suppressed, either newly recorded or unchanged since.
+    public static boolean recordRaidWindowBlock(ServerWorld world, BlockPos pos) {
+        if (world.getRaidAt(pos) == null) return false;
+        return VillageLookup.findStart(world, pos)
+            .map(start -> recordIfHouse(world, start, pos, world.getBlockState(pos), null))
+            .orElse(false);
     }
 
     public static void recordDoorBreak(ServerWorld world, BlockPos pos) {
         recordRaidWindowBlock(world, pos);
     }
 
-    private static void recordIfHouse(ServerWorld world, StructureStart start, BlockPos pos, BlockState state, Set<Long> recordedPositions) {
-        recordSingle(world, start, pos, state, recordedPositions);
+    private static boolean recordIfHouse(ServerWorld world, StructureStart start, BlockPos pos, BlockState state, @Nullable Set<Long> recordedPositions) {
+        boolean suppress = recordSingle(world, start, pos, state, recordedPositions);
         BlockPos paired = TwoBlockStates.pairedPosition(pos, state);
         if (paired != null) recordSingle(world, start, paired, world.getBlockState(paired), recordedPositions);
+        return suppress;
     }
 
-    private static void recordSingle(ServerWorld world, StructureStart start, BlockPos pos, BlockState state, Set<Long> recordedPositions) {
-        if (BlockStates.isAirOrFire(state)) return;
+    /// Suppresses the drop only for a newly recorded position, or one whose block never changed since.
+    private static boolean recordSingle(ServerWorld world, StructureStart start, BlockPos pos, BlockState state, @Nullable Set<Long> recordedPositions) {
+        if (BlockStates.isNeverRecorded(state)) return false;
         OptionalInt houseId = VillageLookup.pieceIndex(start, pos);
-        if (houseId.isEmpty()) return;
-        RaidAftermathState.get(world).recordFirst(state, VillageLookup.villageKey(start), pos, houseId.getAsInt());
-        if (recordedPositions != null) recordedPositions.add(pos.asLong());
+        if (houseId.isEmpty()) return false;
+
+        RaidAftermathState raidState = RaidAftermathState.get(world);
+        boolean newlyRecorded = raidState.recordFirst(state, VillageLookup.villageKey(start), pos, houseId.getAsInt());
+        boolean suppress = newlyRecorded || raidState.matchesRecordedState(world, pos, state);
+        if (suppress && recordedPositions != null) recordedPositions.add(pos.asLong());
+        return suppress;
     }
 }
