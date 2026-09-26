@@ -8,6 +8,7 @@ import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtHelper;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.registry.Registries;
+import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.ArrayList;
@@ -30,11 +31,15 @@ public final class VillageRecord {
     public long alarmCooldownUntil;
     // Blocks re-entry of tryTriggerAlarm through setTarget. Not saved.
     public transient boolean alarmInProgress;
+    // Not saved: a reload just makes the next free-captive check happen a little sooner.
+    public transient long lastFreeCaptiveCheck;
     public final List<GarrisonMember> garrison = new ArrayList<>();
     public final Set<UUID> contributors = new HashSet<>();
     public final List<DoorRecord> replacedDoors = new ArrayList<>();
     public final Set<UUID> captives = new HashSet<>();
     public final List<ItemStack> stash = new ArrayList<>();
+    // An empty list means the lazy pass has nothing to do; an older record barred its houses already.
+    public final List<HousePiece> houses = new ArrayList<>();
 
     public static final class GarrisonMember {
         public UUID uuid;
@@ -60,6 +65,25 @@ public final class VillageRecord {
             this.lowerPos = lowerPos;
             this.lower = lower;
             this.upper = upper;
+        }
+    }
+
+    /// One structure piece, processed once its chunks load; barred once a captive is found inside.
+    public static final class HousePiece {
+        public long minPos;
+        public long maxPos;
+        public boolean processed;
+        public boolean barred;
+
+        public HousePiece(long minPos, long maxPos) {
+            this.minPos = minPos;
+            this.maxPos = maxPos;
+        }
+
+        public BlockBox toBox() {
+            BlockPos min = BlockPos.fromLong(minPos);
+            BlockPos max = BlockPos.fromLong(maxPos);
+            return new BlockBox(min.getX(), min.getY(), min.getZ(), max.getX(), max.getY(), max.getZ());
         }
     }
 
@@ -119,6 +143,17 @@ public final class VillageRecord {
             stashList.add(stack.writeNbt(new NbtCompound()));
         }
         nbt.put("Stash", stashList);
+
+        NbtList housesList = new NbtList();
+        for (HousePiece house : houses) {
+            NbtCompound entry = new NbtCompound();
+            entry.putLong("Min", house.minPos);
+            entry.putLong("Max", house.maxPos);
+            entry.putBoolean("Processed", house.processed);
+            entry.putBoolean("Barred", house.barred);
+            housesList.add(entry);
+        }
+        nbt.put("Houses", housesList);
 
         return nbt;
     }
@@ -189,6 +224,19 @@ public final class VillageRecord {
                 if (!stack.isEmpty()) record.stash.add(stack);
             } catch (Exception e) {
                 OccupiedVillages.LOGGER.warn("Skipping malformed stash item in village {}", villageKey, e);
+            }
+        }
+
+        // A missing list here also means every house already counts as done.
+        for (NbtElement element : nbt.getList("Houses", NbtElement.COMPOUND_TYPE)) {
+            try {
+                NbtCompound entry = (NbtCompound) element;
+                HousePiece house = new HousePiece(entry.getLong("Min"), entry.getLong("Max"));
+                house.processed = entry.getBoolean("Processed");
+                house.barred = entry.getBoolean("Barred");
+                record.houses.add(house);
+            } catch (Exception e) {
+                OccupiedVillages.LOGGER.warn("Skipping malformed house piece in village {}", villageKey, e);
             }
         }
 

@@ -46,10 +46,10 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 public final class VillageOccupier {
     private VillageOccupier() {}
@@ -60,19 +60,174 @@ public final class VillageOccupier {
         if (state.isKnown(key)) return;
 
         BlockBox box = villageBox(start);
-        if (!VillageState.bellAreaLoaded(world, box, box.getCenter(), config.activationRange)) return;
         BlockPos bellPos = findBell(world, box);
         if (bellPos == null) return;
+        if (!VillageState.areaLoaded(world, bellPos, 32)) return;
 
         VillageRecord record = new VillageRecord();
         record.bellPos = bellPos;
+        for (StructurePiece piece : start.getChildren()) {
+            if (piece instanceof PoolStructurePiece) record.houses.add(toHousePiece(piece.getBoundingBox()));
+        }
 
-        markCaptivesAndPrisons(world, box, start, record, key);
         removeGolems(world, box);
         lootChests(world, start.getChildren(), record);
         spawnGarrison(world, record, key, box, config);
 
         state.put(key, record);
+    }
+
+    private static VillageRecord.HousePiece toHousePiece(BlockBox box) {
+        long min = new BlockPos(box.getMinX(), box.getMinY(), box.getMinZ()).asLong();
+        long max = new BlockPos(box.getMaxX(), box.getMaxY(), box.getMaxZ()).asLong();
+        return new VillageRecord.HousePiece(min, max);
+    }
+
+    /// Bars a piece's doors and marks the captives inside it once its chunks load; never revisits it after.
+    public static boolean processHouses(ServerWorld world, VillageRecord record, long key) {
+        boolean changed = false;
+        boolean anyUnprocessed = false;
+        for (VillageRecord.HousePiece house : record.houses) {
+            if (house.processed) {
+                continue;
+            }
+            anyUnprocessed = true;
+            BlockBox box = house.toBox();
+            if (!VillageState.boxLoaded(world, box)) continue;
+
+            List<MobEntity> captives = captivesInBox(world, box);
+            for (MobEntity captive : captives) {
+                markCaptive(captive, key, record);
+            }
+            if (!captives.isEmpty() && replaceDoorsInPiece(world, box, record) > 0) {
+                house.barred = true;
+            }
+            house.processed = true;
+            changed = true;
+        }
+        // Only during initial settling-in: once every piece is processed, the 100-tick sweep takes over.
+        if (anyUnprocessed && captureStrayVillagers(world, record, key)) changed = true;
+        return changed;
+    }
+
+    /// Catches a villager standing in the open between houses the instant its own chunk loads.
+    private static boolean captureStrayVillagers(ServerWorld world, VillageRecord record, long key) {
+        Box searchBox = toBox(new BlockBox(record.perimeterMin.getX(), record.perimeterMin.getY(), record.perimeterMin.getZ(),
+            record.perimeterMax.getX(), record.perimeterMax.getY(), record.perimeterMax.getZ()));
+        List<MobEntity> strays = world.getEntitiesByClass(MobEntity.class, searchBox,
+            entity -> Registries.ENTITY_TYPE.getEntry(entity.getType()).isIn(GarrisonTags.CAPTIVES)
+                && !((CaptiveMark) entity).occupiedVillages$isCaptive()
+                && !insideAnyHouse(record, entity.getBlockPos()));
+        boolean changed = false;
+        for (MobEntity stray : strays) {
+            markCaptive(stray, key, record);
+            relocateToBarredHouse(world, record, stray);
+            changed = true;
+        }
+        return changed;
+    }
+
+    /// Periodic safety net: a captive that wandered out of every barred house is brought back.
+    public static boolean recaptureFreeCaptives(ServerWorld world, VillageRecord record, long key) {
+        boolean changed = false;
+        for (UUID uuid : record.captives) {
+            Entity entity = world.getEntity(uuid);
+            if (!(entity instanceof MobEntity captive) || !captive.isAlive()) continue;
+            if (insideAnyHouse(record, captive.getBlockPos())) continue;
+            if (relocateToBarredHouse(world, record, captive)) changed = true;
+        }
+        return changed;
+    }
+
+    private static void markCaptive(MobEntity captive, long key, VillageRecord record) {
+        ((CaptiveMark) captive).occupiedVillages$setCaptiveVillage(key);
+        record.captives.add(captive.getUuid());
+        if (!(captive instanceof VillagerEntity)) captive.setAiDisabled(true);
+    }
+
+    private static List<MobEntity> captivesInBox(ServerWorld world, BlockBox box) {
+        return world.getEntitiesByClass(MobEntity.class, toBox(box),
+            entity -> box.contains(entity.getBlockPos()) && Registries.ENTITY_TYPE.getEntry(entity.getType()).isIn(GarrisonTags.CAPTIVES));
+    }
+
+    private static boolean insideAnyHouse(VillageRecord record, BlockPos pos) {
+        for (VillageRecord.HousePiece house : record.houses) {
+            if (house.toBox().contains(pos)) return true;
+        }
+        return false;
+    }
+
+    /// Moves into the nearest already-barred house, or bars the nearest house with a bed first.
+    private static boolean relocateToBarredHouse(ServerWorld world, VillageRecord record, MobEntity captive) {
+        BlockPos from = captive.getBlockPos();
+        VillageRecord.HousePiece target = nearestBarredHouse(world, record, from);
+        if (target == null) target = barNearestHouseWithBed(world, record, from);
+        if (target == null) return false;
+
+        BlockPos spot = findStandableSpot(world, target.toBox());
+        if (spot == null) return false;
+        captive.refreshPositionAndAngles(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, captive.getYaw(), captive.getPitch());
+        return true;
+    }
+
+    @Nullable
+    private static VillageRecord.HousePiece nearestBarredHouse(ServerWorld world, VillageRecord record, BlockPos from) {
+        VillageRecord.HousePiece nearest = null;
+        double nearestDistance = Double.MAX_VALUE;
+        for (VillageRecord.HousePiece house : record.houses) {
+            if (!house.barred) continue;
+            BlockBox box = house.toBox();
+            if (!VillageState.boxLoaded(world, box)) continue;
+            double distance = box.getCenter().getSquaredDistance(from);
+            if (distance < nearestDistance) {
+                nearestDistance = distance;
+                nearest = house;
+            }
+        }
+        return nearest;
+    }
+
+    @Nullable
+    private static VillageRecord.HousePiece barNearestHouseWithBed(ServerWorld world, VillageRecord record, BlockPos from) {
+        List<VillageRecord.HousePiece> candidates = new ArrayList<>(record.houses);
+        candidates.sort((a, b) -> Double.compare(a.toBox().getCenter().getSquaredDistance(from), b.toBox().getCenter().getSquaredDistance(from)));
+        for (VillageRecord.HousePiece house : candidates) {
+            if (house.barred) continue;
+            BlockBox box = house.toBox();
+            if (!VillageState.boxLoaded(world, box)) continue;
+            if (!hasBed(world, box)) continue;
+            if (replaceDoorsInPiece(world, box, record) > 0) {
+                house.barred = true;
+                house.processed = true;
+                return house;
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasBed(ServerWorld world, BlockBox box) {
+        for (BlockPos pos : BlockPos.iterate(
+            new BlockPos(box.getMinX(), box.getMinY(), box.getMinZ()), new BlockPos(box.getMaxX(), box.getMaxY(), box.getMaxZ()))) {
+            if (world.getBlockState(pos).isIn(BlockTags.BEDS)) return true;
+        }
+        return false;
+    }
+
+    /// A dry, two-block-tall air pocket over a solid floor, one block in from the walls.
+    @Nullable
+    private static BlockPos findStandableSpot(ServerWorld world, BlockBox box) {
+        for (int y = box.getMinY(); y < box.getMaxY(); y++) {
+            for (int x = box.getMinX() + 1; x < box.getMaxX(); x++) {
+                for (int z = box.getMinZ() + 1; z < box.getMaxZ(); z++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    BlockPos below = pos.down();
+                    if (!world.getBlockState(pos).isAir() || !world.getBlockState(pos.up()).isAir()) continue;
+                    if (!world.getBlockState(below).isSolidBlock(world, below) || !world.getFluidState(below).isEmpty()) continue;
+                    return pos;
+                }
+            }
+        }
+        return null;
     }
 
     public static int reinforce(ServerWorld world, VillageRecord record, long key, OccupiedVillagesConfig config) {
@@ -204,52 +359,6 @@ public final class VillageOccupier {
         return true;
     }
 
-    private static void markCaptivesAndPrisons(ServerWorld world, BlockBox box, StructureStart start, VillageRecord record, long key) {
-        Box searchBox = toBox(box);
-        List<MobEntity> captives = world.getEntitiesByClass(MobEntity.class, searchBox,
-            entity -> box.contains(entity.getBlockPos()) && Registries.ENTITY_TYPE.getEntry(entity.getType()).isIn(GarrisonTags.CAPTIVES));
-
-        Map<StructurePiece, List<MobEntity>> byPiece = new LinkedHashMap<>();
-        List<MobEntity> withoutPiece = new ArrayList<>();
-        for (MobEntity captive : captives) {
-            ((CaptiveMark) captive).occupiedVillages$setCaptiveVillage(key);
-            record.captives.add(captive.getUuid());
-            if (!(captive instanceof VillagerEntity)) {
-                captive.setAiDisabled(true);
-            }
-            StructurePiece piece = findPiece(start, captive.getBlockPos());
-            if (piece != null) {
-                byPiece.computeIfAbsent(piece, p -> new ArrayList<>()).add(captive);
-            } else {
-                withoutPiece.add(captive);
-            }
-        }
-
-        List<StructurePiece> barredPieces = new ArrayList<>();
-        for (StructurePiece piece : byPiece.keySet()) {
-            if (replaceDoorsInPiece(world, piece.getBoundingBox(), record) > 0) {
-                barredPieces.add(piece);
-            }
-        }
-
-        for (Map.Entry<StructurePiece, List<MobEntity>> entry : byPiece.entrySet()) {
-            if (barredPieces.contains(entry.getKey())) continue;
-            for (MobEntity captive : entry.getValue()) {
-                relocateCaptive(world, captive, barredPieces);
-            }
-        }
-        for (MobEntity captive : withoutPiece) {
-            relocateCaptive(world, captive, barredPieces);
-        }
-    }
-
-    private static StructurePiece findPiece(StructureStart start, BlockPos pos) {
-        for (StructurePiece piece : start.getChildren()) {
-            if (piece.getBoundingBox().contains(pos)) return piece;
-        }
-        return null;
-    }
-
     private static int replaceDoorsInPiece(ServerWorld world, BlockBox box, VillageRecord record) {
         if (!VillageState.boxLoaded(world, box)) return 0;
         int count = 0;
@@ -270,26 +379,6 @@ public final class VillageOccupier {
             count++;
         }
         return count;
-    }
-
-    private static void relocateCaptive(ServerWorld world, MobEntity captive, List<StructurePiece> barredPieces) {
-        for (StructurePiece piece : barredPieces) {
-            BlockBox box = piece.getBoundingBox();
-            int radius = Math.max(box.getMaxX() - box.getMinX(), box.getMaxZ() - box.getMinZ()) / 2 + 4;
-            if (!chunksLoaded(world, box.getCenter(), radius)) continue;
-            Optional<BlockPos> bed = world.getPointOfInterestStorage().getPosition(
-                entry -> entry.matchesKey(PointOfInterestTypes.HOME),
-                box::contains,
-                PointOfInterestStorage.OccupationStatus.ANY,
-                box.getCenter(),
-                radius,
-                world.getRandom());
-            if (bed.isPresent()) {
-                BlockPos p = bed.get();
-                captive.refreshPositionAndAngles(p.getX() + 0.5, p.getY() + 1, p.getZ() + 0.5, captive.getYaw(), captive.getPitch());
-                return;
-            }
-        }
     }
 
     private static void removeGolems(ServerWorld world, BlockBox box) {

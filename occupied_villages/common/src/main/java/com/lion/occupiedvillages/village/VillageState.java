@@ -258,6 +258,7 @@ public class VillageState extends PersistentState {
     private void tickOccupiedVillages(ServerWorld world) {
         OccupiedVillagesConfig config = OccupiedVillagesConfig.get();
         boolean peaceful = world.getDifficulty() == Difficulty.PEACEFUL;
+        long time = world.getTime();
 
         for (Map.Entry<Long, VillageRecord> entry : villages.entrySet()) {
             long key = entry.getKey();
@@ -281,6 +282,13 @@ public class VillageState extends PersistentState {
             }
             if (VillageOccupier.resolvePendingGarrison(world, record, key)) {
                 markDirty();
+            }
+            if (VillageOccupier.processHouses(world, record, key)) {
+                markDirty();
+            }
+            if (time - record.lastFreeCaptiveCheck >= 100) {
+                record.lastFreeCaptiveCheck = time;
+                if (VillageOccupier.recaptureFreeCaptives(world, record, key)) markDirty();
             }
 
             int alive = countAliveGarrison(world, record);
@@ -414,14 +422,13 @@ public class VillageState extends PersistentState {
         return world.getChunkManager().isChunkLoaded(x, z) && world.isChunkLoaded(ChunkPos.toLong(x, z));
     }
 
-    /// Only the part of the box within `range` of the bell has to be loaded, not the whole structure.
-    public static boolean bellAreaLoaded(ServerWorld world, BlockBox box, BlockPos bellPos, double range) {
-        int minChunkX = Math.max(box.getMinX(), MathHelper.floor(bellPos.getX() - range)) >> 4;
-        int maxChunkX = Math.min(box.getMaxX(), MathHelper.floor(bellPos.getX() + range)) >> 4;
-        int minChunkZ = Math.max(box.getMinZ(), MathHelper.floor(bellPos.getZ() - range)) >> 4;
-        int maxChunkZ = Math.min(box.getMaxZ(), MathHelper.floor(bellPos.getZ() + range)) >> 4;
-        for (int x = minChunkX; x <= maxChunkX; x++) {
-            for (int z = minChunkZ; z <= maxChunkZ; z++) {
+    /// True when every chunk within `radius` blocks of `center` is entity-loaded.
+    public static boolean areaLoaded(ServerWorld world, BlockPos center, int radius) {
+        int chunkRadius = Math.floorDiv(radius, 16) + 1;
+        int centerX = center.getX() >> 4;
+        int centerZ = center.getZ() >> 4;
+        for (int x = centerX - chunkRadius; x <= centerX + chunkRadius; x++) {
+            for (int z = centerZ - chunkRadius; z <= centerZ + chunkRadius; z++) {
                 if (!world.getChunkManager().isChunkLoaded(x, z)) return false;
                 if (!world.isChunkLoaded(ChunkPos.toLong(x, z))) return false;
             }
