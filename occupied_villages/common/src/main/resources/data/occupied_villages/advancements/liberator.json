@@ -1,0 +1,23 @@
+{
+  "parent": "occupied_villages:captain_down",
+  "display": {
+    "icon": {
+      "item": "minecraft:bell"
+    },
+    "title": {
+      "text": "Liberator"
+    },
+    "description": {
+      "text": "Free an occupied village by defeating its whole garrison"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

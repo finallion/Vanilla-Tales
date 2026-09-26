@@ -53,9 +53,9 @@ public class OccupiedVillagesConfig {
 
     private void clamp() {
         occupiedChance = Math.max(0.0, Math.min(1.0, occupiedChance));
-        garrisonMin = Math.max(1, garrisonMin);
-        garrisonMax = Math.max(garrisonMin, garrisonMax);
+        garrisonMin = Math.min(64, Math.max(1, garrisonMin));
+        garrisonMax = Math.min(64, Math.max(garrisonMin, garrisonMax));
         activationRange = Math.max(32, Math.min(160, activationRange));
-        alarmCooldownSeconds = Math.max(0, alarmCooldownSeconds);
+        alarmCooldownSeconds = Math.max(1, alarmCooldownSeconds);
     }
 }

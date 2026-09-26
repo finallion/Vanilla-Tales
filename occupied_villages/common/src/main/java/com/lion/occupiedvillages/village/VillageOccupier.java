@@ -21,6 +21,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.network.packet.s2c.play.PlaySoundS2CPacket;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.tag.BlockTags;
+import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
@@ -39,6 +40,7 @@ import net.minecraft.world.poi.PointOfInterestStorage;
 import net.minecraft.world.poi.PointOfInterestTypes;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,12 +49,17 @@ import java.util.Optional;
 public final class VillageOccupier {
     private VillageOccupier() {}
 
+    private static final Map<EntityType<?>, Boolean> RAIDER_TYPE_CACHE = new HashMap<>();
+
     public static void occupy(ServerWorld world, VillageState state, long key, StructureStart start, OccupiedVillagesConfig config) {
         if (state.isKnown(key)) return;
 
         BlockBox box = start.getBoundingBox();
+        BlockPos bellPos = findBell(world, box);
+        if (!VillageState.bellAreaLoaded(world, box, bellPos, config.activationRange)) return;
+
         VillageRecord record = new VillageRecord();
-        record.bellPos = findBell(world, box);
+        record.bellPos = bellPos;
 
         markCaptivesAndPrisons(world, box, start, record, key);
         removeGolems(world, box);
@@ -127,6 +134,7 @@ public final class VillageOccupier {
             Entity spawned = pool.get(random.nextInt(pool.size())).spawn(world, pos, SpawnReason.EVENT);
             if (!(spawned instanceof RaiderEntity raider)) continue;
             raider.setPersistent();
+            raider.setAbleToJoinRaid(false);
             ((GarrisonMark) raider).occupiedVillages$setGarrison(key, member.post, member.role, record.perimeterMin, record.perimeterMax);
             member.uuid = raider.getUuid();
             member.lastPos = raider.getBlockPos();
@@ -201,6 +209,7 @@ public final class VillageOccupier {
     }
 
     private static int replaceDoorsInPiece(ServerWorld world, BlockBox box, VillageRecord record) {
+        if (!VillageState.boxLoaded(world, box)) return 0;
         int count = 0;
         for (BlockPos pos : BlockPos.iterate(
             new BlockPos(box.getMinX(), box.getMinY(), box.getMinZ()), new BlockPos(box.getMaxX(), box.getMaxY(), box.getMaxZ()))) {
@@ -249,6 +258,7 @@ public final class VillageOccupier {
     private static void lootChests(ServerWorld world, List<StructurePiece> pieces, VillageRecord record) {
         for (StructurePiece piece : pieces) {
             BlockBox box = piece.getBoundingBox();
+            if (!VillageState.boxLoaded(world, box)) continue;
             for (BlockPos pos : BlockPos.iterate(
                 new BlockPos(box.getMinX(), box.getMinY(), box.getMinZ()), new BlockPos(box.getMaxX(), box.getMaxY(), box.getMaxZ()))) {
                 if (!(world.getBlockEntity(pos) instanceof LootableContainerBlockEntity container)) continue;
@@ -300,6 +310,7 @@ public final class VillageOccupier {
         Entity leaderEntity = EntityType.PILLAGER.spawn(world, pos, SpawnReason.EVENT);
         if (!(leaderEntity instanceof RaiderEntity leader)) return null;
         leader.setPersistent();
+        leader.setAbleToJoinRaid(false);
         leader.setCustomName(Text.literal("Garrison Captain"));
         leader.setCustomNameVisible(true);
         leader.equipStack(EquipmentSlot.HEAD, Raid.getOminousBanner());
@@ -313,6 +324,7 @@ public final class VillageOccupier {
         Entity spawned = type.spawn(world, pos, SpawnReason.EVENT);
         if (!(spawned instanceof RaiderEntity raider)) return false;
         raider.setPersistent();
+        raider.setAbleToJoinRaid(false);
         ((GarrisonMark) raider).occupiedVillages$setGarrison(key, raider.getBlockPos(), role, perimeterMin, perimeterMax);
         record.garrison.add(new VillageRecord.GarrisonMember(raider.getUuid(), raider.getBlockPos(), raider.getBlockPos(), role));
         return true;
@@ -320,12 +332,22 @@ public final class VillageOccupier {
 
     private static List<EntityType<?>> garrisonPool(ServerWorld world) {
         List<EntityType<?>> pool = new ArrayList<>();
-        Registries.ENTITY_TYPE.getEntryList(GarrisonTags.GARRISON).ifPresent(list -> list.forEach(entry -> pool.add(entry.value())));
+        Registries.ENTITY_TYPE.getEntryList(GarrisonTags.GARRISON).ifPresent(list -> list.forEach(entry -> addIfRaider(world, pool, entry.value())));
         if (world.getDifficulty() == Difficulty.HARD) {
-            Registries.ENTITY_TYPE.getEntryList(GarrisonTags.GARRISON_HARD).ifPresent(list -> list.forEach(entry -> pool.add(entry.value())));
+            Registries.ENTITY_TYPE.getEntryList(GarrisonTags.GARRISON_HARD).ifPresent(list -> list.forEach(entry -> addIfRaider(world, pool, entry.value())));
         }
         if (pool.isEmpty()) pool.add(EntityType.PILLAGER);
         return pool;
+    }
+
+    private static void addIfRaider(ServerWorld world, List<EntityType<?>> pool, EntityType<?> type) {
+        if (isRaiderType(world, type)) pool.add(type);
+    }
+
+    /// Vanilla raiders are tagged; a modded type outside the tag is probed once by construction and cached.
+    private static boolean isRaiderType(ServerWorld world, EntityType<?> type) {
+        if (type.isIn(EntityTypeTags.RAIDERS)) return true;
+        return RAIDER_TYPE_CACHE.computeIfAbsent(type, t -> t.create(world) instanceof RaiderEntity);
     }
 
     private static BlockPos randomSurfacePos(ServerWorld world, BlockPos center, int radius, Random random) {

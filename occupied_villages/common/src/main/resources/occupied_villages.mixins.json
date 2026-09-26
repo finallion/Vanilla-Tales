@@ -16,7 +16,8 @@
     "StructureMixin",
     "StructureStartMixin",
     "VillagerEntityInteractMixin",
-    "VillagerEntitySummonGolemMixin"
+    "VillagerEntitySummonGolemMixin",
+    "ZombieSiegeManagerCancelMixin"
   ],
   "injectors": {
     "defaultRequire": 1

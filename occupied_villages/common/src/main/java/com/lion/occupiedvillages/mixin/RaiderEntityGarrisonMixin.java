@@ -19,8 +19,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /// active once the assignment is set, since it is set after this entity already exists.
 @Mixin(RaiderEntity.class)
 public abstract class RaiderEntityGarrisonMixin implements GarrisonMark {
+    @Unique
     private static final String VILLAGE_KEY = "occupied_villages:garrison";
+    @Unique
     private static final String POST_KEY = "occupied_villages:post";
+    @Unique
     private static final String ROLE_KEY = "occupied_villages:role";
 
     @Unique

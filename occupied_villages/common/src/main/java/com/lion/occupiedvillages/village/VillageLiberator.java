@@ -1,6 +1,8 @@
 package com.lion.occupiedvillages.village;
 
+import com.lion.occupiedvillages.advancement.Advancements;
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.entity.ChestBlockEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
@@ -39,10 +41,9 @@ public final class VillageLiberator {
             BlockPos upperPos = lowerPos.up();
             if (!world.getChunkManager().isChunkLoaded(lowerPos.getX() >> 4, lowerPos.getZ() >> 4)) continue;
 
-            if (world.getBlockState(lowerPos).isOf(Blocks.IRON_BARS)) {
+            // Both halves restore together, or neither does: a lone half breaks on the next update.
+            if (canRestoreDoor(world.getBlockState(lowerPos)) && canRestoreDoor(world.getBlockState(upperPos))) {
                 world.setBlockState(lowerPos, door.lower, Block.NOTIFY_ALL);
-            }
-            if (world.getBlockState(upperPos).isOf(Blocks.IRON_BARS)) {
                 world.setBlockState(upperPos, door.upper, Block.NOTIFY_ALL);
             }
             it.remove();
@@ -51,11 +52,16 @@ public final class VillageLiberator {
         return changed;
     }
 
+    private static boolean canRestoreDoor(BlockState state) {
+        return state.isOf(Blocks.IRON_BARS) || state.isAir() || state.isReplaceable();
+    }
+
     private static void grantHeroOfTheVillage(ServerWorld world, VillageRecord record) {
         for (UUID uuid : record.contributors) {
             ServerPlayerEntity player = world.getServer().getPlayerManager().getPlayer(uuid);
             if (player != null && player.getServerWorld() == world) {
                 player.addStatusEffect(new StatusEffectInstance(StatusEffects.HERO_OF_THE_VILLAGE, 48000, 0));
+                Advancements.grant(player, "liberator");
             }
         }
     }

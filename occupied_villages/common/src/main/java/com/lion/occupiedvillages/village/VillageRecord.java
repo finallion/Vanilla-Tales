@@ -32,6 +32,8 @@ public final class VillageRecord {
     public boolean reinforcementDone;
     public boolean pausedForPeaceful;
     public long alarmCooldownUntil;
+    // Blocks re-entry of tryTriggerAlarm through setTarget. Not saved.
+    public transient boolean alarmInProgress;
     public final List<GarrisonMember> garrison = new ArrayList<>();
     public final Set<UUID> contributors = new HashSet<>();
     public final List<DoorRecord> replacedDoors = new ArrayList<>();

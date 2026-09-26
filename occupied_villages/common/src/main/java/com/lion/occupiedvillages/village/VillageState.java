@@ -11,6 +11,7 @@ import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
+import net.minecraft.nbt.NbtLong;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.tag.StructureTags;
@@ -24,9 +25,13 @@ import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.PersistentState;
+import net.minecraft.world.World;
 import net.minecraft.world.gen.StructureAccessor;
 import net.minecraft.world.gen.structure.Structure;
+import it.unimi.dsi.fastutil.longs.LongIterator;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -35,11 +40,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/// Every occupied or liberated village in one dimension, keyed by the village's start chunk.
+/// Villages of one dimension by start chunk: marked, occupied, liberated or skipped.
 public class VillageState extends PersistentState {
     private final Map<Long, VillageRecord> villages = new HashMap<>();
     private final Map<Long, ServerBossBar> bossBars = new HashMap<>();
     private final Map<Long, Long> bossBarHideAt = new HashMap<>();
+    private final Set<Long> markedVillages = new HashSet<>();
+    private final Set<Long> skippedVillages = new HashSet<>();
+    private final LongOpenHashSet scannedChunks = new LongOpenHashSet();
 
     public static VillageState get(ServerWorld world) {
         return world.getPersistentStateManager().getOrCreate(VillageState::fromNbt, VillageState::new, OccupiedVillages.MOD_ID);
@@ -90,18 +98,24 @@ public class VillageState extends PersistentState {
 
     public void tryTriggerAlarm(ServerWorld world, long key, ServerPlayerEntity target, OccupiedVillagesConfig config) {
         VillageRecord record = villages.get(key);
-        if (record == null || record.status != VillageStatus.OCCUPIED) return;
+        if (record == null || record.status != VillageStatus.OCCUPIED || record.alarmInProgress) return;
         long now = world.getTime();
         if (now < record.alarmCooldownUntil) return;
         record.alarmCooldownUntil = now + config.alarmCooldownSeconds * 20L;
         markDirty();
 
-        VillageOccupier.playRaidHorn(world, record.bellPos, config.activationRange);
-        for (VillageRecord.GarrisonMember member : record.garrison) {
-            Entity entity = world.getEntity(member.uuid);
-            if (entity instanceof MobEntity mob && mob.isAlive()) {
-                mob.setTarget(target);
+        // setTarget below re-enters this method through MobEntitySetTargetMixin; the flag breaks that loop.
+        record.alarmInProgress = true;
+        try {
+            VillageOccupier.playRaidHorn(world, record.bellPos, config.activationRange);
+            for (VillageRecord.GarrisonMember member : record.garrison) {
+                Entity entity = world.getEntity(member.uuid);
+                if (entity instanceof MobEntity mob && mob.isAlive()) {
+                    mob.setTarget(target);
+                }
             }
+        } finally {
+            record.alarmInProgress = false;
         }
     }
 
@@ -117,41 +131,128 @@ public class VillageState extends PersistentState {
         }
     }
 
+    /// Overworld only: `#minecraft:village` and its CTOV extension never generate elsewhere.
     private void checkForNewOccupations(ServerWorld world) {
-        if (world.getDifficulty() == Difficulty.PEACEFUL) return;
+        if (world.getRegistryKey() != World.OVERWORLD) return;
         OccupiedVillagesConfig config = OccupiedVillagesConfig.get();
+        discoverMarkedVillages(world, config);
+        if (markedVillages.isEmpty()) return;
+
+        boolean peaceful = world.getDifficulty() == Difficulty.PEACEFUL;
         Registry<Structure> structures = world.getRegistryManager().get(RegistryKeys.STRUCTURE);
         StructureAccessor accessor = world.getStructureAccessor();
-        Set<Long> visited = new HashSet<>();
+
+        Iterator<Long> it = markedVillages.iterator();
+        while (it.hasNext()) {
+            long key = it.next();
+            if (villages.containsKey(key) || skippedVillages.contains(key)) {
+                it.remove();
+                continue;
+            }
+
+            StructureStart start = findStructureStartAt(world, new ChunkPos(key), structures, accessor);
+            if (start == null) continue;
+            if (!withinRangeOfAny(start.getBoundingBox(), world, config.activationRange)) continue;
+
+            if (peaceful) {
+                skippedVillages.add(key);
+                it.remove();
+                markDirty();
+                continue;
+            }
+
+            VillageOccupier.occupy(world, this, key, start, config);
+            if (villages.containsKey(key)) {
+                it.remove();
+                markDirty();
+            }
+        }
+    }
+
+    /// Finds newly generated marked villages once per loaded chunk, never revisiting a chunk already checked.
+    private void discoverMarkedVillages(ServerWorld world, OccupiedVillagesConfig config) {
+        Registry<Structure> structures = world.getRegistryManager().get(RegistryKeys.STRUCTURE);
+        StructureAccessor accessor = world.getStructureAccessor();
+        int chunkRadius = Math.floorDiv(config.activationRange, 16) + 1;
 
         for (ServerPlayerEntity player : world.getPlayers()) {
             if (player.isSpectator()) continue;
-            BlockPos center = player.getBlockPos();
-            int chunkRadius = Math.floorDiv(config.activationRange, 16) + 1;
-            ChunkPos playerChunk = new ChunkPos(center);
+            ChunkPos playerChunk = new ChunkPos(player.getBlockPos());
 
             for (int dx = -chunkRadius; dx <= chunkRadius; dx++) {
                 for (int dz = -chunkRadius; dz <= chunkRadius; dz++) {
                     int chunkX = playerChunk.x + dx;
                     int chunkZ = playerChunk.z + dz;
-                    if (!world.getChunkManager().isChunkLoaded(chunkX, chunkZ)) continue;
+                    long chunkKey = ChunkPos.toLong(chunkX, chunkZ);
+                    if (!scannedChunks.add(chunkKey)) continue;
+                    if (!world.getChunkManager().isChunkLoaded(chunkX, chunkZ)) {
+                        scannedChunks.remove(chunkKey);
+                        continue;
+                    }
 
                     List<StructureStart> starts = accessor.getStructureStarts(
                         new ChunkPos(chunkX, chunkZ), structure -> structures.getEntry(structure).isIn(StructureTags.VILLAGE));
                     for (StructureStart start : starts) {
                         long key = start.getPos().toLong();
-                        if (visited.contains(key) || villages.containsKey(key)) continue;
+                        if (villages.containsKey(key) || skippedVillages.contains(key)) continue;
                         if (!((Object) start instanceof StructureStartMark mark) || !mark.occupiedVillages$isMarked()) continue;
-
-                        BlockBox box = start.getBoundingBox();
-                        if (!withinRange(box, center, config.activationRange) || !boxLoaded(world, box)) continue;
-
-                        visited.add(key);
-                        VillageOccupier.occupy(world, this, key, start, config);
+                        if (markedVillages.add(key)) markDirty();
                     }
                 }
             }
         }
+        pruneScannedChunks(world, chunkRadius);
+    }
+
+    /// Bounds `scannedChunks` to the area players can currently reach, so a long session stays small.
+    private void pruneScannedChunks(ServerWorld world, int chunkRadius) {
+        if (scannedChunks.isEmpty()) return;
+        List<ChunkPos> playerChunks = new ArrayList<>();
+        for (ServerPlayerEntity player : world.getPlayers()) {
+            if (!player.isSpectator()) playerChunks.add(new ChunkPos(player.getBlockPos()));
+        }
+        LongIterator it = scannedChunks.iterator();
+        while (it.hasNext()) {
+            ChunkPos pos = new ChunkPos(it.nextLong());
+            boolean near = false;
+            for (ChunkPos playerChunk : playerChunks) {
+                if (Math.abs(pos.x - playerChunk.x) <= chunkRadius && Math.abs(pos.z - playerChunk.z) <= chunkRadius) {
+                    near = true;
+                    break;
+                }
+            }
+            if (!near) it.remove();
+        }
+    }
+
+    private static StructureStart findStructureStartAt(ServerWorld world, ChunkPos chunkPos, Registry<Structure> structures, StructureAccessor accessor) {
+        if (!world.getChunkManager().isChunkLoaded(chunkPos.x, chunkPos.z)) return null;
+        for (StructureStart start : accessor.getStructureStarts(chunkPos, structure -> structures.getEntry(structure).isIn(StructureTags.VILLAGE))) {
+            if (start.getPos().toLong() == chunkPos.toLong()) return start;
+        }
+        return null;
+    }
+
+    private static boolean withinRangeOfAny(BlockBox box, ServerWorld world, double range) {
+        for (ServerPlayerEntity player : world.getPlayers()) {
+            if (!player.isSpectator() && withinRange(box, player.getBlockPos(), range)) return true;
+        }
+        return false;
+    }
+
+    /// True when `pos` falls inside a village this state still counts as occupied.
+    public boolean isInsideOccupiedVillage(BlockPos pos) {
+        for (VillageRecord record : villages.values()) {
+            if (record.status != VillageStatus.OCCUPIED) continue;
+            BlockPos min = record.perimeterMin;
+            BlockPos max = record.perimeterMax;
+            if (pos.getX() >= min.getX() && pos.getX() <= max.getX()
+                && pos.getY() >= min.getY() && pos.getY() <= max.getY()
+                && pos.getZ() >= min.getZ() && pos.getZ() <= max.getZ()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void tickOccupiedVillages(ServerWorld world) {
@@ -185,6 +286,7 @@ public class VillageState extends PersistentState {
             int alive = countAliveGarrison(world, record);
 
             if (alive == 0) {
+                if (!bellChunkLoaded(world, record.bellPos)) continue;
                 VillageLiberator.liberate(world, record);
                 showLiberationBar(world, key, record, config);
                 markDirty();
@@ -252,11 +354,12 @@ public class VillageState extends PersistentState {
     private static void syncBarPlayers(ServerBossBar bar, ServerWorld world, BlockPos center, double range) {
         Set<ServerPlayerEntity> current = new HashSet<>(bar.getPlayers());
         List<ServerPlayerEntity> wanted = world.getPlayers(player -> player.isAlive() && center.isWithinDistance(player.getBlockPos(), range));
-        for (ServerPlayerEntity player : wanted) {
-            if (!current.contains(player)) bar.addPlayer(player);
-        }
+        // Remove before add: a respawned player shares the old connection, and a late remove hides the bar.
         for (ServerPlayerEntity player : current) {
             if (!wanted.contains(player)) bar.removePlayer(player);
+        }
+        for (ServerPlayerEntity player : wanted) {
+            if (!current.contains(player)) bar.addPlayer(player);
         }
     }
 
@@ -313,6 +416,27 @@ public class VillageState extends PersistentState {
         return true;
     }
 
+    private static boolean bellChunkLoaded(ServerWorld world, BlockPos bellPos) {
+        int x = bellPos.getX() >> 4;
+        int z = bellPos.getZ() >> 4;
+        return world.getChunkManager().isChunkLoaded(x, z) && world.isChunkLoaded(ChunkPos.toLong(x, z));
+    }
+
+    /// Only the part of the box within `range` of the bell has to be loaded, not the whole structure.
+    public static boolean bellAreaLoaded(ServerWorld world, BlockBox box, BlockPos bellPos, double range) {
+        int minChunkX = Math.max(box.getMinX(), MathHelper.floor(bellPos.getX() - range)) >> 4;
+        int maxChunkX = Math.min(box.getMaxX(), MathHelper.floor(bellPos.getX() + range)) >> 4;
+        int minChunkZ = Math.max(box.getMinZ(), MathHelper.floor(bellPos.getZ() - range)) >> 4;
+        int maxChunkZ = Math.min(box.getMaxZ(), MathHelper.floor(bellPos.getZ() + range)) >> 4;
+        for (int x = minChunkX; x <= maxChunkX; x++) {
+            for (int z = minChunkZ; z <= maxChunkZ; z++) {
+                if (!world.getChunkManager().isChunkLoaded(x, z)) return false;
+                if (!world.isChunkLoaded(ChunkPos.toLong(x, z))) return false;
+            }
+        }
+        return true;
+    }
+
     public static VillageState fromNbt(NbtCompound nbt) {
         VillageState state = new VillageState();
         for (NbtElement element : nbt.getList("Villages", NbtElement.COMPOUND_TYPE)) {
@@ -322,6 +446,12 @@ public class VillageState extends PersistentState {
             } catch (Exception e) {
                 OccupiedVillages.LOGGER.warn("Skipping malformed village entry", e);
             }
+        }
+        for (NbtElement element : nbt.getList("MarkedVillages", NbtElement.LONG_TYPE)) {
+            state.markedVillages.add(((NbtLong) element).longValue());
+        }
+        for (NbtElement element : nbt.getList("SkippedVillages", NbtElement.LONG_TYPE)) {
+            state.skippedVillages.add(((NbtLong) element).longValue());
         }
         return state;
     }
@@ -336,6 +466,15 @@ public class VillageState extends PersistentState {
             list.add(e);
         }
         nbt.put("Villages", list);
+
+        NbtList markedList = new NbtList();
+        for (long key : markedVillages) markedList.add(NbtLong.of(key));
+        nbt.put("MarkedVillages", markedList);
+
+        NbtList skippedList = new NbtList();
+        for (long key : skippedVillages) skippedList.add(NbtLong.of(key));
+        nbt.put("SkippedVillages", skippedList);
+
         return nbt;
     }
 }

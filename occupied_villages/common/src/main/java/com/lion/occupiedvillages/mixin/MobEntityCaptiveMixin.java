@@ -17,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /// Carries the captive marker on any mob held inside an occupied village.
 @Mixin(MobEntity.class)
 public abstract class MobEntityCaptiveMixin implements CaptiveMark {
+    @Unique
     private static final String KEY = "occupied_villages:captive";
 
     @Unique
