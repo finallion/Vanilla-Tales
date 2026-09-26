@@ -1,6 +1,7 @@
-package com.lion.wayfarerslandmarks.network;
+package com.lion.wayfarerslandmarks.platform;
 
 import com.lion.wayfarerslandmarks.WayfarersLandmarks;
+import com.lion.wayfarerslandmarks.network.LandmarkPayload;
 import dev.architectury.injectables.annotations.ExpectPlatform;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;

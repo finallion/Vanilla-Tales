@@ -5,7 +5,7 @@ import com.lion.wayfarerslandmarks.integration.GhostCrewsBridge;
 import com.lion.wayfarerslandmarks.network.Hint;
 import com.lion.wayfarerslandmarks.network.HintType;
 import com.lion.wayfarerslandmarks.network.LandmarkPayload;
-import com.lion.wayfarerslandmarks.network.NetworkSender;
+import com.lion.wayfarerslandmarks.platform.NetworkSender;
 import com.lion.wayfarerslandmarks.state.LandmarkVisitState;
 import com.lion.wayfarerslandmarks.util.ReadableNames;
 import it.unimi.dsi.fastutil.longs.LongSet;

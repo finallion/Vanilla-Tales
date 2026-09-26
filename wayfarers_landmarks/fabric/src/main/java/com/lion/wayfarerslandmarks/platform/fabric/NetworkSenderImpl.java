@@ -1,7 +1,7 @@
 package com.lion.wayfarerslandmarks.platform.fabric;
 
 import com.lion.wayfarerslandmarks.network.LandmarkPayload;
-import com.lion.wayfarerslandmarks.network.NetworkSender;
+import com.lion.wayfarerslandmarks.platform.NetworkSender;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.PacketByteBuf;

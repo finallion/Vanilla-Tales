@@ -2,7 +2,7 @@ package com.lion.wayfarerslandmarks.platform.forge;
 
 import com.lion.wayfarerslandmarks.hud.HudState;
 import com.lion.wayfarerslandmarks.network.LandmarkPayload;
-import com.lion.wayfarerslandmarks.network.NetworkSender;
+import com.lion.wayfarerslandmarks.platform.NetworkSender;
 import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
