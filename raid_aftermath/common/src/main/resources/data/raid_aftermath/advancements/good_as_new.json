@@ -5,10 +5,12 @@
       "item": "minecraft:brick"
     },
     "title": {
-      "text": "Good as New"
+      "translate": "raid_aftermath.advancement.good_as_new.title",
+      "fallback": "Good as New"
     },
     "description": {
-      "text": "Repair the last raid-damaged spot of a village"
+      "translate": "raid_aftermath.advancement.good_as_new.description",
+      "fallback": "Repair the last raid-damaged spot of a village"
     },
     "frame": "task",
     "show_toast": true,

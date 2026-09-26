@@ -1,0 +1,7 @@
+{
+  "raid_aftermath.bell.houses_damaged_singular": "1 Haus beschädigt",
+  "raid_aftermath.bell.houses_damaged_plural": "%s Häuser beschädigt",
+
+  "raid_aftermath.advancement.good_as_new.title": "Wie neu",
+  "raid_aftermath.advancement.good_as_new.description": "Reparier die letzte von einem Raid beschädigte Stelle in einem Dorf"
+}
