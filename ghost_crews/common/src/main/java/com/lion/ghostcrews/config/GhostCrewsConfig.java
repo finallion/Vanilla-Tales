@@ -43,10 +43,13 @@ public class GhostCrewsConfig {
     public static final int DEFAULT_CREW_SIZE_MAX = 6;
     public static final double DEFAULT_HAT_CHANCE = 0.1;
 
+    public static final int DEFAULT_LEASH_RADIUS = 16;
+
     public int respawnCooldownTicks = 6000;
     public double hatChance = DEFAULT_HAT_CHANCE;
     public int activationRange = 48;
     public int spawnRange = 128;
+    public int leashRadius = DEFAULT_LEASH_RADIUS;
 
     public String shipNamePrefix = DEFAULT_SHIP_NAME_PREFIX;
     public List<String> adjectives = new ArrayList<>(DEFAULT_ADJECTIVES);
@@ -87,6 +90,7 @@ public class GhostCrewsConfig {
         instance.hatChance = MathHelper.clamp(instance.hatChance, 0.0, 1.0);
         instance.activationRange = MathHelper.clamp(instance.activationRange, 16, 128);
         instance.spawnRange = MathHelper.clamp(instance.spawnRange, 48, 256);
+        instance.leashRadius = MathHelper.clamp(instance.leashRadius, 8, 48);
         instance.shipNamePrefix = sanitizeString(instance.shipNamePrefix, DEFAULT_SHIP_NAME_PREFIX);
         instance.adjectives = sanitizeList(instance.adjectives, DEFAULT_ADJECTIVES);
         instance.nouns = sanitizeList(instance.nouns, DEFAULT_NOUNS);

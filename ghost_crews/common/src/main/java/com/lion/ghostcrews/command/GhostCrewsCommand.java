@@ -16,11 +16,13 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.structure.StructureStart;
 import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 
 public final class GhostCrewsCommand {
     private static final double SEARCH_RANGE = 64.0;
+    private static final String RULE = "----------------";
 
     private GhostCrewsCommand() {}
 
@@ -47,13 +49,27 @@ public final class GhostCrewsCommand {
         WreckRecord record = WreckState.get(world).record(key);
         WreckIdentity identity = WreckNaming.generate(world.getSeed(), key);
 
-        source.sendFeedback(() -> Text.literal(identity.shipName() + "  (key " + key + ")"), false);
-        source.sendFeedback(() -> Text.literal("pacified: " + record.pacified + ", log dropped: " + record.logDropped), false);
+        rule(source);
+        source.sendFeedback(() -> Text.literal(identity.shipName()).formatted(Formatting.GOLD)
+                .append(Text.literal("  ghost crew, key " + key).formatted(Formatting.GRAY)), false);
+        rule(source);
+        label(source, "state", record.pacified ? "pacified" : "active",
+                record.pacified ? Formatting.GREEN : Formatting.YELLOW);
+        label(source, "log dropped", String.valueOf(record.logDropped), Formatting.GRAY);
         reportChests(source, world, record);
         for (CrewMember member : record.crew) {
             reportMember(source, world, identity, record, member);
         }
         return 1;
+    }
+
+    private static void rule(ServerCommandSource source) {
+        source.sendFeedback(() -> Text.literal(RULE).formatted(Formatting.DARK_GRAY), false);
+    }
+
+    private static void label(ServerCommandSource source, String label, String value, Formatting colour) {
+        source.sendFeedback(() -> Text.literal(label + ": ").formatted(Formatting.DARK_AQUA)
+                .append(Text.literal(value).formatted(colour)), false);
     }
 
     private static void reportChests(ServerCommandSource source, ServerWorld world, WreckRecord record) {
@@ -63,7 +79,8 @@ public final class GhostCrewsCommand {
             if (WreckManager.isContainerFull(world, BlockPos.fromLong(pos))) full++;
         }
         int finalFull = full;
-        source.sendFeedback(() -> Text.literal("chests: " + finalFull + "/" + total + " full"), false);
+        label(source, "chests", finalFull + "/" + total + " full",
+                finalFull == 0 ? Formatting.GREEN : Formatting.GRAY);
     }
 
     private static void reportMember(ServerCommandSource source, ServerWorld world, WreckIdentity identity,
@@ -72,15 +89,18 @@ public final class GhostCrewsCommand {
         String name = member.index == 0 ? "Captain " + identity.captainSurname() : identity.crewName(member.index);
         Entity entity = member.entityUuid != null ? world.getEntity(member.entityUuid) : null;
         String status;
+        Formatting colour;
         if (entity != null) {
             status = "alive";
+            colour = Formatting.GREEN;
         } else if (record.pacified) {
             status = "gone";
+            colour = Formatting.GRAY;
         } else {
             long remainingTicks = GhostCrewsConfig.get().respawnCooldownTicks - (world.getTime() - member.lastDeathTick);
             status = remainingTicks <= 0 ? "respawning soon" : "respawn in " + (remainingTicks / 20) + "s";
+            colour = Formatting.YELLOW;
         }
-        String line = role + " " + name + ": " + status;
-        source.sendFeedback(() -> Text.literal(line), false);
+        label(source, role + " " + name, status, colour);
     }
 }

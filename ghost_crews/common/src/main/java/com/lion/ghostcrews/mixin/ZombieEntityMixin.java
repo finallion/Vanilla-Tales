@@ -3,6 +3,8 @@ package com.lion.ghostcrews.mixin;
 import com.lion.ghostcrews.access.GhostCrewDrownedAccess;
 import com.lion.ghostcrews.wreck.WreckManager;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.ai.goal.GoToWalkTargetGoal;
+import net.minecraft.entity.mob.PathAwareEntity;
 import net.minecraft.entity.mob.ZombieEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.world.ServerWorld;
@@ -55,6 +57,12 @@ public abstract class ZombieEntityMixin implements GhostCrewDrownedAccess {
             this.ghostCrews$wreck = nbt.getLong("ghost_crews:wreck");
             this.ghostCrews$crewIndex = nbt.getInt("ghost_crews:crew_index");
         }
+    }
+
+    @Inject(method = "initGoals", at = @At("TAIL"))
+    private void ghostCrews$addLeashGoal(CallbackInfo ci) {
+        PathAwareEntity self = (PathAwareEntity) (Object) this;
+        ((MobEntityAccessor) self).ghostCrews$getGoalSelector().add(5, new GoToWalkTargetGoal(self, 1.0));
     }
 
     @Inject(method = "tick", at = @At("HEAD"))

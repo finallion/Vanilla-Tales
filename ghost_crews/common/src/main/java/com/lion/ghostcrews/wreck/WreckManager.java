@@ -23,6 +23,7 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.mob.DrownedEntity;
+import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.ZombieEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Items;
@@ -192,6 +193,17 @@ public final class WreckManager {
             member.lastKnownChunk = chunkKey;
             state.markDirty();
         }
+        // The position target is runtime state, not NBT, so a reloaded entity starts without one.
+        if (entity instanceof MobEntity mob && !mob.hasPositionTarget()) {
+            applyLeash(world, mob, wreckKey);
+        }
+    }
+
+    /// Sets the leash target from the wreck's own box; does nothing while that box cannot be resolved yet.
+    private static void applyLeash(ServerWorld world, MobEntity entity, long wreckKey) {
+        StructureStart start = findWreckStart(world, wreckKey);
+        if (start == null) return;
+        entity.setPositionTarget(wreckBox(start).getCenter(), GhostCrewsConfig.get().leashRadius);
     }
 
     private static void process(ServerWorld world, WreckState state, GhostCrewsConfig config,
@@ -307,6 +319,7 @@ public final class WreckManager {
             drowned.setCanPickUpLoot(false);
             equip(drowned, member.index, identity);
             drowned.setPersistent();
+            drowned.setPositionTarget(box.getCenter(), config.leashRadius);
             ((GhostCrewDrownedAccess) drowned).ghostCrews$setWreck(key, member.index);
             world.spawnEntity(drowned);
             member.entityUuid = drowned.getUuid();
@@ -335,21 +348,34 @@ public final class WreckManager {
         }
     }
 
+    /// Water spots, inside the wreck box or next to it, win over deck spots on top of the wreck.
     private static List<BlockPos> findSpawnCandidates(ServerWorld world, BlockBox box) {
-        List<BlockPos> candidates = new ArrayList<>();
-        BlockPos.stream(box).forEach(pos -> {
+        List<BlockPos> water = new ArrayList<>();
+        List<BlockPos> deck = new ArrayList<>();
+        BlockBox searchBox = box.expand(3);
+        BlockPos.stream(searchBox).forEach(pos -> {
+            if (!isChunkLoadedAt(world, pos)) return;
             if (!isOpen(world, pos) || !isOpen(world, pos.up())) return;
             if (!world.getBlockState(pos.down()).isSolid()) return;
-            candidates.add(pos.toImmutable());
+            if (isWater(world, pos)) {
+                water.add(pos.toImmutable());
+            } else if (box.contains(pos)) {
+                deck.add(pos.toImmutable());
+            }
         });
-        if (candidates.isEmpty()) return candidates;
-        int maxY = candidates.stream().mapToInt(BlockPos::getY).max().orElseThrow();
-        return candidates.stream().filter(pos -> pos.getY() >= maxY - 2).toList();
+        if (!water.isEmpty()) return water;
+        if (deck.isEmpty()) return deck;
+        int maxY = deck.stream().mapToInt(BlockPos::getY).max().orElseThrow();
+        return deck.stream().filter(pos -> pos.getY() >= maxY - 2).toList();
     }
 
     private static boolean isOpen(ServerWorld world, BlockPos pos) {
         BlockState state = world.getBlockState(pos);
         return state.isAir() || state.getFluidState().isIn(FluidTags.WATER);
+    }
+
+    private static boolean isWater(ServerWorld world, BlockPos pos) {
+        return world.getFluidState(pos).isIn(FluidTags.WATER);
     }
 
     private static void pacify(ServerWorld world, WreckState state, GhostCrewsConfig config, WreckRecord record,
