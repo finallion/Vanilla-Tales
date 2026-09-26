@@ -1,23 +1,18 @@
 package com.lion.occupiedvillages.village;
 
-import net.minecraft.block.Block;
+import com.lion.occupiedvillages.OccupiedVillages;
 import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtHelper;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.registry.Registries;
-import net.minecraft.state.StateManager;
-import net.minecraft.state.property.Property;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -126,7 +121,7 @@ public final class VillageRecord {
         return nbt;
     }
 
-    public static VillageRecord fromNbt(NbtCompound nbt) {
+    public static VillageRecord fromNbt(long villageKey, NbtCompound nbt) {
         VillageRecord record = new VillageRecord();
         try {
             record.status = VillageStatus.valueOf(nbt.getString("Status"));
@@ -152,21 +147,24 @@ public final class VillageRecord {
                 GarrisonMember member = new GarrisonMember(uuid, lastPos, post, role);
                 member.pending = entry.getBoolean("Pending");
                 record.garrison.add(member);
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                OccupiedVillages.LOGGER.warn("Skipping malformed garrison member in village {}", villageKey, e);
             }
         }
 
         for (NbtElement element : nbt.getList("Contributors", NbtElement.COMPOUND_TYPE)) {
             try {
                 record.contributors.add(((NbtCompound) element).getUuid("Uuid"));
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                OccupiedVillages.LOGGER.warn("Skipping malformed contributor in village {}", villageKey, e);
             }
         }
 
         for (NbtElement element : nbt.getList("Captives", NbtElement.COMPOUND_TYPE)) {
             try {
                 record.captives.add(((NbtCompound) element).getUuid("Uuid"));
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                OccupiedVillages.LOGGER.warn("Skipping malformed captive in village {}", villageKey, e);
             }
         }
 
@@ -174,10 +172,11 @@ public final class VillageRecord {
             try {
                 NbtCompound entry = (NbtCompound) element;
                 long pos = entry.getLong("Pos");
-                BlockState lower = blockStateFromNbt(entry.getCompound("Lower"));
-                BlockState upper = blockStateFromNbt(entry.getCompound("Upper"));
+                BlockState lower = NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(), entry.getCompound("Lower"));
+                BlockState upper = NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(), entry.getCompound("Upper"));
                 record.replacedDoors.add(new DoorRecord(pos, lower, upper));
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                OccupiedVillages.LOGGER.warn("Skipping malformed door record in village {}", villageKey, e);
             }
         }
 
@@ -185,32 +184,11 @@ public final class VillageRecord {
             try {
                 ItemStack stack = ItemStack.fromNbt((NbtCompound) element);
                 if (!stack.isEmpty()) record.stash.add(stack);
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                OccupiedVillages.LOGGER.warn("Skipping malformed stash item in village {}", villageKey, e);
             }
         }
 
         return record;
-    }
-
-    private static BlockState blockStateFromNbt(NbtCompound nbt) {
-        if (!nbt.contains("Name")) return Blocks.AIR.getDefaultState();
-        Block block = Registries.BLOCK.get(new Identifier(nbt.getString("Name")));
-        BlockState state = block.getDefaultState();
-        if (nbt.contains("Properties")) {
-            NbtCompound properties = nbt.getCompound("Properties");
-            StateManager<Block, BlockState> stateManager = block.getStateManager();
-            for (String key : properties.getKeys()) {
-                Property<?> property = stateManager.getProperty(key);
-                if (property != null) {
-                    state = withProperty(state, property, properties.getString(key));
-                }
-            }
-        }
-        return state;
-    }
-
-    private static <T extends Comparable<T>> BlockState withProperty(BlockState state, Property<T> property, String value) {
-        Optional<T> parsed = property.parse(value);
-        return parsed.map(v -> state.with(property, v)).orElse(state);
     }
 }

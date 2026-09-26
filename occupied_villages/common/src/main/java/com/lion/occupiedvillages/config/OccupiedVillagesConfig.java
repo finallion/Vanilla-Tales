@@ -29,29 +29,33 @@ public class OccupiedVillagesConfig {
     }
 
     public static void load() {
+        Path file = file();
+        boolean parseFailed = false;
         try {
-            if (Files.exists(file())) {
-                OccupiedVillagesConfig loaded = GSON.fromJson(Files.readString(file()), OccupiedVillagesConfig.class);
+            if (Files.exists(file)) {
+                OccupiedVillagesConfig loaded = GSON.fromJson(Files.readString(file), OccupiedVillagesConfig.class);
                 if (loaded != null) {
                     instance = loaded;
                 }
             }
         } catch (IOException | JsonSyntaxException e) {
-            OccupiedVillages.LOGGER.error("Could not read {}, keeping defaults", file(), e);
+            OccupiedVillages.LOGGER.error("Could not read {}, using defaults", file, e);
+            parseFailed = true;
         }
         instance.clamp();
-        save();
+        if (!parseFailed) save();
     }
 
     public static void save() {
         try {
             Files.writeString(file(), GSON.toJson(instance));
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             OccupiedVillages.LOGGER.error("Could not write {}", file(), e);
         }
     }
 
     private void clamp() {
+        if (!Double.isFinite(occupiedChance)) occupiedChance = 0.15;
         occupiedChance = Math.max(0.0, Math.min(1.0, occupiedChance));
         garrisonMin = Math.min(64, Math.max(1, garrisonMin));
         garrisonMax = Math.min(64, Math.max(garrisonMin, garrisonMax));

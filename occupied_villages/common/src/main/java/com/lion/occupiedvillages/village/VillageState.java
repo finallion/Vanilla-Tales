@@ -96,6 +96,14 @@ public class VillageState extends PersistentState {
         }
     }
 
+    /// Drops a garrison member the instant it dies, so a later Peaceful toggle never revives it.
+    public void recordGarrisonDeath(long key, UUID uuid) {
+        VillageRecord record = villages.get(key);
+        if (record != null && record.garrison.removeIf(member -> member.uuid.equals(uuid))) {
+            markDirty();
+        }
+    }
+
     public void tryTriggerAlarm(ServerWorld world, long key, ServerPlayerEntity target, OccupiedVillagesConfig config) {
         VillageRecord record = villages.get(key);
         if (record == null || record.status != VillageStatus.OCCUPIED || record.alarmInProgress) return;
@@ -442,7 +450,8 @@ public class VillageState extends PersistentState {
         for (NbtElement element : nbt.getList("Villages", NbtElement.COMPOUND_TYPE)) {
             try {
                 NbtCompound entry = (NbtCompound) element;
-                state.villages.put(entry.getLong("Key"), VillageRecord.fromNbt(entry.getCompound("Record")));
+                long key = entry.getLong("Key");
+                state.villages.put(key, VillageRecord.fromNbt(key, entry.getCompound("Record")));
             } catch (Exception e) {
                 OccupiedVillages.LOGGER.warn("Skipping malformed village entry", e);
             }

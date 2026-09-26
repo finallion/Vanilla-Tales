@@ -3,6 +3,7 @@ package com.lion.occupiedvillages.village;
 import com.lion.occupiedvillages.access.CaptiveMark;
 import com.lion.occupiedvillages.access.GarrisonMark;
 import com.lion.occupiedvillages.config.OccupiedVillagesConfig;
+import com.lion.occupiedvillages.mixin.LootableContainerAccessor;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -26,9 +27,11 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.structure.PoolStructurePiece;
 import net.minecraft.structure.StructurePiece;
 import net.minecraft.structure.StructureStart;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
@@ -38,6 +41,7 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.poi.PointOfInterestStorage;
 import net.minecraft.world.poi.PointOfInterestTypes;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -54,9 +58,10 @@ public final class VillageOccupier {
     public static void occupy(ServerWorld world, VillageState state, long key, StructureStart start, OccupiedVillagesConfig config) {
         if (state.isKnown(key)) return;
 
-        BlockBox box = start.getBoundingBox();
+        BlockBox box = villageBox(start);
+        if (!VillageState.bellAreaLoaded(world, box, box.getCenter(), config.activationRange)) return;
         BlockPos bellPos = findBell(world, box);
-        if (!VillageState.bellAreaLoaded(world, box, bellPos, config.activationRange)) return;
+        if (bellPos == null) return;
 
         VillageRecord record = new VillageRecord();
         record.bellPos = bellPos;
@@ -152,14 +157,39 @@ public final class VillageOccupier {
         }
     }
 
+    /// Only vanilla village pieces count, so an appended mineshaft never grows the box underground.
+    private static BlockBox villageBox(StructureStart start) {
+        List<BlockBox> pieceBoxes = new ArrayList<>();
+        for (StructurePiece piece : start.getChildren()) {
+            if (piece instanceof PoolStructurePiece) pieceBoxes.add(piece.getBoundingBox());
+        }
+        return BlockBox.encompass(pieceBoxes).orElseGet(start::getBoundingBox);
+    }
+
+    /// Null means the POI ring is not loaded yet; a village without a bell uses its centre.
+    @Nullable
     private static BlockPos findBell(ServerWorld world, BlockBox box) {
         BlockPos center = box.getCenter();
         int radius = Math.max(box.getMaxX() - box.getMinX(), box.getMaxZ() - box.getMinZ()) / 2 + 8;
+        if (!chunksLoaded(world, center, radius)) return null;
         Optional<BlockPos> bell = world.getPointOfInterestStorage().getNearestPosition(
             entry -> entry.matchesKey(PointOfInterestTypes.MEETING), center, radius, PointOfInterestStorage.OccupationStatus.ANY);
         if (bell.isPresent() && box.contains(bell.get())) return bell.get();
         int surfaceY = world.getTopY(Heightmap.Type.MOTION_BLOCKING, center.getX(), center.getZ());
         return new BlockPos(center.getX(), surfaceY, center.getZ());
+    }
+
+    /// Matches the chunk ring PointOfInterestStorage's own search scans around the centre.
+    private static boolean chunksLoaded(ServerWorld world, BlockPos center, int radius) {
+        int ringRadius = Math.floorDiv(radius, 16) + 1;
+        int centerChunkX = center.getX() >> 4;
+        int centerChunkZ = center.getZ() >> 4;
+        for (int x = centerChunkX - ringRadius; x <= centerChunkX + ringRadius; x++) {
+            for (int z = centerChunkZ - ringRadius; z <= centerChunkZ + ringRadius; z++) {
+                if (!world.isChunkLoaded(x, z)) return false;
+            }
+        }
+        return true;
     }
 
     private static void markCaptivesAndPrisons(ServerWorld world, BlockBox box, StructureStart start, VillageRecord record, long key) {
@@ -234,6 +264,7 @@ public final class VillageOccupier {
         for (StructurePiece piece : barredPieces) {
             BlockBox box = piece.getBoundingBox();
             int radius = Math.max(box.getMaxX() - box.getMinX(), box.getMaxZ() - box.getMinZ()) / 2 + 4;
+            if (!chunksLoaded(world, box.getCenter(), radius)) continue;
             Optional<BlockPos> bed = world.getPointOfInterestStorage().getPosition(
                 entry -> entry.matchesKey(PointOfInterestTypes.HOME),
                 box::contains,
@@ -250,7 +281,7 @@ public final class VillageOccupier {
     }
 
     private static void removeGolems(ServerWorld world, BlockBox box) {
-        for (IronGolemEntity golem : world.getEntitiesByClass(IronGolemEntity.class, toBox(box), entity -> true)) {
+        for (IronGolemEntity golem : world.getEntitiesByClass(IronGolemEntity.class, toBox(box), golem -> !golem.isPlayerCreated())) {
             golem.discard();
         }
     }
@@ -261,7 +292,10 @@ public final class VillageOccupier {
             if (!VillageState.boxLoaded(world, box)) continue;
             for (BlockPos pos : BlockPos.iterate(
                 new BlockPos(box.getMinX(), box.getMinY(), box.getMinZ()), new BlockPos(box.getMaxX(), box.getMaxY(), box.getMaxZ()))) {
+                if (isLootrContainer(world, pos)) continue;
                 if (!(world.getBlockEntity(pos) instanceof LootableContainerBlockEntity container)) continue;
+                // Only unopened village loot; a player-emptied or player-placed chest keeps its contents.
+                if (((LootableContainerAccessor) container).occupiedVillages$getLootTableId() == null) continue;
                 container.checkLootInteraction(null);
                 for (int i = 0; i < container.size(); i++) {
                     ItemStack stack = container.getStack(i);
@@ -273,6 +307,12 @@ public final class VillageOccupier {
                 container.markDirty();
             }
         }
+    }
+
+    /// Lootr replaces the chest with a per-player container under its own namespace; leave it alone.
+    private static boolean isLootrContainer(ServerWorld world, BlockPos pos) {
+        Identifier id = Registries.BLOCK.getId(world.getBlockState(pos).getBlock());
+        return "lootr".equals(id.getNamespace());
     }
 
     private static void spawnGarrison(ServerWorld world, VillageRecord record, long key, BlockBox box, OccupiedVillagesConfig config) {
@@ -347,7 +387,13 @@ public final class VillageOccupier {
     /// Vanilla raiders are tagged; a modded type outside the tag is probed once by construction and cached.
     private static boolean isRaiderType(ServerWorld world, EntityType<?> type) {
         if (type.isIn(EntityTypeTags.RAIDERS)) return true;
-        return RAIDER_TYPE_CACHE.computeIfAbsent(type, t -> t.create(world) instanceof RaiderEntity);
+        return RAIDER_TYPE_CACHE.computeIfAbsent(type, t -> {
+            try {
+                return t.create(world) instanceof RaiderEntity;
+            } catch (Exception e) {
+                return false;
+            }
+        });
     }
 
     private static BlockPos randomSurfacePos(ServerWorld world, BlockPos center, int radius, Random random) {

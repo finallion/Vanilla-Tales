@@ -2,6 +2,7 @@ package com.lion.occupiedvillages.mixin;
 
 import com.lion.occupiedvillages.access.StructureStartMark;
 import com.lion.occupiedvillages.config.OccupiedVillagesConfig;
+import com.lion.occupiedvillages.village.OccupationRoll;
 import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
@@ -9,7 +10,6 @@ import net.minecraft.registry.tag.StructureTags;
 import net.minecraft.structure.StructureStart;
 import net.minecraft.structure.StructureTemplateManager;
 import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.random.Random;
 import net.minecraft.world.HeightLimitView;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.biome.source.BiomeSource;
@@ -39,8 +39,7 @@ public abstract class StructureMixin {
         Structure self = (Structure) (Object) this;
         if (!registryManager.get(RegistryKeys.STRUCTURE).getEntry(self).isIn(StructureTags.VILLAGE)) return;
 
-        long hash = seed ^ chunkPos.toLong() * 0x9E3779B97F4A7C15L;
-        boolean occupied = Random.create(hash).nextFloat() < OccupiedVillagesConfig.get().occupiedChance;
+        boolean occupied = OccupationRoll.shouldOccupy(seed, chunkPos, OccupiedVillagesConfig.get().occupiedChance);
         ((StructureStartMark) (Object) start).occupiedVillages$setMarked(occupied);
     }
 }

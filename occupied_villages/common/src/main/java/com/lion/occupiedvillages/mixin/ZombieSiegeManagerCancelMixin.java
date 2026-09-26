@@ -1,7 +1,6 @@
 package com.lion.occupiedvillages.mixin;
 
-import com.lion.occupiedvillages.village.VillageState;
-import net.minecraft.entity.player.PlayerEntity;
+import com.lion.occupiedvillages.village.ZombieSiegeGuard;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.village.ZombieSiegeManager;
 import org.spongepowered.asm.mixin.Mixin;
@@ -15,12 +14,8 @@ public abstract class ZombieSiegeManagerCancelMixin {
 
     @Inject(method = "spawn(Lnet/minecraft/server/world/ServerWorld;)Z", at = @At("HEAD"), cancellable = true)
     private void occupiedVillages$blockSiegeInOccupiedVillage(ServerWorld world, CallbackInfoReturnable<Boolean> cir) {
-        VillageState state = VillageState.get(world);
-        for (PlayerEntity player : world.getPlayers()) {
-            if (!player.isSpectator() && state.isInsideOccupiedVillage(player.getBlockPos())) {
-                cir.setReturnValue(false);
-                return;
-            }
+        if (ZombieSiegeGuard.blocksSiege(world)) {
+            cir.setReturnValue(false);
         }
     }
 }
