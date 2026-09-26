@@ -1,14 +1,11 @@
 package com.lion.bondedpairs.mixin;
 
-import com.lion.bondedpairs.BondLookup;
+import com.lion.bondedpairs.BondAggro;
 import com.lion.bondedpairs.BondThread;
 import com.lion.bondedpairs.access.BondedPairAccess;
-import com.lion.bondedpairs.config.BondedPairsConfig;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.ai.TargetPredicate;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.server.world.ServerWorld;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -86,33 +83,12 @@ public abstract class MobEntityMixin implements BondedPairAccess {
 
     @Inject(method = "setTarget", at = @At("TAIL"))
     private void bondedPairs$shareTarget(@Nullable LivingEntity target, CallbackInfo ci) {
-        if (bondedPairs$sharingTarget.get()) return;
         MobEntity self = (MobEntity) (Object) this;
-        LivingEntity actual = self.getTarget();
-        if (actual == null || actual == self) return;
-        MobEntity partner = BondLookup.partner(self);
-        if (partner == null || actual == partner || partner.getTarget() != null) return;
-        if (!TargetPredicate.createAttackable().ignoreVisibility().test(partner, actual)) return;
-        bondedPairs$sharingTarget.set(true);
-        try {
-            partner.setTarget(actual);
-        } finally {
-            bondedPairs$sharingTarget.set(false);
-        }
+        BondAggro.shareToPartner(self, self.getTarget(), bondedPairs$sharingTarget);
     }
 
     @Inject(method = "mobTick", at = @At("TAIL"))
     private void bondedPairs$threadTick(CallbackInfo ci) {
-        MobEntity self = (MobEntity) (Object) this;
-        if (self.getWorld().isClient || !BondedPairsConfig.get().threadParticles) return;
-        if (self.age % 10 != 0 || !(self.getWorld() instanceof ServerWorld serverWorld)) return;
-        MobEntity partner = BondLookup.partner(self);
-        if (partner == null || self.getUuid().compareTo(partner.getUuid()) >= 0) return;
-        if (self.distanceTo(partner) > 16.0) return;
-        double midX = (self.getX() + partner.getX()) / 2.0;
-        double midY = (self.getY() + partner.getY()) / 2.0;
-        double midZ = (self.getZ() + partner.getZ()) / 2.0;
-        if (!serverWorld.isPlayerInRange(midX, midY, midZ, 32.0)) return;
-        BondThread.draw(serverWorld, self, partner);
+        BondThread.tick((MobEntity) (Object) this);
     }
 }

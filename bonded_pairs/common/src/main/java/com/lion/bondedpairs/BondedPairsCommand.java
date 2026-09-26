@@ -1,11 +1,8 @@
-package com.lion.bondedpairs.mixin;
+package com.lion.bondedpairs;
 
-import com.lion.bondedpairs.BondPairing;
-import com.lion.bondedpairs.NaturalBonding;
 import com.lion.bondedpairs.access.BondedPairAccess;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
-import net.minecraft.command.CommandRegistryAccess;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.server.command.CommandManager;
@@ -14,35 +11,22 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
-import org.spongepowered.asm.mixin.Final;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-@Mixin(CommandManager.class)
-public abstract class CommandManagerMixin {
-    @Shadow
-    @Final
-    private CommandDispatcher<ServerCommandSource> dispatcher;
+public final class BondedPairsCommand {
+    private BondedPairsCommand() {}
 
-    @Inject(method = "<init>", at = @At("TAIL"))
-    private void bondedPairs$registerCommand(CommandManager.RegistrationEnvironment environment,
-                                              CommandRegistryAccess registryAccess, CallbackInfo ci) {
-        this.dispatcher.register(CommandManager.literal("bondedpairs")
+    public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
+        dispatcher.register(CommandManager.literal("bondedpairs")
                 .requires(source -> source.hasPermissionLevel(2))
-                .then(CommandManager.literal("bond").executes(CommandManagerMixin::bondedPairs$bond)));
+                .then(CommandManager.literal("bond").executes(BondedPairsCommand::bond)));
     }
 
-    @Unique
-    private static int bondedPairs$bond(CommandContext<ServerCommandSource> context) {
+    private static int bond(CommandContext<ServerCommandSource> context) {
         ServerCommandSource source = context.getSource();
         ServerWorld world = source.getWorld();
         Vec3d origin = source.getPosition();
