@@ -2,6 +2,7 @@ package com.lion.illagerscouts.village;
 
 import com.lion.illagerscouts.IllagerScouts;
 import com.lion.illagerscouts.access.ScoutData;
+import com.lion.illagerscouts.advancement.Advancements;
 import com.lion.illagerscouts.config.IllagerScoutsConfig;
 import com.lion.illagerscouts.state.ScoutForecastState;
 import net.minecraft.entity.EntityType;
@@ -20,6 +21,7 @@ import net.minecraft.item.map.MapState;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.tag.TagKey;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -109,18 +111,35 @@ public final class ForecastService {
         return true;
     }
 
-    public static void handleScoutDeath(ServerWorld world, PillagerEntity scout, boolean killedByPlayer) {
+    public static void handleScoutDeath(ServerWorld world, PillagerEntity scout, ServerPlayerEntity killer) {
         ScoutForecastState.get(world).removeForScout(scout.getUuid());
-        if (killedByPlayer) {
-            dropScoutMap(world, scout);
+        if (killer != null) {
+            dropScoutMap(world, scout, killer);
         }
     }
 
     private static BlockPos findNearestBell(ServerWorld world, BlockPos pos, int radius) {
+        if (!allChunksLoaded(world, pos, radius)) {
+            return null;
+        }
         return world.getPointOfInterestStorage()
                 .getNearestPosition(entry -> entry.matchesKey(PointOfInterestTypes.MEETING), pos, radius, PointOfInterestStorage.OccupationStatus.ANY)
-                .filter(world::isChunkLoaded)
                 .orElse(null);
+    }
+
+    /// The POI search below scans this same chunk square; an unloaded chunk in it forces a disk read.
+    private static boolean allChunksLoaded(ServerWorld world, BlockPos pos, int radius) {
+        int chunkRadius = radius >> 4;
+        int centerX = pos.getX() >> 4;
+        int centerZ = pos.getZ() >> 4;
+        for (int x = centerX - chunkRadius; x <= centerX + chunkRadius; x++) {
+            for (int z = centerZ - chunkRadius; z <= centerZ + chunkRadius; z++) {
+                if (!world.isChunkLoaded(x, z)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private static BlockPos findScoutPost(ServerWorld world, BlockPos bell, Random random) {
@@ -259,7 +278,7 @@ public final class ForecastService {
         entity.discard();
     }
 
-    private static void dropScoutMap(ServerWorld world, PillagerEntity scout) {
+    private static void dropScoutMap(ServerWorld world, PillagerEntity scout, ServerPlayerEntity killer) {
         BlockPos pos = scout.getBlockPos();
         BlockPos target = world.locateStructure(SCOUT_MAP_TARGET, pos, 50, false);
         if (target == null) {
@@ -270,6 +289,7 @@ public final class ForecastService {
         MapState.addDecorationsNbt(map, target, "+", MapIcon.Type.RED_X);
         map.setCustomName(Text.literal("Scout's Map"));
         world.spawnEntity(new ItemEntity(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, map));
+        Advancements.grant(killer, "shoot_the_messenger");
     }
 
     public static Long nearestForecastBell(ServerWorld world, BlockPos pos) {

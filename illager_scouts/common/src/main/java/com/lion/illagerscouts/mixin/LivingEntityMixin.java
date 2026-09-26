@@ -6,7 +6,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.mob.PillagerEntity;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -30,6 +30,7 @@ public abstract class LivingEntityMixin {
             return;
         }
         Entity attacker = damageSource.getAttacker();
-        ForecastService.handleScoutDeath(world, scout, attacker instanceof PlayerEntity);
+        ServerPlayerEntity killer = attacker instanceof ServerPlayerEntity player && !player.isSpectator() ? player : null;
+        ForecastService.handleScoutDeath(world, scout, killer);
     }
 }

@@ -6,6 +6,8 @@ import com.lion.illagerscouts.goal.ScoutFleeGoal;
 import com.lion.illagerscouts.goal.ScoutWatchVillageGoal;
 import net.minecraft.entity.ai.goal.GoalSelector;
 import net.minecraft.entity.mob.PillagerEntity;
+import net.minecraft.entity.passive.IronGolemEntity;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.util.math.BlockPos;
@@ -47,7 +49,9 @@ public abstract class PillagerEntityMixin implements ScoutData {
     private void illagerScouts$addScoutGoals(CallbackInfo ci) {
         PillagerEntity self = (PillagerEntity) (Object) this;
         GoalSelector goalSelector = ((MobEntityAccessor) self).illagerScouts$getGoalSelector();
-        goalSelector.add(0, new ScoutFleeGoal(self, IllagerScoutsConfig.get().fleeDistance));
+        float fleeDistance = IllagerScoutsConfig.get().fleeDistance;
+        goalSelector.add(0, new ScoutFleeGoal<>(self, PlayerEntity.class, fleeDistance));
+        goalSelector.add(0, new ScoutFleeGoal<>(self, IronGolemEntity.class, fleeDistance));
         goalSelector.add(6, new ScoutWatchVillageGoal(self));
     }
 
