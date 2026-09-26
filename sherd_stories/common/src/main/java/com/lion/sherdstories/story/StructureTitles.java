@@ -6,7 +6,6 @@ import net.minecraft.util.Identifier;
 
 import java.util.Map;
 
-/// Player-facing name for a structure id: Minecraft's own name for the known sherd sources, a generic title otherwise.
 public final class StructureTitles {
     private static final Map<String, String> VANILLA_FALLBACKS = Map.of(
         "trail_ruins", "Trail Ruins",

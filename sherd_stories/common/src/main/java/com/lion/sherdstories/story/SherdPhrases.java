@@ -8,7 +8,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.HashMap;
 import java.util.Map;
 
-/// Phrase table for the 20 vanilla pottery sherds, one phrase per title role.
 public final class SherdPhrases {
     public record RolePhrase(String key, String fallback) {
         public Text text() {
