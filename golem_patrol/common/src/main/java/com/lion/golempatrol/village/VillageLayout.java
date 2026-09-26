@@ -94,17 +94,22 @@ public final class VillageLayout {
     }
 
     /// A plain point-of-interest lookup, without building the hull or the houses.
+    /// Returns null instead of searching when a chunk in range is not loaded.
     @Nullable
     public static BlockPos findBell(ServerWorld world, BlockPos pos) {
+        if (!allChunksLoaded(world, pos, RANGE)) return null;
         return world.getPointOfInterestStorage()
             .getNearestPosition(entry -> entry.matchesKey(PointOfInterestTypes.MEETING), pos, RANGE, PointOfInterestStorage.OccupationStatus.ANY)
             .orElse(null);
     }
 
+    @Nullable
     public static VillageLayout forGolem(ServerWorld world, IronGolemEntity golem) {
         return forGolem(world, golem, findBell(world, golem.getBlockPos()));
     }
 
+    /// Null when a chunk in range is not loaded and no fresh cache exists.
+    @Nullable
     public static VillageLayout forGolem(ServerWorld world, IronGolemEntity golem, @Nullable BlockPos bellPos) {
         BlockPos golemPos = golem.getBlockPos();
         BlockPos center = bellPos != null ? bellPos : golemPos;
@@ -115,10 +120,24 @@ public final class VillageLayout {
         if (existing != null && age >= 0 && age < RECOMPUTE_INTERVAL) {
             return existing;
         }
+        if (!allChunksLoaded(world, center, RANGE)) return existing;
 
         VillageLayout layout = compute(world, center, bellPos != null);
         put(world, key, layout);
         return layout;
+    }
+
+    private static boolean allChunksLoaded(ServerWorld world, BlockPos center, int radius) {
+        int minChunkX = ChunkSectionPos.getSectionCoord(center.getX() - radius);
+        int maxChunkX = ChunkSectionPos.getSectionCoord(center.getX() + radius);
+        int minChunkZ = ChunkSectionPos.getSectionCoord(center.getZ() - radius);
+        int maxChunkZ = ChunkSectionPos.getSectionCoord(center.getZ() + radius);
+        for (int x = minChunkX; x <= maxChunkX; x++) {
+            for (int z = minChunkZ; z <= maxChunkZ; z++) {
+                if (!world.isChunkLoaded(x, z)) return false;
+            }
+        }
+        return true;
     }
 
     private static VillageLayout get(ServerWorld world, Object key) {

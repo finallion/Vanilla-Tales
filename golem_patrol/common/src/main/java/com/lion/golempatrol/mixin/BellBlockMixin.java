@@ -1,10 +1,12 @@
 package com.lion.golempatrol.mixin;
 
 import com.lion.golempatrol.access.GolemBellCallAccess;
+import com.lion.golempatrol.advancement.Advancements;
 import com.lion.golempatrol.config.GolemPatrolConfig;
 import net.minecraft.block.BellBlock;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.passive.IronGolemEntity;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
@@ -38,6 +40,9 @@ public abstract class BellBlockMixin {
             golem -> golem.getBlockPos().getSquaredDistance(bellPos) <= rangeSq);
         for (IronGolemEntity golem : golems) {
             ((GolemBellCallAccess) golem).golempatrol$setBellCall(entity, bellPos, expiryTick);
+        }
+        if (!golems.isEmpty() && entity instanceof ServerPlayerEntity player) {
+            Advancements.grant(player, "rally_the_guard");
         }
     }
 }

@@ -105,6 +105,7 @@ public class PatrolGoal extends Goal {
 
     private void refresh(ServerWorld world) {
         VillageLayout layout = VillageLayout.forGolem(world, this.golem);
+        if (layout == null) return;
         List<IronGolemEntity> golems = VillageLayout.golemsInVillage(world, layout.center());
         int count = Math.max(1, golems.size());
         int myIndex = Math.max(0, golems.indexOf(this.golem));

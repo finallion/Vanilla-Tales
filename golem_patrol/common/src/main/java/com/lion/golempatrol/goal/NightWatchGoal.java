@@ -36,6 +36,7 @@ public class NightWatchGoal extends Goal {
         BlockPos bellPos = VillageLayout.findBell(world, this.golem.getBlockPos());
         if (bellPos == null) return false;
         VillageLayout layout = VillageLayout.forGolem(world, this.golem, bellPos);
+        if (layout == null) return false;
         this.assignPost(world, layout);
         return this.post != null;
     }

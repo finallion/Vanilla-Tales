@@ -33,6 +33,9 @@ public class EscortVillagerGoal extends Goal {
     private static final int MAX_TICKS = 600;
     private static final int LOOK_INTERVAL = 10;
     private static final int CHECK_INTERVAL = 30;
+    private static final int PRUNE_INTERVAL = 200;
+
+    private static long nextPruneTick;
 
     private final IronGolemEntity golem;
     private VillagerEntity target;
@@ -137,19 +140,30 @@ public class EscortVillagerGoal extends Goal {
         Map<UUID, EscortClaim> claims = claims(world);
         EscortClaim claim = claims.get(villager.getUuid());
         if (claim == null) return false;
-        if (world.getTime() >= claim.expiryTick()) {
-            claims.remove(villager.getUuid());
-            return false;
-        }
-        Entity escortingGolem = world.getEntity(claim.golemUuid());
-        if (!(escortingGolem instanceof IronGolemEntity) || !escortingGolem.isAlive()) {
+        if (world.getTime() >= claim.expiryTick() || !isActiveGolem(world, claim.golemUuid())) {
             claims.remove(villager.getUuid());
             return false;
         }
         return true;
     }
 
+    private static boolean isActiveGolem(ServerWorld world, UUID golemUuid) {
+        Entity golem = world.getEntity(golemUuid);
+        return golem instanceof IronGolemEntity && golem.isAlive();
+    }
+
     private static Map<UUID, EscortClaim> claims(ServerWorld world) {
-        return ESCORTED.computeIfAbsent(world.getRegistryKey(), key -> new HashMap<>());
+        Map<UUID, EscortClaim> claims = ESCORTED.computeIfAbsent(world.getRegistryKey(), key -> new HashMap<>());
+        long time = world.getTime();
+        if (time >= nextPruneTick) {
+            nextPruneTick = time + PRUNE_INTERVAL;
+            claims.entrySet().removeIf(entry -> !isActiveGolem(world, entry.getValue().golemUuid()));
+        }
+        return claims;
+    }
+
+    /// Drops every escort claim; called when the server stops so no world outlives its data.
+    public static void clearAll() {
+        ESCORTED.clear();
     }
 }
