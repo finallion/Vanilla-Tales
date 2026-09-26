@@ -19,7 +19,7 @@ public final class DecoratedPotInteraction {
     public static ActionResult onUse(PlayerEntity player, World world, Hand hand, BlockHitResult hitResult) {
         if (world.isClient() || !SherdStoriesConfig.get().chatOnUse) return ActionResult.PASS;
         if (player.isSpectator() || hand != Hand.MAIN_HAND || !player.getMainHandStack().isEmpty()
-                || player.shouldCancelInteraction() && !player.getOffHandStack().isEmpty()) {
+                || player.shouldCancelInteraction()) {
             return ActionResult.PASS;
         }
         if (!(player instanceof ServerPlayerEntity serverPlayer)) return ActionResult.PASS;
