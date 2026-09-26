@@ -26,21 +26,24 @@ public class SherdStoriesConfig {
     }
 
     public static void load() {
+        Path file = file();
+        boolean parseFailed = false;
         try {
-            if (Files.exists(file())) {
-                SherdStoriesConfig loaded = GSON.fromJson(Files.readString(file()), SherdStoriesConfig.class);
+            if (Files.exists(file)) {
+                SherdStoriesConfig loaded = GSON.fromJson(Files.readString(file), SherdStoriesConfig.class);
                 if (loaded != null) instance = loaded;
             }
-            save();
         } catch (IOException | JsonSyntaxException e) {
-            SherdStories.LOGGER.error("Could not read {}, keeping defaults", file(), e);
+            SherdStories.LOGGER.error("Could not read {}, keeping defaults", file, e);
+            parseFailed = true;
         }
+        if (!parseFailed) save();
     }
 
     public static void save() {
         try {
             Files.writeString(file(), GSON.toJson(instance));
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             SherdStories.LOGGER.error("Could not write {}", file(), e);
         }
     }
