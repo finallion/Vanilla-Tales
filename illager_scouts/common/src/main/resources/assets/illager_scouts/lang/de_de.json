@@ -1,0 +1,6 @@
+{
+  "illager_scouts.entity.scout.name": "Plünderer-Späher",
+  "illager_scouts.item.scouts_map.name": "Karte des Spähers",
+  "illager_scouts.advancement.shoot_the_messenger.title": "Erschieß den Boten",
+  "illager_scouts.advancement.shoot_the_messenger.description": "Töte einen Plünderer-Späher, bevor er seine Patrouille warnt"
+}

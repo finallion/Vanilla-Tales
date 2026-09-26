@@ -221,7 +221,7 @@ public final class ForecastService {
         scout.equipStack(EquipmentSlot.MAINHAND, new ItemStack(Items.SPYGLASS));
         scout.setEquipmentDropChance(EquipmentSlot.MAINHAND, 0.0F);
         scout.setPersistent();
-        scout.setCustomName(Text.literal("Illager Scout"));
+        scout.setCustomName(Text.translatableWithFallback("illager_scouts.entity.scout.name", "Illager Scout"));
         ScoutData data = (ScoutData) scout;
         data.illagerScouts$setBell(bell);
         data.illagerScouts$setPost(post);
@@ -321,7 +321,7 @@ public final class ForecastService {
         ItemStack map = FilledMapItem.createMap(world, target.getX(), target.getZ(), (byte) 2, true, true);
         FilledMapItem.fillExplorationMap(world, map);
         MapState.addDecorationsNbt(map, target, "+", MapIcon.Type.RED_X);
-        map.setCustomName(Text.literal("Scout's Map"));
+        map.setCustomName(Text.translatableWithFallback("illager_scouts.item.scouts_map.name", "Scout's Map"));
         world.spawnEntity(new ItemEntity(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, map));
         Advancements.grant(killer, "shoot_the_messenger");
     }

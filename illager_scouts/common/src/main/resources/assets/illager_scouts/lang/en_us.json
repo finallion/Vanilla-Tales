@@ -1,1 +1,6 @@
-{}
+{
+  "illager_scouts.entity.scout.name": "Illager Scout",
+  "illager_scouts.item.scouts_map.name": "Scout's Map",
+  "illager_scouts.advancement.shoot_the_messenger.title": "Shoot the Messenger",
+  "illager_scouts.advancement.shoot_the_messenger.description": "Kill an illager scout before it warns its patrol"
+}

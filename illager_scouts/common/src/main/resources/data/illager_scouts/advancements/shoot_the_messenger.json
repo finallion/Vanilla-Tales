@@ -5,10 +5,12 @@
       "item": "minecraft:spyglass"
     },
     "title": {
-      "text": "Shoot the Messenger"
+      "translate": "illager_scouts.advancement.shoot_the_messenger.title",
+      "fallback": "Shoot the Messenger"
     },
     "description": {
-      "text": "Kill an illager scout before it warns its patrol"
+      "translate": "illager_scouts.advancement.shoot_the_messenger.description",
+      "fallback": "Kill an illager scout before it warns its patrol"
     },
     "frame": "task",
     "show_toast": true,
