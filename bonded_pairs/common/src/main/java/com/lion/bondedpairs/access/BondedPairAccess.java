@@ -13,4 +13,9 @@ public interface BondedPairAccess {
     long bondedPairs$getVengeanceUntil();
 
     void bondedPairs$setVengeanceUntil(long tick);
+
+    @Nullable
+    UUID bondedPairs$getFirstKiller();
+
+    void bondedPairs$setFirstKiller(@Nullable UUID killer);
 }

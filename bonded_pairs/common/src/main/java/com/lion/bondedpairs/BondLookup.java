@@ -17,7 +17,8 @@ public final class BondLookup {
         UUID partnerId = ((BondedPairAccess) mob).bondedPairs$getPartner();
         if (partnerId == null || !(mob.getWorld() instanceof ServerWorld serverWorld)) return null;
         Entity partnerEntity = serverWorld.getEntity(partnerId);
-        return partnerEntity instanceof MobEntity partner && partner.isAlive() ? partner : null;
+        if (!(partnerEntity instanceof MobEntity partner) || !partner.isAlive()) return null;
+        return mob.getUuid().equals(((BondedPairAccess) partner).bondedPairs$getPartner()) ? partner : null;
     }
 
     public static boolean inVengeance(MobEntity mob) {

@@ -28,20 +28,20 @@ public abstract class SpawnHelperMixin {
     @Unique
     private static final ThreadLocal<List<MobEntity>> bondedPairs$spawned = ThreadLocal.withInitial(ArrayList::new);
 
-    @Inject(method = TARGET_METHOD, at = @At("HEAD"))
+    @Inject(method = TARGET_METHOD, at = @At("HEAD"), require = 0)
     private static void bondedPairs$startGroup(SpawnGroup group, ServerWorld world, Chunk chunk, BlockPos pos,
                                                 SpawnHelper.Checker checker, SpawnHelper.Runner runner, CallbackInfo ci) {
         bondedPairs$spawned.get().clear();
     }
 
-    @ModifyArg(method = TARGET_METHOD, index = 0,
+    @ModifyArg(method = TARGET_METHOD, index = 0, require = 0,
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/SpawnHelper$Runner;run(Lnet/minecraft/entity/mob/MobEntity;Lnet/minecraft/world/chunk/Chunk;)V"))
     private static MobEntity bondedPairs$collect(MobEntity mob) {
         bondedPairs$spawned.get().add(mob);
         return mob;
     }
 
-    @Inject(method = TARGET_METHOD, at = @At("RETURN"))
+    @Inject(method = TARGET_METHOD, at = @At("RETURN"), require = 0)
     private static void bondedPairs$tryBond(SpawnGroup group, ServerWorld world, Chunk chunk, BlockPos pos,
                                              SpawnHelper.Checker checker, SpawnHelper.Runner runner, CallbackInfo ci) {
         List<MobEntity> spawned = bondedPairs$spawned.get();

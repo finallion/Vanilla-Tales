@@ -9,7 +9,7 @@ import org.joml.Vector3f;
 /// Only the partner with the smaller UUID draws the thread, so each pair draws it once.
 public final class BondThread {
     private static final DustParticleEffect EFFECT = new DustParticleEffect(new Vector3f(0.35F, 0.0F, 0.0F), 0.8F);
-    private static final double STEP = 0.5;
+    private static final double STEP = 1.0;
 
     private BondThread() {}
 

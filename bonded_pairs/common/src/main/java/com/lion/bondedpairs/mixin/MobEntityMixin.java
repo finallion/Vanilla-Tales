@@ -25,6 +25,8 @@ public abstract class MobEntityMixin implements BondedPairAccess {
     @Unique
     private static final String VENGEANCE_KEY = "bonded_pairs:vengeance_until";
     @Unique
+    private static final String FIRST_KILLER_KEY = "bonded_pairs:first_killer";
+    @Unique
     private static final ThreadLocal<Boolean> bondedPairs$sharingTarget = ThreadLocal.withInitial(() -> false);
 
     @Unique
@@ -32,6 +34,9 @@ public abstract class MobEntityMixin implements BondedPairAccess {
     private UUID bondedPairs$partner;
     @Unique
     private long bondedPairs$vengeanceUntil;
+    @Unique
+    @Nullable
+    private UUID bondedPairs$firstKiller;
 
     @Nullable
     @Override
@@ -54,16 +59,29 @@ public abstract class MobEntityMixin implements BondedPairAccess {
         this.bondedPairs$vengeanceUntil = tick;
     }
 
+    @Nullable
+    @Override
+    public UUID bondedPairs$getFirstKiller() {
+        return this.bondedPairs$firstKiller;
+    }
+
+    @Override
+    public void bondedPairs$setFirstKiller(@Nullable UUID killer) {
+        this.bondedPairs$firstKiller = killer;
+    }
+
     @Inject(method = "writeCustomDataToNbt", at = @At("TAIL"))
     private void bondedPairs$write(NbtCompound nbt, CallbackInfo ci) {
         if (this.bondedPairs$partner != null) nbt.putUuid(PARTNER_KEY, this.bondedPairs$partner);
         if (this.bondedPairs$vengeanceUntil != 0) nbt.putLong(VENGEANCE_KEY, this.bondedPairs$vengeanceUntil);
+        if (this.bondedPairs$firstKiller != null) nbt.putUuid(FIRST_KILLER_KEY, this.bondedPairs$firstKiller);
     }
 
     @Inject(method = "readCustomDataFromNbt", at = @At("TAIL"))
     private void bondedPairs$read(NbtCompound nbt, CallbackInfo ci) {
         this.bondedPairs$partner = nbt.containsUuid(PARTNER_KEY) ? nbt.getUuid(PARTNER_KEY) : null;
         this.bondedPairs$vengeanceUntil = nbt.contains(VENGEANCE_KEY) ? nbt.getLong(VENGEANCE_KEY) : 0;
+        this.bondedPairs$firstKiller = nbt.containsUuid(FIRST_KILLER_KEY) ? nbt.getUuid(FIRST_KILLER_KEY) : null;
     }
 
     @Inject(method = "setTarget", at = @At("TAIL"))
@@ -91,6 +109,10 @@ public abstract class MobEntityMixin implements BondedPairAccess {
         MobEntity partner = BondLookup.partner(self);
         if (partner == null || self.getUuid().compareTo(partner.getUuid()) >= 0) return;
         if (self.distanceTo(partner) > 16.0) return;
+        double midX = (self.getX() + partner.getX()) / 2.0;
+        double midY = (self.getY() + partner.getY()) / 2.0;
+        double midZ = (self.getZ() + partner.getZ()) / 2.0;
+        if (!serverWorld.isPlayerInRange(midX, midY, midZ, 32.0)) return;
         BondThread.draw(serverWorld, self, partner);
     }
 }
