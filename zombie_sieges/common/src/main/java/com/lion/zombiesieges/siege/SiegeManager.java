@@ -9,8 +9,10 @@ import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.PersistentState;
+import net.minecraft.world.World;
 import net.minecraft.world.poi.PointOfInterestStorage;
 import net.minecraft.world.poi.PointOfInterestTypes;
 
@@ -18,14 +20,18 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 public final class SiegeManager extends PersistentState {
     public static final String ID = "zombie_sieges";
     private static final int CENTER_SEARCH_RADIUS = 64;
     private static final int ORIGIN_DISTANCE = 32;
     private static final int ORIGIN_ATTEMPTS = 10;
+
+    private static final Map<ServerWorld, Long> lastTickTime = new WeakHashMap<>();
 
     private final List<Siege> sieges = new ArrayList<>();
     private final Set<UUID> strandedZombies = new LinkedHashSet<>();
@@ -50,7 +56,16 @@ public final class SiegeManager extends PersistentState {
         return stopped;
     }
 
-    public static void tickOverworld(ServerWorld overworld) {
+    /// Runs only in the overworld and only when world time advanced.
+    public static void onWorldTick(ServerWorld world) {
+        if (world.getRegistryKey() != World.OVERWORLD) return;
+        long time = world.getTime();
+        Long last = lastTickTime.put(world, time);
+        if (last != null && last == time) return;
+        tickOverworld(world);
+    }
+
+    private static void tickOverworld(ServerWorld overworld) {
         SiegeManager manager = overworld.getPersistentStateManager().get(SiegeManager::fromNbt, ID);
         if (manager == null) return;
         if (manager.sieges.isEmpty() && manager.strandedZombies.isEmpty()) return;
@@ -88,10 +103,24 @@ public final class SiegeManager extends PersistentState {
     }
 
     public static BlockPos findCenter(ServerWorld overworld, BlockPos anchor) {
+        if (!allChunksLoaded(overworld, anchor, CENTER_SEARCH_RADIUS)) return anchor;
         return overworld.getPointOfInterestStorage()
                 .getNearestPosition(entry -> entry.matchesKey(PointOfInterestTypes.MEETING), anchor,
                         CENTER_SEARCH_RADIUS, PointOfInterestStorage.OccupationStatus.ANY)
                 .orElse(anchor);
+    }
+
+    /// Matches the chunk ring PointOfInterestStorage#getInSquare scans around the centre chunk.
+    private static boolean allChunksLoaded(ServerWorld world, BlockPos center, int radius) {
+        int centerChunkX = ChunkSectionPos.getSectionCoord(center.getX());
+        int centerChunkZ = ChunkSectionPos.getSectionCoord(center.getZ());
+        int ringRadius = Math.floorDiv(radius, 16) + 1;
+        for (int x = centerChunkX - ringRadius; x <= centerChunkX + ringRadius; x++) {
+            for (int z = centerChunkZ - ringRadius; z <= centerChunkZ + ringRadius; z++) {
+                if (!world.isChunkLoaded(x, z)) return false;
+            }
+        }
+        return true;
     }
 
     public static BlockPos findOrigin(ServerWorld overworld, BlockPos anchor) {

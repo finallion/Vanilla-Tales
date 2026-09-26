@@ -2,7 +2,7 @@ package com.lion.zombiesieges.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonSyntaxException;
+import com.google.gson.JsonParseException;
 import com.lion.zombiesieges.ZombieSieges;
 import com.lion.zombiesieges.platform.ConfigDirectory;
 import net.minecraft.util.math.MathHelper;
@@ -32,33 +32,33 @@ public class ZombieSiegesConfig {
     }
 
     public static void load() {
+        Path file = file();
+        boolean parseFailed = false;
         try {
-            if (Files.exists(file())) {
-                ZombieSiegesConfig loaded = GSON.fromJson(Files.readString(file()), ZombieSiegesConfig.class);
+            if (Files.exists(file)) {
+                ZombieSiegesConfig loaded = GSON.fromJson(Files.readString(file), ZombieSiegesConfig.class);
                 if (loaded != null) instance = loaded;
             }
-            instance.clamp();
-            save();
-        } catch (JsonSyntaxException e) {
-            ZombieSieges.LOGGER.error("Malformed {}, using defaults", file(), e);
-            instance = new ZombieSiegesConfig();
-            save();
-        } catch (IOException e) {
-            ZombieSieges.LOGGER.error("Could not read or write {}", file(), e);
+        } catch (IOException | JsonParseException e) {
+            ZombieSieges.LOGGER.error("Could not read {}, using defaults", file, e);
+            parseFailed = true;
         }
+        instance.clamp();
+        if (!parseFailed) save();
     }
 
     public static void save() {
         try {
             Files.writeString(file(), GSON.toJson(instance));
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             ZombieSieges.LOGGER.error("Could not write {}", file(), e);
         }
     }
 
     private void clamp() {
-        waves = Math.max(1, waves);
-        zombiesPerWave = Math.max(1, zombiesPerWave);
+        if (!Double.isFinite(nextWaveThreshold)) nextWaveThreshold = 0.25;
+        waves = MathHelper.clamp(waves, 1, 20);
+        zombiesPerWave = MathHelper.clamp(zombiesPerWave, 1, 100);
         xpPerPlayer = Math.max(0, xpPerPlayer);
         nextWaveThreshold = MathHelper.clamp(nextWaveThreshold, 0.0, 1.0);
         nextWaveDelaySeconds = Math.max(0, nextWaveDelaySeconds);
