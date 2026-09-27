@@ -68,7 +68,7 @@ import java.util.function.Predicate;
 
 public final class WreckManager {
     private static final TagKey<Structure> WRECKS = TagKey.of(RegistryKeys.STRUCTURE,
-            new Identifier(GhostCrews.MOD_ID, "wrecks"));
+            Identifier.of(GhostCrews.MOD_ID, "wrecks"));
     private static final int SIGN_LINE_CHARS = 15;
     private static final Map<ServerWorld, Long> LAST_TICK_TIMES = new WeakHashMap<>();
 
@@ -131,8 +131,8 @@ public final class WreckManager {
         BlockEntity blockEntity = world.getBlockEntity(pos);
         if (!(blockEntity instanceof LootableContainerBlockEntity container)) return false;
         LootableContainerAccessor accessor = (LootableContainerAccessor) container;
-        if (accessor.ghostCrews$getLootTableId() != null) return true;
-        return accessor.ghostCrews$getInvStackList().stream().anyMatch(stack -> !stack.isEmpty());
+        if (accessor.ghostCrews$getLootTable() != null) return true;
+        return !container.isEmpty();
     }
 
     public static void onCrewDeath(LivingEntity entity, DamageSource source) {
@@ -331,7 +331,7 @@ public final class WreckManager {
             drowned.refreshPositionAndAngles(spawnPos.getX() + 0.5, spawnPos.getY(), spawnPos.getZ() + 0.5,
                     world.getRandom().nextFloat() * 360.0f, 0.0f);
             drowned.initialize(world, world.getLocalDifficulty(spawnPos), SpawnReason.EVENT,
-                    new ZombieEntity.ZombieData(false, false), null);
+                    new ZombieEntity.ZombieData(false, false));
             drowned.setCanPickUpLoot(false);
             equip(drowned, member.index, identity);
             drowned.setPersistent();

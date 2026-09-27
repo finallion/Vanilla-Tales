@@ -2,7 +2,7 @@
   "parent": "minecraft:adventure/root",
   "display": {
     "icon": {
-      "item": "minecraft:written_book"
+      "id": "minecraft:written_book"
     },
     "title": {
       "translate": "ghost_crews.advancement.captains_log.title",

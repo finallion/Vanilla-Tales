@@ -1,7 +1,7 @@
 package com.lion.ghostcrews.advancement;
 
 import com.lion.ghostcrews.GhostCrews;
-import net.minecraft.advancement.Advancement;
+import net.minecraft.advancement.AdvancementEntry;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
@@ -12,7 +12,7 @@ public final class Advancements {
     public static void grant(ServerPlayerEntity player, String advancementId) {
         MinecraftServer server = player.getServer();
         if (server == null) return;
-        Advancement advancement = server.getAdvancementLoader().get(new Identifier(GhostCrews.MOD_ID, advancementId));
+        AdvancementEntry advancement = server.getAdvancementLoader().get(Identifier.of(GhostCrews.MOD_ID, advancementId));
         if (advancement == null) return;
         player.getAdvancementTracker().grantCriterion(advancement, "trigger");
     }

@@ -2,7 +2,7 @@
   "parent": "ghost_crews:captains_log",
   "display": {
     "icon": {
-      "item": "minecraft:leather_helmet"
+      "id": "minecraft:leather_helmet"
     },
     "title": {
       "translate": "ghost_crews.advancement.dressed_for_the_sea.title",

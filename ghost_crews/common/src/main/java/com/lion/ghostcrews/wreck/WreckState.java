@@ -3,6 +3,7 @@ package com.lion.ghostcrews.wreck;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.world.PersistentState;
 
@@ -11,11 +12,13 @@ import java.util.Map;
 
 public class WreckState extends PersistentState {
     public static final String ID = "ghost_crews_wrecks";
+    private static final Type<WreckState> TYPE = new Type<>(WreckState::new,
+            (nbt, registries) -> fromNbt(nbt), null);
 
     private final Map<Long, WreckRecord> wrecks = new LinkedHashMap<>();
 
     public static WreckState get(ServerWorld world) {
-        return world.getPersistentStateManager().getOrCreate(WreckState::fromNbt, WreckState::new, ID);
+        return world.getPersistentStateManager().getOrCreate(TYPE, ID);
     }
 
     public WreckRecord record(long key) {
@@ -28,7 +31,7 @@ public class WreckState extends PersistentState {
     }
 
     @Override
-    public NbtCompound writeNbt(NbtCompound nbt) {
+    public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         NbtList list = new NbtList();
         for (Map.Entry<Long, WreckRecord> entry : wrecks.entrySet()) {
             NbtCompound wreckNbt = new NbtCompound();

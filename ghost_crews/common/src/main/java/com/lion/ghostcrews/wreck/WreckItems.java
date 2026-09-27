@@ -1,13 +1,18 @@
 package com.lion.ghostcrews.wreck;
 
-import net.minecraft.item.DyeableItem;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.CustomModelDataComponent;
+import net.minecraft.component.type.DyedColorComponent;
+import net.minecraft.component.type.LoreComponent;
+import net.minecraft.component.type.UnbreakableComponent;
+import net.minecraft.component.type.WrittenBookContentComponent;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.nbt.NbtString;
+import net.minecraft.text.RawFilteredPair;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+
+import java.util.List;
 
 public final class WreckItems {
     private static final int CAPTAIN_COLOR = 0x1B2C4F;
@@ -28,52 +33,42 @@ public final class WreckItems {
     }
 
     private static ItemStack unbreakable(ItemStack stack) {
-        stack.getOrCreateNbt().putBoolean("Unbreakable", true);
+        stack.set(DataComponentTypes.UNBREAKABLE, new UnbreakableComponent(true));
         return stack;
     }
 
     private static ItemStack dyedHelmet(int color) {
         ItemStack stack = new ItemStack(Items.LEATHER_HELMET);
-        ((DyeableItem) stack.getItem()).setColor(stack, color);
+        stack.set(DataComponentTypes.DYED_COLOR, new DyedColorComponent(color, true));
         return stack;
     }
 
     public static ItemStack logbook(WreckIdentity identity) {
         ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
-        NbtCompound nbt = book.getOrCreateNbt();
-        nbt.putString("title", "Log of " + identity.shipName());
-        nbt.putString("author", "Captain " + identity.captainSurname());
-        nbt.putBoolean("resolved", true);
-        NbtList pages = new NbtList();
-        pages.add(page(Text.translatableWithFallback("ghost_crews.book.route", "Out of %s, bound for %s.",
-                identity.originPort(), identity.destinationPort())));
-        pages.add(page(Text.translatableWithFallback("ghost_crews.book.cargo", "Cargo: %s.",
-                String.join(", ", identity.cargo()))));
-        pages.add(page(Text.literal(identity.lastEntry())));
-        nbt.put("pages", pages);
-        book.setCustomName(Text.translatableWithFallback("ghost_crews.item.captains_log.name", "Log of %s",
-                identity.shipName()).styled(style -> style.withItalic(false)));
+        String title = "Log of " + identity.shipName();
+        List<RawFilteredPair<Text>> pages = List.of(
+                RawFilteredPair.of(Text.translatableWithFallback("ghost_crews.book.route", "Out of %s, bound for %s.",
+                        identity.originPort(), identity.destinationPort())),
+                RawFilteredPair.of(Text.translatableWithFallback("ghost_crews.book.cargo", "Cargo: %s.",
+                        String.join(", ", identity.cargo()))),
+                RawFilteredPair.of(Text.literal(identity.lastEntry())));
+        book.set(DataComponentTypes.WRITTEN_BOOK_CONTENT, new WrittenBookContentComponent(
+                RawFilteredPair.of(title.substring(0, Math.min(title.length(), WrittenBookContentComponent.MAX_TITLE_LENGTH))), "Captain " + identity.captainSurname(),
+                0, pages, true));
+        book.set(DataComponentTypes.CUSTOM_NAME, Text.translatableWithFallback("ghost_crews.item.captains_log.name",
+                "Log of %s", identity.shipName()).styled(style -> style.withItalic(false)));
         return book;
-    }
-
-    private static NbtString page(Text text) {
-        return NbtString.of(Text.Serializer.toJson(text));
     }
 
     public static ItemStack captainsHat(WreckIdentity identity) {
         ItemStack hat = dyedHelmet(CAPTAIN_COLOR);
-        hat.setCustomName(Text.translatableWithFallback("ghost_crews.item.captains_hat.name", "Captain's Hat")
+        hat.set(DataComponentTypes.CUSTOM_NAME, Text.translatableWithFallback("ghost_crews.item.captains_hat.name", "Captain's Hat")
                 .styled(style -> style.withColor(Formatting.GOLD).withItalic(false)));
-        NbtList lore = new NbtList();
-        lore.add(NbtString.of(Text.Serializer.toJson(Text.translatableWithFallback(
+        hat.set(DataComponentTypes.LORE, new LoreComponent(List.of(Text.translatableWithFallback(
                 "ghost_crews.item.captains_hat.lore", "Worn by Captain %s of %s",
                 identity.captainSurname(), identity.shipName()))));
-        hat.getOrCreateSubNbt("display").put("Lore", lore);
-        NbtList enchantments = new NbtList();
-        enchantments.add(new NbtCompound());
-        NbtCompound nbt = hat.getOrCreateNbt();
-        nbt.put("Enchantments", enchantments);
-        nbt.putInt("CustomModelData", HAT_CUSTOM_MODEL_DATA);
+        hat.set(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
+        hat.set(DataComponentTypes.CUSTOM_MODEL_DATA, new CustomModelDataComponent(HAT_CUSTOM_MODEL_DATA));
         return hat;
     }
 }
