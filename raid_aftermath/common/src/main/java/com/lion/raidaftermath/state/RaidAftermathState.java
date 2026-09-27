@@ -13,9 +13,10 @@ import net.minecraft.block.ShapeContext;
 import net.minecraft.block.entity.BarrelBlockEntity;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.ChestBlockEntity;
+import net.minecraft.datafixer.DataFixTypes;
 import net.minecraft.datafixer.TypeReferences;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.ai.brain.task.LookTargetUtil;
+import net.minecraft.entity.ai.brain.task.TargetUtil;
 import net.minecraft.entity.ai.pathing.LandPathNodeMaker;
 import net.minecraft.entity.ai.pathing.PathNodeType;
 import net.minecraft.entity.passive.VillagerEntity;
@@ -31,7 +32,6 @@ import net.minecraft.particle.ParticleTypes;
 import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryWrapper;
-import net.minecraft.registry.Registries;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -49,6 +49,7 @@ import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.village.VillagerProfession;
 import net.minecraft.world.PersistentState;
+import net.minecraft.world.PersistentStateType;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -89,11 +90,18 @@ public class RaidAftermathState extends PersistentState {
     private final Map<UUID, Long> workerCooldowns = new HashMap<>();
     private final Map<Long, List<BlockPos>> chestCache = new HashMap<>();
 
-    private static final PersistentState.Type<RaidAftermathState> TYPE =
-        new PersistentState.Type<>(RaidAftermathState::new, RaidAftermathState::fromNbt, null);
+    private static final PersistentStateType<RaidAftermathState> TYPE = new PersistentStateType<>(
+        NAME,
+        context -> new RaidAftermathState(),
+        context -> {
+            RegistryWrapper.WrapperLookup registries = context.getWorldOrThrow().getRegistryManager();
+            return NbtCompound.CODEC.xmap(nbt -> fromNbt(nbt, registries), state -> state.toNbt());
+        },
+        (DataFixTypes) null
+    );
 
     public static RaidAftermathState get(ServerWorld world) {
-        return world.getPersistentStateManager().getOrCreate(TYPE, NAME);
+        return world.getPersistentStateManager().getOrCreate(TYPE);
     }
 
     public boolean hasOpenRecords() {
@@ -182,7 +190,7 @@ public class RaidAftermathState extends PersistentState {
     private void advanceUnrepairedTicks(ServerWorld world) {
         boolean changed = false;
         for (DamageRecord record : records.values()) {
-            if (world.shouldTickEntity(BlockPos.fromLong(record.pos))) {
+            if (world.shouldTickEntityAt(BlockPos.fromLong(record.pos))) {
                 record.unrepairedTicks += TICK_INTERVAL;
                 changed = true;
             }
@@ -290,7 +298,7 @@ public class RaidAftermathState extends PersistentState {
 
             eligible.remove(worker);
             workers.put(worker.getUuid(), new WorkerJob(villageKey, candidate.pos, standPos.asLong()));
-            LookTargetUtil.walkTowards(worker, standPos, 0.5F, 0);
+            TargetUtil.walkTowards(worker, standPos, 0.5F, 0);
             activeCount++;
         }
     }
@@ -314,8 +322,7 @@ public class RaidAftermathState extends PersistentState {
 
 
     private static boolean isRepairProfession(VillagerEntity villager) {
-        VillagerProfession profession = villager.getVillagerData().getProfession();
-        return Registries.VILLAGER_PROFESSION.getEntry(profession).isIn(REPAIRERS);
+        return villager.getVillagerData().profession().isIn(REPAIRERS);
     }
 
     /// A hole fills bottom-up: a spot waits while a lower spot in its column is still open.
@@ -414,12 +421,12 @@ public class RaidAftermathState extends PersistentState {
         boolean blocked = blocksStanding(world, villager, pos, state)
             || (pairedPos != null && pairedState != null && blocksStanding(world, villager, pairedPos, pairedState));
         if (blocked) {
-            LookTargetUtil.walkTowards(villager, BlockPos.fromLong(job.standPos), 0.5F, 0);
+            TargetUtil.walkTowards(villager, BlockPos.fromLong(job.standPos), 0.5F, 0);
             return false;
         }
 
         if (!inReach(villager, pos)) {
-            LookTargetUtil.walkTowards(villager, BlockPos.fromLong(job.standPos), 0.5F, 0);
+            TargetUtil.walkTowards(villager, BlockPos.fromLong(job.standPos), 0.5F, 0);
             return false;
         }
 
@@ -599,8 +606,8 @@ public class RaidAftermathState extends PersistentState {
     // Files without their own data version were written by Minecraft 1.20.1.
     private static final int DEFAULT_DATA_VERSION = 3465;
 
-    @Override
-    public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
+    private NbtCompound toNbt() {
+        NbtCompound nbt = new NbtCompound();
         NbtList list = new NbtList();
         for (DamageRecord record : records.values()) {
             NbtCompound entry = new NbtCompound();
@@ -620,17 +627,17 @@ public class RaidAftermathState extends PersistentState {
 
     private static RaidAftermathState fromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         RaidAftermathState state = new RaidAftermathState();
-        int fromVersion = nbt.contains(DATA_VERSION_KEY) ? nbt.getInt(DATA_VERSION_KEY) : DEFAULT_DATA_VERSION;
-        RegistryWrapper.Impl<Block> blockLookup = registryLookup.getWrapperOrThrow(RegistryKeys.BLOCK);
-        for (NbtElement element : nbt.getList("records", NbtElement.COMPOUND_TYPE)) {
+        int fromVersion = nbt.getInt(DATA_VERSION_KEY, DEFAULT_DATA_VERSION);
+        RegistryWrapper.Impl<Block> blockLookup = registryLookup.getOrThrow(RegistryKeys.BLOCK);
+        for (NbtElement element : nbt.getListOrEmpty("records")) {
             try {
                 NbtCompound entry = (NbtCompound) element;
-                NbtCompound blockState = DataFix.update(TypeReferences.BLOCK_STATE, entry.getCompound("state"), fromVersion);
+                NbtCompound blockState = DataFix.update(TypeReferences.BLOCK_STATE, entry.getCompoundOrEmpty("state"), fromVersion);
                 if (NbtHelper.toBlockState(blockLookup, blockState).isAir()) continue;
-                long pos = entry.getLong("pos");
-                long failSince = entry.contains("can_place_fail_since") ? entry.getLong("can_place_fail_since") : -1L;
-                long unrepairedTicks = entry.getLong("unrepaired_ticks");
-                state.records.put(pos, new DamageRecord(pos, blockState, entry.getLong("village"), entry.getInt("house"), entry.getLong("not_before"), failSince, unrepairedTicks));
+                long pos = entry.getLong("pos", 0L);
+                long failSince = entry.getLong("can_place_fail_since", -1L);
+                long unrepairedTicks = entry.getLong("unrepaired_ticks", 0L);
+                state.records.put(pos, new DamageRecord(pos, blockState, entry.getLong("village", 0L), entry.getInt("house", 0), entry.getLong("not_before", 0L), failSince, unrepairedTicks));
             } catch (RuntimeException e) {
                 RaidAftermath.LOGGER.warn("Dropping unreadable raid_aftermath record: {}", e.getMessage());
             }

@@ -49,7 +49,7 @@ public final class RaidAftermathCommand {
         for (int i = 0; i < shown; i++) {
             DamageRecord record = records.get(i);
             BlockPos pos = BlockPos.fromLong(record.pos);
-            String blockId = record.state.getString("Name");
+            String blockId = record.state.getString("Name", "");
             source.sendFeedback(() -> Text.literal(pos.toShortString() + ": " + blockId), false);
         }
         return records.size();

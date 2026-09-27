@@ -33,7 +33,7 @@ public final class VillageLookup {
     /// Village structure starts referenced by the position's chunk, without a piece containment test.
     public static List<StructureStart> startsInChunk(ServerWorld world, BlockPos pos) {
         if (!world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) return List.of();
-        Registry<Structure> registry = world.getRegistryManager().get(RegistryKeys.STRUCTURE);
+        Registry<Structure> registry = world.getRegistryManager().getOrThrow(RegistryKeys.STRUCTURE);
         Map<Structure, LongSet> references = world.getStructureAccessor().getStructureReferences(pos);
         for (Map.Entry<Structure, LongSet> entry : references.entrySet()) {
             if (!isVillageStructure(registry, entry.getKey())) continue;
