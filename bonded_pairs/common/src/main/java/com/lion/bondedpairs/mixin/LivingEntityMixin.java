@@ -7,6 +7,7 @@ import com.lion.bondedpairs.BondLoot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.server.world.ServerWorld;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -31,10 +32,10 @@ public abstract class LivingEntityMixin {
     private float bondedPairs$pendingShare;
 
     @Shadow
-    protected abstract void dropLoot(DamageSource damageSource, boolean causedByPlayer);
+    protected abstract void dropLoot(ServerWorld world, DamageSource damageSource, boolean causedByPlayer);
 
     @Inject(method = "damage", at = @At("HEAD"))
-    private void bondedPairs$notePartnerShare(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+    private void bondedPairs$notePartnerShare(ServerWorld world, DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
         bondedPairs$pendingPartner = null;
         bondedPairs$pendingShare = 0F;
         LivingEntity self = (LivingEntity) (Object) this;
@@ -46,12 +47,12 @@ public abstract class LivingEntityMixin {
     }
 
     @Inject(method = "damage", at = @At("RETURN"))
-    private void bondedPairs$applyPartnerShare(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+    private void bondedPairs$applyPartnerShare(ServerWorld world, DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
         MobEntity partner = bondedPairs$pendingPartner;
         float share = bondedPairs$pendingShare;
         bondedPairs$pendingPartner = null;
         bondedPairs$pendingShare = 0F;
-        BondDamageShare.apply(partner, share, cir.getReturnValueZ(), source, bondedPairs$sharingDamage);
+        BondDamageShare.apply(partner, share, cir.getReturnValueZ(), world, source, bondedPairs$sharingDamage);
     }
 
     @Inject(method = "setAttacker", at = @At("TAIL"))
@@ -62,19 +63,19 @@ public abstract class LivingEntityMixin {
         }
     }
 
-    @Inject(method = "blockedByShield", at = @At("HEAD"), cancellable = true)
-    private void bondedPairs$ignoreShieldDuringVengeance(DamageSource source, CallbackInfoReturnable<Boolean> cir) {
+    @Inject(method = "getDamageBlockedAmount", at = @At("HEAD"), cancellable = true)
+    private void bondedPairs$ignoreShieldDuringVengeance(ServerWorld world, DamageSource source, float amount, CallbackInfoReturnable<Float> cir) {
         if (source.getAttacker() instanceof MobEntity mob && BondLookup.inVengeance(mob)) {
-            cir.setReturnValue(false);
+            cir.setReturnValue(0.0F);
         }
     }
 
     @Inject(method = "dropLoot", at = @At("TAIL"))
-    private void bondedPairs$doubleLoot(DamageSource damageSource, boolean causedByPlayer, CallbackInfo ci) {
+    private void bondedPairs$doubleLoot(ServerWorld world, DamageSource damageSource, boolean causedByPlayer, CallbackInfo ci) {
         LivingEntity self = (LivingEntity) (Object) this;
         if (self instanceof MobEntity mob) {
             BondLoot.maybeDoubleLoot(mob, damageSource, bondedPairs$droppingExtraLoot,
-                    () -> this.dropLoot(damageSource, causedByPlayer));
+                    () -> this.dropLoot(world, damageSource, causedByPlayer));
         }
     }
 }

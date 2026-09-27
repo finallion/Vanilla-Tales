@@ -4,6 +4,7 @@ import com.lion.bondedpairs.config.BondedPairsConfig;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.registry.tag.DamageTypeTags;
+import net.minecraft.server.world.ServerWorld;
 import org.jetbrains.annotations.Nullable;
 
 /// The partner takes its share on RETURN, only if the head-recorded hit actually landed.
@@ -22,14 +23,14 @@ public final class BondDamageShare {
         return new Pending(partner, amount * (float) BondedPairsConfig.get().partnerShare);
     }
 
-    public static void apply(@Nullable MobEntity partner, float share, boolean damageApplied, DamageSource source, ThreadLocal<Boolean> sharing) {
+    public static void apply(@Nullable MobEntity partner, float share, boolean damageApplied, ServerWorld world, DamageSource source, ThreadLocal<Boolean> sharing) {
         if (partner == null || !damageApplied) return;
         sharing.set(true);
         int cooldown = partner.timeUntilRegen;
         // The share is not a separate hit, so the partner's damage cooldown must neither absorb nor extend it.
         partner.timeUntilRegen = 0;
         try {
-            partner.damage(source, share);
+            partner.damage(world, source, share);
         } finally {
             partner.timeUntilRegen = cooldown;
             sharing.set(false);

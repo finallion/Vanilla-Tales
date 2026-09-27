@@ -4,12 +4,15 @@ import com.lion.bondedpairs.config.BondedPairsConfig;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.particle.DustParticleEffect;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.Vec3d;
-import org.joml.Vector3f;
 
 /// Only the partner with the smaller UUID draws the thread, so each pair draws it once.
 public final class BondThread {
-    private static final DustParticleEffect EFFECT = new DustParticleEffect(new Vector3f(0.35F, 0.0F, 0.0F), 0.8F);
+    private static final int COLOR = ColorHelper.channelFromFloat(0.35F) << 16
+            | ColorHelper.channelFromFloat(0.0F) << 8
+            | ColorHelper.channelFromFloat(0.0F);
+    private static final DustParticleEffect EFFECT = new DustParticleEffect(COLOR, 0.8F);
     private static final double STEP = 1.0;
 
     private BondThread() {}

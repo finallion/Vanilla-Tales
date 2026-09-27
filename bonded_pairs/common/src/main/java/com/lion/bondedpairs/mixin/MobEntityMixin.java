@@ -5,7 +5,9 @@ import com.lion.bondedpairs.BondThread;
 import com.lion.bondedpairs.access.BondedPairAccess;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
+import net.minecraft.util.Uuids;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -67,18 +69,18 @@ public abstract class MobEntityMixin implements BondedPairAccess {
         this.bondedPairs$firstKiller = killer;
     }
 
-    @Inject(method = "writeCustomDataToNbt", at = @At("TAIL"))
-    private void bondedPairs$write(NbtCompound nbt, CallbackInfo ci) {
-        if (this.bondedPairs$partner != null) nbt.putUuid(PARTNER_KEY, this.bondedPairs$partner);
-        if (this.bondedPairs$vengeanceUntil != 0) nbt.putLong(VENGEANCE_KEY, this.bondedPairs$vengeanceUntil);
-        if (this.bondedPairs$firstKiller != null) nbt.putUuid(FIRST_KILLER_KEY, this.bondedPairs$firstKiller);
+    @Inject(method = "writeCustomData", at = @At("TAIL"))
+    private void bondedPairs$write(WriteView view, CallbackInfo ci) {
+        if (this.bondedPairs$partner != null) view.put(PARTNER_KEY, Uuids.INT_STREAM_CODEC, this.bondedPairs$partner);
+        if (this.bondedPairs$vengeanceUntil != 0) view.putLong(VENGEANCE_KEY, this.bondedPairs$vengeanceUntil);
+        if (this.bondedPairs$firstKiller != null) view.put(FIRST_KILLER_KEY, Uuids.INT_STREAM_CODEC, this.bondedPairs$firstKiller);
     }
 
-    @Inject(method = "readCustomDataFromNbt", at = @At("TAIL"))
-    private void bondedPairs$read(NbtCompound nbt, CallbackInfo ci) {
-        this.bondedPairs$partner = nbt.containsUuid(PARTNER_KEY) ? nbt.getUuid(PARTNER_KEY) : null;
-        this.bondedPairs$vengeanceUntil = nbt.contains(VENGEANCE_KEY) ? nbt.getLong(VENGEANCE_KEY) : 0;
-        this.bondedPairs$firstKiller = nbt.containsUuid(FIRST_KILLER_KEY) ? nbt.getUuid(FIRST_KILLER_KEY) : null;
+    @Inject(method = "readCustomData", at = @At("TAIL"))
+    private void bondedPairs$read(ReadView view, CallbackInfo ci) {
+        this.bondedPairs$partner = view.read(PARTNER_KEY, Uuids.INT_STREAM_CODEC).orElse(null);
+        this.bondedPairs$vengeanceUntil = view.getLong(VENGEANCE_KEY, 0);
+        this.bondedPairs$firstKiller = view.read(FIRST_KILLER_KEY, Uuids.INT_STREAM_CODEC).orElse(null);
     }
 
     @Inject(method = "setTarget", at = @At("TAIL"))
