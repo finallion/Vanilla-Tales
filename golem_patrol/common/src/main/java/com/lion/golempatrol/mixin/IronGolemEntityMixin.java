@@ -51,7 +51,7 @@ public abstract class IronGolemEntityMixin implements GolemBellCallAccess {
         if (config.bellCallEnabled) goalSelector.add(1, new BellCallGoal(self));
         if (config.escortEnabled) goalSelector.add(3, new EscortVillagerGoal(self));
         if (config.nightWatchEnabled) goalSelector.add(4, new NightWatchGoal(self));
-        if (config.patrolEnabled) goalSelector.add(4, new PatrolGoal(self));
+        if (config.patrolEnabled) goalSelector.add(5, new PatrolGoal(self));
     }
 
     @Override

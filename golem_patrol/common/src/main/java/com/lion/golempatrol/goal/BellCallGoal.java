@@ -16,6 +16,7 @@ public class BellCallGoal extends Goal {
     private static final double ARRIVE_DISTANCE_SQ = 3.0 * 3.0;
 
     private final IronGolemEntity golem;
+    private final Progress progress = new Progress();
 
     public BellCallGoal(IronGolemEntity golem) {
         this.golem = golem;
@@ -44,13 +45,19 @@ public class BellCallGoal extends Goal {
 
     @Override
     public void start() {
+        this.progress.reset(this.golem.getWorld().getTime());
         WaterAvoidance.apply(this.golem);
         this.moveToTarget();
     }
 
     @Override
     public void tick() {
-        if (this.golem.getNavigation().isIdle()) {
+        BellCall call = this.access().golempatrol$getBellCall();
+        if (call == null) return;
+        double distance = Math.sqrt(this.golem.getBlockPos().getSquaredDistance(this.callTarget(call)));
+        if (this.progress.isStuck(distance, this.golem.getWorld().getTime())) {
+            this.access().golempatrol$clearBellCall();
+        } else if (this.golem.getNavigation().isIdle()) {
             this.moveToTarget();
         }
     }

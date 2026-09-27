@@ -16,11 +16,10 @@ import java.util.List;
 import java.util.UUID;
 
 public record BellCall(@Nullable UUID ringerUuid, BlockPos bellPos, long expiryTick) {
-    /// Calls every golem of the bell's own village. `bellCallRange` only bounds the search box,
-    /// so a call never crosses into a nearby, unrelated village.
+    /// Only a player's ring calls the golems, and only those of the bell's own village.
     public static void notifyGolems(@Nullable Entity ringer, ServerWorld world, BlockPos pos) {
         GolemPatrolConfig config = GolemPatrolConfig.get();
-        if (!config.bellCallEnabled) return;
+        if (!config.bellCallEnabled || !(ringer instanceof ServerPlayerEntity)) return;
 
         BlockPos bellPos = pos.toImmutable();
         ChunkPos village = NaturalVillage.villageId(world, bellPos);

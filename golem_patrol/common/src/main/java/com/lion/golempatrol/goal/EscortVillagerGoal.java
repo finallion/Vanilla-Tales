@@ -1,46 +1,40 @@
 package com.lion.golempatrol.goal;
 
-import com.lion.golempatrol.village.NaturalVillage;
-import com.lion.golempatrol.village.VillageLayout;
+import com.lion.golempatrol.config.GolemPatrolConfig;
+import com.lion.golempatrol.village.Village;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ai.brain.MemoryModuleType;
 import net.minecraft.entity.ai.goal.Goal;
 import net.minecraft.entity.passive.IronGolemEntity;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.GlobalPos;
+import net.minecraft.util.math.Box;
 
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
+/// At dusk, walks with a villager that is still outside until it is back in its house.
 public class EscortVillagerGoal extends Goal {
-    private record EscortClaim(UUID golemUuid, long expiryTick) {
-    }
-
-    private static final class WorldEscorts {
-        private final Map<UUID, EscortClaim> claims = new HashMap<>();
-        private long nextPruneTick;
-    }
-
-    private static final Map<ServerWorld, WorldEscorts> ESCORTED = new WeakHashMap<>();
-
-    private static final double SPEED = 0.7;
-    private static final double SEARCH_RANGE = 16.0;
-    private static final double SEARCH_RANGE_SQ = SEARCH_RANGE * SEARCH_RANGE;
-    private static final double HOME_MIN_DISTANCE_SQ = 4.0 * 4.0;
-    private static final double CLOSE_DISTANCE_SQ = 2.0 * 2.0;
-    private static final double FAR_DISTANCE_SQ = 3.0 * 3.0;
-    private static final double HOME_ARRIVED_DISTANCE_SQ = 2.0 * 2.0;
+    private static final double SPEED = 1.0;
+    private static final double SEARCH_RANGE = 24.0;
+    private static final double FOLLOW_DISTANCE = 3.0;
+    private static final double FAR_FROM_HOME = 8.0;
+    private static final double HOME_REACHED = 4.0;
+    private static final int CHECK_INTERVAL = 40;
     private static final int MAX_TICKS = 600;
-    private static final int CHECK_INTERVAL = 30;
-    private static final int PRUNE_INTERVAL = 200;
+
+    private static final Map<ServerWorld, Map<UUID, UUID>> ESCORTS = new WeakHashMap<>();
 
     private final IronGolemEntity golem;
-    private VillagerEntity target;
+    private final Progress progress = new Progress();
+    private VillagerEntity villager;
     private long startTick;
     private long nextCheckTick;
 
@@ -51,117 +45,85 @@ public class EscortVillagerGoal extends Goal {
 
     @Override
     public boolean canStart() {
-        if (!VillageLayout.hasDayCycle(this.golem.getWorld())) return false;
-        if (!isDuskOrNight(this.golem.getWorld().getTimeOfDay())) return false;
+        if (!GolemPatrolConfig.get().escortEnabled) return false;
         if (!(this.golem.getWorld() instanceof ServerWorld world)) return false;
         long time = world.getTime();
         if (time < this.nextCheckTick) return false;
         this.nextCheckTick = time + CHECK_INTERVAL;
-        if (!NaturalVillage.isInside(world, this.golem.getBlockPos())) return false;
-        VillagerEntity found = findVillager(world);
-        if (found == null) return false;
-        if (VillageLayout.findBell(world, this.golem.getBlockPos()) == null) return false;
-        this.target = found;
-        return true;
+        if (Village.phase(world) != Village.Phase.DUSK || Village.of(world, this.golem) == null) return false;
+        Map<UUID, UUID> escorts = escorts(world);
+        this.villager = world.getEntitiesByClass(VillagerEntity.class, new Box(this.golem.getBlockPos()).expand(SEARCH_RANGE),
+                villager -> villager.isAlive() && !villager.isSleeping() && needsEscort(world, villager)
+                    && !isEscortedByOther(world, escorts, villager))
+            .stream()
+            .min(Comparator.comparingDouble(this.golem::squaredDistanceTo))
+            .orElse(null);
+        return this.villager != null;
     }
 
     @Override
     public boolean shouldContinue() {
-        if (this.target == null || this.target.isRemoved() || !this.target.isAlive()) return false;
-        if (!isDuskOrNight(this.golem.getWorld().getTimeOfDay())) return false;
-        if (this.golem.getWorld().getTime() - this.startTick > MAX_TICKS) return false;
-        return !isHome(this.target);
+        if (!(this.golem.getWorld() instanceof ServerWorld world)) return false;
+        if (this.villager == null || !this.villager.isAlive() || this.villager.isRemoved()) return false;
+        if (world.getTime() - this.startTick > MAX_TICKS) return false;
+        if (this.progress.isStuck(this.golem.distanceTo(this.villager), world.getTime())
+            && this.golem.distanceTo(this.villager) > FOLLOW_DISTANCE) return false;
+        return world.isSkyVisible(this.villager.getBlockPos()) && homeDistance(this.villager) > HOME_REACHED;
     }
 
     @Override
     public void start() {
-        WaterAvoidance.apply(this.golem);
         if (this.golem.getWorld() instanceof ServerWorld world) {
+            escorts(world).put(this.villager.getUuid(), this.golem.getUuid());
             this.startTick = world.getTime();
-            claims(world).put(this.target.getUuid(), new EscortClaim(this.golem.getUuid(), this.startTick + MAX_TICKS));
+            this.progress.reset(this.startTick);
         }
+        WaterAvoidance.apply(this.golem);
     }
 
     @Override
     public void stop() {
-        if (this.target != null && this.golem.getWorld() instanceof ServerWorld world) {
-            Map<UUID, EscortClaim> claims = claims(world);
-            EscortClaim claim = claims.get(this.target.getUuid());
-            if (claim != null && claim.golemUuid().equals(this.golem.getUuid())) {
-                claims.remove(this.target.getUuid());
-            }
+        if (this.villager != null && this.golem.getWorld() instanceof ServerWorld world) {
+            escorts(world).remove(this.villager.getUuid(), this.golem.getUuid());
         }
-        this.target = null;
+        this.villager = null;
         this.golem.getNavigation().stop();
         WaterAvoidance.clear(this.golem);
     }
 
     @Override
     public void tick() {
-        this.golem.getLookControl().lookAt(this.target, 10.0F, this.golem.getMaxLookPitchChange());
-        double distanceSq = this.golem.squaredDistanceTo(this.target);
-        if (distanceSq > FAR_DISTANCE_SQ) {
-            if (this.golem.getNavigation().isIdle()) {
-                this.golem.getNavigation().startMovingTo(this.target, SPEED);
-            }
-        } else if (distanceSq < CLOSE_DISTANCE_SQ) {
+        this.golem.getLookControl().lookAt(this.villager, 30.0F, 30.0F);
+        if (this.golem.distanceTo(this.villager) <= FOLLOW_DISTANCE) {
             this.golem.getNavigation().stop();
+            this.progress.reset(this.golem.getWorld().getTime());
+        } else if (this.golem.age % 10 == 0 || this.golem.getNavigation().isIdle()) {
+            this.golem.getNavigation().startMovingTo(this.villager, SPEED);
         }
     }
 
-    private static boolean isDuskOrNight(long timeOfDay) {
-        long time = timeOfDay % 24000;
-        return time >= 12000 && time < 23000;
+    /// Outdoors and far from its bed. A villager under a roof is home.
+    private static boolean needsEscort(ServerWorld world, VillagerEntity villager) {
+        return world.isSkyVisible(villager.getBlockPos()) && homeDistance(villager) > FAR_FROM_HOME;
     }
 
-    private boolean isHome(VillagerEntity villager) {
-        return villager.getBrain().getOptionalRegisteredMemory(MemoryModuleType.HOME)
-            .filter(home -> home.getDimension() == villager.getWorld().getRegistryKey())
-            .map(home -> home.getPos().getSquaredDistance(villager.getBlockPos()) <= HOME_ARRIVED_DISTANCE_SQ)
-            .orElse(false);
+    private static double homeDistance(VillagerEntity villager) {
+        Optional<GlobalPos> home = villager.getBrain().getOptionalRegisteredMemory(MemoryModuleType.HOME);
+        if (home.isEmpty() || home.get().getDimension() != villager.getWorld().getRegistryKey()) return 0.0;
+        BlockPos pos = home.get().getPos();
+        return Math.sqrt(villager.getBlockPos().getSquaredDistance(pos));
     }
 
-    private VillagerEntity findVillager(ServerWorld world) {
-        List<VillagerEntity> nearby = world.getEntitiesByClass(VillagerEntity.class,
-            this.golem.getBoundingBox().expand(SEARCH_RANGE), villager -> this.qualifies(world, villager));
-        return nearby.stream()
-            .min(Comparator.comparingDouble(this.golem::squaredDistanceTo))
-            .orElse(null);
+    private boolean isEscortedByOther(ServerWorld world, Map<UUID, UUID> escorts, VillagerEntity villager) {
+        UUID escort = escorts.get(villager.getUuid());
+        if (escort == null || escort.equals(this.golem.getUuid())) return false;
+        Entity other = world.getEntity(escort);
+        if (other instanceof IronGolemEntity && other.isAlive()) return true;
+        escorts.remove(villager.getUuid());
+        return false;
     }
 
-    private boolean qualifies(ServerWorld world, VillagerEntity villager) {
-        if (this.golem.squaredDistanceTo(villager) > SEARCH_RANGE_SQ) return false;
-        if (isClaimed(world, villager)) return false;
-        boolean farFromHome = villager.getBrain().getOptionalRegisteredMemory(MemoryModuleType.HOME)
-            .filter(home -> home.getDimension() == villager.getWorld().getRegistryKey())
-            .map(home -> home.getPos().getSquaredDistance(villager.getBlockPos()) > HOME_MIN_DISTANCE_SQ)
-            .orElse(false);
-        return farFromHome && villager.getWorld().isSkyVisible(villager.getBlockPos());
-    }
-
-    private boolean isClaimed(ServerWorld world, VillagerEntity villager) {
-        Map<UUID, EscortClaim> claims = claims(world);
-        EscortClaim claim = claims.get(villager.getUuid());
-        if (claim == null) return false;
-        if (world.getTime() >= claim.expiryTick() || !isActiveGolem(world, claim.golemUuid())) {
-            claims.remove(villager.getUuid());
-            return false;
-        }
-        return true;
-    }
-
-    private static boolean isActiveGolem(ServerWorld world, UUID golemUuid) {
-        Entity golem = world.getEntity(golemUuid);
-        return golem instanceof IronGolemEntity && golem.isAlive();
-    }
-
-    private static Map<UUID, EscortClaim> claims(ServerWorld world) {
-        WorldEscorts escorts = ESCORTED.computeIfAbsent(world, w -> new WorldEscorts());
-        long time = world.getTime();
-        if (time >= escorts.nextPruneTick) {
-            escorts.nextPruneTick = time + PRUNE_INTERVAL;
-            escorts.claims.entrySet().removeIf(entry -> !isActiveGolem(world, entry.getValue().golemUuid()));
-        }
-        return escorts.claims;
+    private static Map<UUID, UUID> escorts(ServerWorld world) {
+        return ESCORTS.computeIfAbsent(world, w -> new HashMap<>());
     }
 }
