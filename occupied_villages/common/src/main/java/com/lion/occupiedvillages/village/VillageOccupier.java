@@ -3,7 +3,6 @@ package com.lion.occupiedvillages.village;
 import com.lion.occupiedvillages.access.CaptiveMark;
 import com.lion.occupiedvillages.access.GarrisonMark;
 import com.lion.occupiedvillages.config.OccupiedVillagesConfig;
-import com.lion.occupiedvillages.mixin.LootableContainerAccessor;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -22,6 +21,7 @@ import net.minecraft.entity.raid.RaiderEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.packet.s2c.play.PlaySoundS2CPacket;
 import net.minecraft.registry.Registries;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -190,8 +190,8 @@ public final class VillageOccupier {
         // A mob with a goal AI, such as a modded guard, has no HOME memory at all.
         if (!captive.getBrain().hasMemoryModule(MemoryModuleType.HOME)) return null;
         Optional<GlobalPos> home = captive.getBrain().getOptionalMemory(MemoryModuleType.HOME);
-        if (home == null || home.isEmpty() || home.get().getDimension() != world.getRegistryKey()) return null;
-        return home.get().getPos();
+        if (home == null || home.isEmpty() || home.get().dimension() != world.getRegistryKey()) return null;
+        return home.get().pos();
     }
 
     private static boolean barDoorsNearBed(ServerWorld world, VillageRecord record, BlockPos bed) {
@@ -371,8 +371,8 @@ public final class VillageOccupier {
                 if (isLootrContainer(world, pos)) continue;
                 if (!(world.getBlockEntity(pos) instanceof LootableContainerBlockEntity container)) continue;
                 // Only unopened village loot; a player-emptied or player-placed chest keeps its contents.
-                if (((LootableContainerAccessor) container).occupiedVillages$getLootTableId() == null) continue;
-                container.checkLootInteraction(null);
+                if (container.getLootTable() == null) continue;
+                container.generateLoot(null);
                 for (int i = 0; i < container.size(); i++) {
                     ItemStack stack = container.getStack(i);
                     if (!stack.isEmpty()) {
@@ -429,7 +429,7 @@ public final class VillageOccupier {
         leader.setAbleToJoinRaid(false);
         leader.setCustomName(Text.translatableWithFallback("occupied_villages.entity.garrison_captain", "Garrison Captain"));
         leader.setCustomNameVisible(true);
-        leader.equipStack(EquipmentSlot.HEAD, Raid.getOminousBanner());
+        leader.equipStack(EquipmentSlot.HEAD, Raid.getOminousBanner(leader.getRegistryManager().getWrapperOrThrow(RegistryKeys.BANNER_PATTERN)));
         leader.setEquipmentDropChance(EquipmentSlot.HEAD, 0.0f);
         leader.setPatrolLeader(false);
         return leader;

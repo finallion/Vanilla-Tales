@@ -37,7 +37,7 @@ public class OccupiedVillagesFabric implements ModInitializer {
         });
 
         // Runs before the default phase, so another mod's pickup or trade hook never sees a captive first.
-        Identifier earlyPhase = new Identifier(OccupiedVillages.MOD_ID, "captive_interaction");
+        Identifier earlyPhase = Identifier.of(OccupiedVillages.MOD_ID, "captive_interaction");
         UseEntityCallback.EVENT.addPhaseOrdering(earlyPhase, Event.DEFAULT_PHASE);
         UseEntityCallback.EVENT.register(earlyPhase, (player, world, hand, entity, hitResult) -> {
             if (world.isClient) return ActionResult.PASS;

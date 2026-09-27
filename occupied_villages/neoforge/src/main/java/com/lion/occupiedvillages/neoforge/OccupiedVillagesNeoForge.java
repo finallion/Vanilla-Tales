@@ -1,4 +1,4 @@
-package com.lion.occupiedvillages.forge;
+package com.lion.occupiedvillages.neoforge;
 
 import com.lion.occupiedvillages.OccupiedVillages;
 import com.lion.occupiedvillages.command.OccupiedVillagesCommand;
@@ -10,21 +10,21 @@ import com.lion.occupiedvillages.village.VillageTicker;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.ActionResult;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.EntityJoinLevelEvent;
-import net.minecraftforge.event.entity.living.LivingDeathEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 
 @Mod(OccupiedVillages.MOD_ID)
-public class OccupiedVillagesForge {
-    public OccupiedVillagesForge() {
+public class OccupiedVillagesNeoForge {
+    public OccupiedVillagesNeoForge() {
         OccupiedVillages.init();
-        MinecraftForge.EVENT_BUS.register(this);
+        NeoForge.EVENT_BUS.register(this);
     }
 
     @SubscribeEvent
@@ -33,8 +33,8 @@ public class OccupiedVillagesForge {
     }
 
     @SubscribeEvent
-    public void onWorldTick(TickEvent.LevelTickEvent event) {
-        if (event.phase == TickEvent.Phase.END && event.level instanceof ServerWorld world) {
+    public void onWorldTick(LevelTickEvent.Post event) {
+        if (event.getLevel() instanceof ServerWorld world) {
             VillageTicker.tick(world);
         }
     }

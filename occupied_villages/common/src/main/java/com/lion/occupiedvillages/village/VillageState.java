@@ -3,6 +3,7 @@ package com.lion.occupiedvillages.village;
 import com.lion.occupiedvillages.OccupiedVillages;
 import com.lion.occupiedvillages.access.StructureStartMark;
 import com.lion.occupiedvillages.config.OccupiedVillagesConfig;
+import com.lion.occupiedvillages.util.DataFix;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.boss.BossBar;
@@ -14,6 +15,7 @@ import net.minecraft.nbt.NbtList;
 import net.minecraft.nbt.NbtLong;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.tag.StructureTags;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -50,8 +52,11 @@ public class VillageState extends PersistentState {
     private final Set<Long> skippedVillages = new HashSet<>();
     private final LongOpenHashSet scannedChunks = new LongOpenHashSet();
 
+    private static final PersistentState.Type<VillageState> TYPE =
+        new PersistentState.Type<>(VillageState::new, VillageState::fromNbt, null);
+
     public static VillageState get(ServerWorld world) {
-        return world.getPersistentStateManager().getOrCreate(VillageState::fromNbt, VillageState::new, OccupiedVillages.MOD_ID);
+        return world.getPersistentStateManager().getOrCreate(TYPE, OccupiedVillages.MOD_ID);
     }
 
     public boolean isKnown(long key) {
@@ -469,13 +474,18 @@ public class VillageState extends PersistentState {
         return true;
     }
 
-    public static VillageState fromNbt(NbtCompound nbt) {
+    private static final String DATA_VERSION_KEY = "DataVersion";
+    // Files without their own data version were written by Minecraft 1.20.1.
+    private static final int DEFAULT_DATA_VERSION = 3465;
+
+    public static VillageState fromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         VillageState state = new VillageState();
+        int fromVersion = nbt.contains(DATA_VERSION_KEY) ? nbt.getInt(DATA_VERSION_KEY) : DEFAULT_DATA_VERSION;
         for (NbtElement element : nbt.getList("Villages", NbtElement.COMPOUND_TYPE)) {
             try {
                 NbtCompound entry = (NbtCompound) element;
                 long key = entry.getLong("Key");
-                state.villages.put(key, VillageRecord.fromNbt(key, entry.getCompound("Record")));
+                state.villages.put(key, VillageRecord.fromNbt(key, entry.getCompound("Record"), registries, fromVersion));
             } catch (Exception e) {
                 OccupiedVillages.LOGGER.warn("Skipping malformed village entry", e);
             }
@@ -490,12 +500,12 @@ public class VillageState extends PersistentState {
     }
 
     @Override
-    public NbtCompound writeNbt(NbtCompound nbt) {
+    public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         NbtList list = new NbtList();
         for (Map.Entry<Long, VillageRecord> entry : villages.entrySet()) {
             NbtCompound e = new NbtCompound();
             e.putLong("Key", entry.getKey());
-            e.put("Record", entry.getValue().toNbt());
+            e.put("Record", entry.getValue().toNbt(registries));
             list.add(e);
         }
         nbt.put("Villages", list);
@@ -508,6 +518,7 @@ public class VillageState extends PersistentState {
         for (long key : skippedVillages) skippedList.add(NbtLong.of(key));
         nbt.put("SkippedVillages", skippedList);
 
+        nbt.putInt(DATA_VERSION_KEY, DataFix.currentVersion());
         return nbt;
     }
 }

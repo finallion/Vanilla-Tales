@@ -1,6 +1,7 @@
 package com.lion.occupiedvillages.village;
 
 import com.lion.occupiedvillages.advancement.Advancements;
+import com.lion.occupiedvillages.mixin.LockableContainerBlockEntityAccessor;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -101,7 +102,8 @@ public final class VillageLiberator {
             }
             world.setBlockState(spot, Blocks.CHEST.getDefaultState(), Block.NOTIFY_ALL);
             if (world.getBlockEntity(spot) instanceof ChestBlockEntity chest) {
-                chest.setCustomName(Text.translatableWithFallback("occupied_villages.chest.spoils", "Spoils"));
+                ((LockableContainerBlockEntityAccessor) chest).occupiedVillages$setCustomName(
+                    Text.translatableWithFallback("occupied_villages.chest.spoils", "Spoils"));
                 for (int slot = 0; slot < chest.size() && !remaining.isEmpty(); slot++) {
                     chest.setStack(slot, remaining.remove(0));
                 }

@@ -1,14 +1,18 @@
 package com.lion.occupiedvillages.village;
 
 import com.lion.occupiedvillages.OccupiedVillages;
+import com.lion.occupiedvillages.util.DataFix;
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
+import net.minecraft.datafixer.TypeReferences;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtHelper;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.nbt.NbtLong;
-import net.minecraft.registry.Registries;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 
@@ -96,7 +100,7 @@ public final class VillageRecord {
         }
     }
 
-    public NbtCompound toNbt() {
+    public NbtCompound toNbt(RegistryWrapper.WrapperLookup registries) {
         NbtCompound nbt = new NbtCompound();
         nbt.putString("Status", status.name());
         nbt.putLong("Bell", bellPos.asLong());
@@ -149,7 +153,7 @@ public final class VillageRecord {
 
         NbtList stashList = new NbtList();
         for (ItemStack stack : stash) {
-            stashList.add(stack.writeNbt(new NbtCompound()));
+            if (!stack.isEmpty()) stashList.add(stack.encode(registries));
         }
         nbt.put("Stash", stashList);
 
@@ -179,7 +183,7 @@ public final class VillageRecord {
         return nbt;
     }
 
-    public static VillageRecord fromNbt(long villageKey, NbtCompound nbt) {
+    public static VillageRecord fromNbt(long villageKey, NbtCompound nbt, RegistryWrapper.WrapperLookup registries, int fromVersion) {
         VillageRecord record = new VillageRecord();
         try {
             record.status = VillageStatus.valueOf(nbt.getString("Status"));
@@ -227,12 +231,17 @@ public final class VillageRecord {
             }
         }
 
+        RegistryWrapper.Impl<Block> blockLookup = registries.getWrapperOrThrow(RegistryKeys.BLOCK);
         for (NbtElement element : nbt.getList("Doors", NbtElement.COMPOUND_TYPE)) {
             try {
                 NbtCompound entry = (NbtCompound) element;
                 long pos = entry.getLong("Pos");
-                BlockState lower = NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(), entry.getCompound("Lower"));
-                BlockState upper = NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(), entry.getCompound("Upper"));
+                NbtCompound lowerNbt = DataFix.update(TypeReferences.BLOCK_STATE, entry.getCompound("Lower"), fromVersion);
+                NbtCompound upperNbt = DataFix.update(TypeReferences.BLOCK_STATE, entry.getCompound("Upper"), fromVersion);
+                BlockState lower = NbtHelper.toBlockState(blockLookup, lowerNbt);
+                BlockState upper = NbtHelper.toBlockState(blockLookup, upperNbt);
+                // An unresolved block id decodes to air; a door is never air, so this entry is unrecoverable.
+                if (lower.isAir() || upper.isAir()) continue;
                 record.replacedDoors.add(new DoorRecord(pos, lower, upper));
             } catch (Exception e) {
                 OccupiedVillages.LOGGER.warn("Skipping malformed door record in village {}", villageKey, e);
@@ -241,7 +250,8 @@ public final class VillageRecord {
 
         for (NbtElement element : nbt.getList("Stash", NbtElement.COMPOUND_TYPE)) {
             try {
-                ItemStack stack = ItemStack.fromNbt((NbtCompound) element);
+                NbtCompound fixed = DataFix.update(TypeReferences.ITEM_STACK, (NbtCompound) element, fromVersion);
+                ItemStack stack = ItemStack.fromNbt(registries, fixed).orElse(ItemStack.EMPTY);
                 if (!stack.isEmpty()) record.stash.add(stack);
             } catch (Exception e) {
                 OccupiedVillages.LOGGER.warn("Skipping malformed stash item in village {}", villageKey, e);

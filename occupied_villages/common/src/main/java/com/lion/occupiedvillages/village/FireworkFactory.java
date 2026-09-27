@@ -1,13 +1,18 @@
 package com.lion.occupiedvillages.village;
 
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntList;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.FireworkExplosionComponent;
+import net.minecraft.component.type.FireworksComponent;
 import net.minecraft.entity.projectile.FireworkRocketEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.random.Random;
+
+import java.util.List;
 
 public final class FireworkFactory {
     private static final int[] PALETTE = {
@@ -19,11 +24,7 @@ public final class FireworkFactory {
     public static void celebrateLiberation(ServerWorld world, BlockPos bellPos, Random random, int count) {
         for (int i = 0; i < count; i++) {
             ItemStack stack = new ItemStack(Items.FIREWORK_ROCKET);
-            NbtCompound fireworks = stack.getOrCreateSubNbt("Fireworks");
-            fireworks.putByte("Flight", (byte) 1);
-            NbtList explosions = new NbtList();
-            explosions.add(explosion(random));
-            fireworks.put("Explosions", explosions);
+            stack.set(DataComponentTypes.FIREWORKS, new FireworksComponent(1, List.of(explosion(random))));
 
             double x = bellPos.getX() + 0.5 + random.nextGaussian() * 1.5;
             double z = bellPos.getZ() + 0.5 + random.nextGaussian() * 1.5;
@@ -31,11 +32,8 @@ public final class FireworkFactory {
         }
     }
 
-    private static NbtCompound explosion(Random random) {
-        NbtCompound explosion = new NbtCompound();
-        explosion.putByte("Type", (byte) 0);
-        int[] colors = {PALETTE[random.nextInt(PALETTE.length)], PALETTE[random.nextInt(PALETTE.length)]};
-        explosion.putIntArray("Colors", colors);
-        return explosion;
+    private static FireworkExplosionComponent explosion(Random random) {
+        IntList colors = new IntArrayList(new int[] {PALETTE[random.nextInt(PALETTE.length)], PALETTE[random.nextInt(PALETTE.length)]});
+        return new FireworkExplosionComponent(FireworkExplosionComponent.Type.SMALL_BALL, colors, IntList.of(), false, false);
     }
 }

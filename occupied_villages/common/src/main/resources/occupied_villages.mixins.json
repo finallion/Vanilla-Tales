@@ -6,7 +6,7 @@
   "mixins": [
     "LivingEntityCanTargetMixin",
     "LivingEntityDamageMixin",
-    "LootableContainerAccessor",
+    "LockableContainerBlockEntityAccessor",
     "MobEntityAccessor",
     "MobEntityCaptiveMixin",
     "MobEntitySetTargetMixin",

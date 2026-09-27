@@ -2,7 +2,7 @@
   "parent": "occupied_villages:captain_down",
   "display": {
     "icon": {
-      "item": "minecraft:bell"
+      "id": "minecraft:bell"
     },
     "title": {
       "translate": "occupied_villages.advancement.liberator.title",

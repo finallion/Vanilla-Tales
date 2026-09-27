@@ -14,6 +14,6 @@ public final class GarrisonTags {
     private GarrisonTags() {}
 
     private static TagKey<EntityType<?>> of(String path) {
-        return TagKey.of(RegistryKeys.ENTITY_TYPE, new Identifier(OccupiedVillages.MOD_ID, path));
+        return TagKey.of(RegistryKeys.ENTITY_TYPE, Identifier.of(OccupiedVillages.MOD_ID, path));
     }
 }
