@@ -7,9 +7,7 @@ import com.lion.sherdstories.story.StoryDisplay;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.DecoratedPotBlock;
 import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.block.entity.DecoratedPotBlockEntity;
-import net.minecraft.item.BlockItem;
 import net.minecraft.item.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.loot.context.LootContextParameterSet;
@@ -49,17 +47,17 @@ public abstract class DecoratedPotBlockMixin {
         for (int i = 0; i < 4; i++) {
             NbtCompound find = finds.getCompound(i);
             if (SherdFind.isValid(find)) {
-                drops.get(i).getOrCreateNbt().put(SherdFind.NBT_KEY, find.copy());
+                SherdFind.apply(drops.get(i), find);
             }
         }
     }
 
     @Unique
     private static void sherdstories$tagWholePot(ItemStack pot, NbtList finds) {
-        NbtCompound blockEntityNbt = BlockItem.getBlockEntityNbt(pot);
-        if (blockEntityNbt == null) return;
+        NbtCompound blockEntityNbt = PotFinds.readBlockEntityNbt(pot);
+        if (blockEntityNbt == null) blockEntityNbt = new NbtCompound();
         PotFinds.write(blockEntityNbt, finds);
-        BlockItem.setBlockEntityNbt(pot, BlockEntityType.DECORATED_POT, blockEntityNbt);
+        PotFinds.writeBlockEntityNbt(pot, blockEntityNbt);
         StoryDisplay.apply(pot);
     }
 }

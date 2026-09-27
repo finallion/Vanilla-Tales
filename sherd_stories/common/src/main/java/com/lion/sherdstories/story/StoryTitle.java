@@ -1,6 +1,6 @@
 package com.lion.sherdstories.story;
 
-import net.minecraft.block.entity.DecoratedPotBlockEntity;
+import net.minecraft.block.entity.Sherds;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import org.jetbrains.annotations.Nullable;
@@ -21,11 +21,11 @@ public final class StoryTitle {
     private StoryTitle() {}
 
     @Nullable
-    public static MutableText build(DecoratedPotBlockEntity.Sherds sherds) {
-        SherdPhrases.Phrases front = SherdPhrases.of(sherds.front());
-        SherdPhrases.Phrases left = SherdPhrases.of(sherds.left());
-        SherdPhrases.Phrases right = SherdPhrases.of(sherds.right());
-        SherdPhrases.Phrases back = SherdPhrases.of(sherds.back());
+    public static MutableText build(Sherds sherds) {
+        SherdPhrases.Phrases front = SherdPhrases.of(sherds.front().orElse(null));
+        SherdPhrases.Phrases left = SherdPhrases.of(sherds.left().orElse(null));
+        SherdPhrases.Phrases right = SherdPhrases.of(sherds.right().orElse(null));
+        SherdPhrases.Phrases back = SherdPhrases.of(sherds.back().orElse(null));
 
         Text figure = front != null ? front.figure().text() : null;
         Text deed = left != null ? left.deed().text() : null;

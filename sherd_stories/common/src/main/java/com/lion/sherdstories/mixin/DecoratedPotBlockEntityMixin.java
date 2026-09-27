@@ -5,6 +5,7 @@ import com.lion.sherdstories.story.PotFinds;
 import net.minecraft.block.entity.DecoratedPotBlockEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtList;
+import net.minecraft.registry.RegistryWrapper;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,12 +19,12 @@ public abstract class DecoratedPotBlockEntityMixin implements SherdFindsAccess {
     private NbtList sherdstories$finds = PotFinds.empty();
 
     @Inject(method = "writeNbt", at = @At("TAIL"))
-    private void sherdstories$writeFinds(NbtCompound nbt, CallbackInfo ci) {
+    private void sherdstories$writeFinds(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup, CallbackInfo ci) {
         PotFinds.write(nbt, this.sherdstories$finds);
     }
 
     @Inject(method = "readNbt", at = @At("TAIL"))
-    private void sherdstories$readFinds(NbtCompound nbt, CallbackInfo ci) {
+    private void sherdstories$readFinds(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup, CallbackInfo ci) {
         this.sherdstories$finds = PotFinds.read(nbt);
     }
 

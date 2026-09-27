@@ -1,5 +1,9 @@
 package com.lion.sherdstories.story;
 
+import net.minecraft.block.entity.BlockEntityType;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.NbtComponent;
+import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
@@ -11,6 +15,16 @@ public final class PotFinds {
     public static final String NBT_KEY = "sherd_stories:finds";
 
     private PotFinds() {}
+
+    @Nullable
+    public static NbtCompound readBlockEntityNbt(ItemStack pot) {
+        NbtComponent component = pot.get(DataComponentTypes.BLOCK_ENTITY_DATA);
+        return component != null ? component.copyNbt() : null;
+    }
+
+    public static void writeBlockEntityNbt(ItemStack pot, NbtCompound blockEntityNbt) {
+        BlockItem.setBlockEntityData(pot, BlockEntityType.DECORATED_POT, blockEntityNbt);
+    }
 
     public static NbtList empty() {
         NbtList list = new NbtList();

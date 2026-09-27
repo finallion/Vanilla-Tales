@@ -1,5 +1,7 @@
 package com.lion.sherdstories.story;
 
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.NbtComponent;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
@@ -25,13 +27,19 @@ public final class SherdFind {
         find.putLong(START, result.start().asLong());
         find.putLong(POS, pos.asLong());
         find.putString(DIM, world.getRegistryKey().getValue().toString());
-        sherd.getOrCreateNbt().put(NBT_KEY, find);
+        apply(sherd, find);
+    }
+
+    public static void apply(ItemStack sherd, NbtCompound find) {
+        NbtComponent.set(DataComponentTypes.CUSTOM_DATA, sherd, nbt -> nbt.put(NBT_KEY, find.copy()));
     }
 
     @Nullable
     public static NbtCompound read(ItemStack sherd) {
-        NbtCompound nbt = sherd.getNbt();
-        if (nbt == null || !nbt.contains(NBT_KEY, NbtElement.COMPOUND_TYPE)) return null;
+        NbtComponent custom = sherd.get(DataComponentTypes.CUSTOM_DATA);
+        if (custom == null) return null;
+        NbtCompound nbt = custom.copyNbt();
+        if (!nbt.contains(NBT_KEY, NbtElement.COMPOUND_TYPE)) return null;
         NbtCompound find = nbt.getCompound(NBT_KEY);
         return isValid(find) ? find : null;
     }
@@ -53,7 +61,7 @@ public final class SherdFind {
     }
 
     public static Identifier structureId(NbtCompound find) {
-        return new Identifier(find.getString(STRUCTURE));
+        return Identifier.of(find.getString(STRUCTURE));
     }
 
     public static BlockPos pos(NbtCompound find) {

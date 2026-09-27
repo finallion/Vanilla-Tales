@@ -1,12 +1,12 @@
 package com.lion.sherdstories.story;
 
 import com.lion.sherdstories.config.SherdStoriesConfig;
-import net.minecraft.block.entity.DecoratedPotBlockEntity;
-import net.minecraft.item.BlockItem;
+import net.minecraft.block.entity.Sherds;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.LoreComponent;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtList;
-import net.minecraft.nbt.NbtString;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
@@ -16,7 +16,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-/// Applies the vanilla-NBT title, lore and glint of a decorated pot from its sherds and finds.
+/// Applies a decorated pot's title, lore and glint components from its sherds and finds.
 public final class StoryDisplay {
     private static final String LORE_FIND_KEY = "sherd_stories.lore.find";
     private static final String LORE_FIND_FALLBACK = "%1$s at %2$s, %3$s";
@@ -26,8 +26,8 @@ public final class StoryDisplay {
     private StoryDisplay() {}
 
     public static void apply(ItemStack pot) {
-        NbtCompound blockEntityNbt = BlockItem.getBlockEntityNbt(pot);
-        DecoratedPotBlockEntity.Sherds sherds = DecoratedPotBlockEntity.Sherds.fromNbt(blockEntityNbt);
+        Sherds sherds = pot.getOrDefault(DataComponentTypes.POT_DECORATIONS, Sherds.DEFAULT);
+        NbtCompound blockEntityNbt = PotFinds.readBlockEntityNbt(pot);
         NbtList finds = PotFinds.read(blockEntityNbt);
 
         applyName(pot, StoryTitle.build(sherds));
@@ -37,7 +37,7 @@ public final class StoryDisplay {
 
     private static void applyName(ItemStack pot, @Nullable MutableText title) {
         if (title == null) return;
-        pot.setCustomName(title.styled(style -> style.withItalic(false).withColor(Formatting.GOLD)));
+        pot.set(DataComponentTypes.CUSTOM_NAME, title.styled(style -> style.withItalic(false).withColor(Formatting.GOLD)));
     }
 
     private static void applyLore(ItemStack pot, NbtList finds) {
@@ -51,16 +51,11 @@ public final class StoryDisplay {
         }
         if (PotFinds.isComplete(finds)) lines.add(Text.translatableWithFallback(LORE_COMPLETE_KEY, LORE_COMPLETE_FALLBACK));
         if (lines.isEmpty()) return;
-
-        NbtList lore = new NbtList();
-        for (Text line : lines) lore.add(NbtString.of(Text.Serializer.toJson(line)));
-        pot.getOrCreateSubNbt("display").put(ItemStack.LORE_KEY, lore);
+        pot.set(DataComponentTypes.LORE, new LoreComponent(lines));
     }
 
     private static void applyGlint(ItemStack pot, NbtList finds) {
         if (!SherdStoriesConfig.get().glint || !PotFinds.isComplete(finds) || pot.hasEnchantments()) return;
-        NbtList enchantments = new NbtList();
-        enchantments.add(new NbtCompound());
-        pot.getOrCreateNbt().put(ItemStack.ENCHANTMENTS_KEY, enchantments);
+        pot.set(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
     }
 }

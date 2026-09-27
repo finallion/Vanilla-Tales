@@ -8,7 +8,7 @@ import org.slf4j.LoggerFactory;
 public final class SherdStories {
     public static final String MOD_ID = "sherd_stories";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
-    public static final Identifier COMPLETE_STORY_ADVANCEMENT = new Identifier(MOD_ID, "complete_story");
+    public static final Identifier COMPLETE_STORY_ADVANCEMENT = Identifier.of(MOD_ID, "complete_story");
 
     private SherdStories() {}
 
