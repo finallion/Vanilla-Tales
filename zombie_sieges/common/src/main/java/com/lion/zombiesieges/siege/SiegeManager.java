@@ -7,6 +7,7 @@ import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkSectionPos;
@@ -27,6 +28,8 @@ import java.util.WeakHashMap;
 
 public final class SiegeManager extends PersistentState {
     public static final String ID = "zombie_sieges";
+    private static final PersistentState.Type<SiegeManager> TYPE =
+            new PersistentState.Type<>(SiegeManager::new, SiegeManager::fromNbt, null);
     private static final int CENTER_SEARCH_RADIUS = 64;
     private static final int ORIGIN_DISTANCE = 32;
     private static final int ORIGIN_ATTEMPTS = 10;
@@ -38,7 +41,7 @@ public final class SiegeManager extends PersistentState {
 
     public static SiegeManager get(ServerWorld world) {
         ServerWorld overworld = world.getServer().getOverworld();
-        return overworld.getPersistentStateManager().getOrCreate(SiegeManager::fromNbt, SiegeManager::new, ID);
+        return overworld.getPersistentStateManager().getOrCreate(TYPE, ID);
     }
 
     public void startSiege(ServerWorld overworld, BlockPos center, BlockPos origin) {
@@ -66,7 +69,7 @@ public final class SiegeManager extends PersistentState {
     }
 
     private static void tickOverworld(ServerWorld overworld) {
-        SiegeManager manager = overworld.getPersistentStateManager().get(SiegeManager::fromNbt, ID);
+        SiegeManager manager = overworld.getPersistentStateManager().get(TYPE, ID);
         if (manager == null) return;
         if (manager.sieges.isEmpty() && manager.strandedZombies.isEmpty()) return;
         manager.tick(overworld);
@@ -135,7 +138,7 @@ public final class SiegeManager extends PersistentState {
     }
 
     @Override
-    public NbtCompound writeNbt(NbtCompound nbt) {
+    public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         NbtList list = new NbtList();
         for (Siege siege : sieges) list.add(siege.writeNbt(new NbtCompound()));
         nbt.put("Sieges", list);
@@ -149,7 +152,7 @@ public final class SiegeManager extends PersistentState {
         return nbt;
     }
 
-    public static SiegeManager fromNbt(NbtCompound nbt) {
+    public static SiegeManager fromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         SiegeManager manager = new SiegeManager();
         NbtList list = nbt.getList("Sieges", NbtElement.COMPOUND_TYPE);
         for (int i = 0; i < list.size(); i++) {

@@ -2,7 +2,7 @@
   "parent": "minecraft:adventure/root",
   "display": {
     "icon": {
-      "item": "minecraft:shield"
+      "id": "minecraft:shield"
     },
     "title": {
       "translate": "zombie_sieges.advancement.hold_the_line.title",

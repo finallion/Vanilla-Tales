@@ -1,6 +1,6 @@
-package com.lion.zombiesieges.platform.forge;
+package com.lion.zombiesieges.platform.neoforge;
 
-import net.minecraftforge.fml.loading.FMLPaths;
+import net.neoforged.fml.loading.FMLPaths;
 
 import java.nio.file.Path;
 

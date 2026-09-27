@@ -1,1 +1,1 @@
-apply from: rootProject.file("gradle/scripts/forge.gradle")
+apply from: rootProject.file("gradle/scripts/neoforge.gradle")

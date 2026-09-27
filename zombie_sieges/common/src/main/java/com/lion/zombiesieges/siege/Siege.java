@@ -3,9 +3,14 @@ package com.lion.zombiesieges.siege;
 import com.lion.zombiesieges.advancement.Advancements;
 import com.lion.zombiesieges.config.ZombieSiegesConfig;
 import com.lion.zombiesieges.mixin.MobEntityAccessor;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.block.Block;
 import net.minecraft.block.BellBlock;
 import net.minecraft.block.BlockState;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.FireworkExplosionComponent;
+import net.minecraft.component.type.FireworksComponent;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityData;
 import net.minecraft.entity.EntityType;
@@ -17,7 +22,6 @@ import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.ZombieEntity;
 import net.minecraft.entity.projectile.FireworkRocketEntity;
-import net.minecraft.item.FireworkRocketItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.loot.LootTable;
@@ -26,9 +30,9 @@ import net.minecraft.loot.context.LootContextParameters;
 import net.minecraft.loot.context.LootContextTypes;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtHelper;
-import net.minecraft.nbt.NbtIntArray;
 import net.minecraft.nbt.NbtList;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
@@ -52,7 +56,7 @@ import java.util.Set;
 import java.util.UUID;
 
 final class Siege {
-    private static final Identifier LOOT_TABLE_ID = new Identifier("zombie_sieges", "gameplay/siege_reward");
+    private static final Identifier LOOT_TABLE_ID = Identifier.of("zombie_sieges", "gameplay/siege_reward");
     private static final int SPAWN_INTERVAL_TICKS = 5;
     private static final int MARCH_INTERVAL_TICKS = 40;
     private static final int BOSS_BAR_REFRESH_TICKS = 20;
@@ -147,24 +151,18 @@ final class Siege {
     private void launchVictoryFirework(ServerWorld world) {
         BlockPos launchPos = center.up();
         ItemStack stack = new ItemStack(Items.FIREWORK_ROCKET);
-        NbtCompound fireworks = stack.getOrCreateSubNbt(FireworkRocketItem.FIREWORKS_KEY);
-        fireworks.putByte(FireworkRocketItem.FLIGHT_KEY, (byte) 1);
-        NbtList explosions = new NbtList();
-        explosions.add(randomExplosion(world));
-        fireworks.put("Explosions", explosions);
+        stack.set(DataComponentTypes.FIREWORKS, new FireworksComponent(1, List.of(randomExplosion(world))));
         FireworkRocketEntity rocket = new FireworkRocketEntity(world,
                 launchPos.getX() + 0.5, launchPos.getY(), launchPos.getZ() + 0.5, stack);
         world.spawnEntity(rocket);
     }
 
-    private static NbtCompound randomExplosion(ServerWorld world) {
-        NbtCompound explosion = new NbtCompound();
-        explosion.putByte(FireworkRocketItem.TYPE_KEY, FIREWORK_SHAPES[world.random.nextInt(FIREWORK_SHAPES.length)]);
-        explosion.put(FireworkRocketItem.COLORS_KEY, new NbtIntArray(pickVillageColors(world)));
-        if (world.random.nextBoolean()) {
-            explosion.put(FireworkRocketItem.FADE_COLORS_KEY, new NbtIntArray(pickVillageColors(world)));
-        }
-        return explosion;
+    private static FireworkExplosionComponent randomExplosion(ServerWorld world) {
+        FireworkExplosionComponent.Type shape = FireworkExplosionComponent.Type.byId(
+                FIREWORK_SHAPES[world.random.nextInt(FIREWORK_SHAPES.length)]);
+        IntList colors = new IntArrayList(pickVillageColors(world));
+        IntList fadeColors = world.random.nextBoolean() ? new IntArrayList(pickVillageColors(world)) : IntList.of();
+        return new FireworkExplosionComponent(shape, colors, fadeColors, false, false);
     }
 
     private static int[] pickVillageColors(ServerWorld world) {
@@ -226,7 +224,7 @@ final class Siege {
         ZombieEntity zombie = new ZombieEntity(world);
         zombie.refreshPositionAndAngles(spawnPos.x, spawnPos.y, spawnPos.z, world.random.nextFloat() * 360.0F, 0.0F);
         EntityData entityData = new ZombieEntity.ZombieData(ZombieEntity.shouldBeBaby(world.random), false);
-        zombie.initialize(world, world.getLocalDifficulty(spawnBlockPos), SpawnReason.EVENT, entityData, (NbtCompound) null);
+        zombie.initialize(world, world.getLocalDifficulty(spawnBlockPos), SpawnReason.EVENT, entityData);
         zombie.setPersistent();
         world.spawnEntityAndPassengers(zombie);
         zombies.add(new TrackedZombie(zombie.getUuid(), waveIndex, zombie.getBlockPos()));
@@ -339,7 +337,8 @@ final class Siege {
     }
 
     private void reward(ServerWorld world, ZombieSiegesConfig config) {
-        LootTable table = world.getServer().getLootManager().getLootTable(LOOT_TABLE_ID);
+        LootTable table = world.getServer().getReloadableRegistries()
+                .getLootTable(RegistryKey.of(RegistryKeys.LOOT_TABLE, LOOT_TABLE_ID));
         LootContextParameterSet params = new LootContextParameterSet.Builder(world)
                 .add(LootContextParameters.ORIGIN, Vec3d.ofCenter(center))
                 .build(LootContextTypes.CHEST);
@@ -373,8 +372,8 @@ final class Siege {
     }
 
     NbtCompound writeNbt(NbtCompound nbt) {
-        nbt.put("Center", NbtHelper.fromBlockPos(center));
-        nbt.put("Origin", NbtHelper.fromBlockPos(origin));
+        nbt.put("Center", blockPosToNbt(center));
+        nbt.put("Origin", blockPosToNbt(origin));
         nbt.putInt("WavesTotal", wavesTotal);
         nbt.putInt("ZombiesPerWaveTotal", zombiesPerWaveTotal);
         nbt.putLong("StartTick", startTick);
@@ -386,7 +385,7 @@ final class Siege {
         nbt.putInt("VictoryFireworksCooldown", victoryFireworksCooldown);
         NbtList zombieList = new NbtList();
         for (TrackedZombie zombie : zombies) {
-            NbtCompound entry = NbtHelper.fromBlockPos(zombie.lastPos);
+            NbtCompound entry = blockPosToNbt(zombie.lastPos);
             entry.putUuid("Id", zombie.id);
             entry.putInt("Wave", zombie.wave);
             zombieList.add(entry);
@@ -403,8 +402,8 @@ final class Siege {
     }
 
     static Siege fromNbt(NbtCompound nbt) {
-        BlockPos center = NbtHelper.toBlockPos(nbt.getCompound("Center"));
-        BlockPos origin = NbtHelper.toBlockPos(nbt.getCompound("Origin"));
+        BlockPos center = blockPosFromNbt(nbt.getCompound("Center"));
+        BlockPos origin = blockPosFromNbt(nbt.getCompound("Origin"));
         int wavesTotal = Math.max(1, nbt.getInt("WavesTotal"));
         int zombiesPerWaveTotal = Math.max(1, nbt.getInt("ZombiesPerWaveTotal"));
         long startTick = nbt.getLong("StartTick");
@@ -419,7 +418,7 @@ final class Siege {
         for (int i = 0; i < zombieList.size(); i++) {
             NbtCompound entry = zombieList.getCompound(i);
             if (!entry.containsUuid("Id")) continue;
-            siege.zombies.add(new TrackedZombie(entry.getUuid("Id"), entry.getInt("Wave"), NbtHelper.toBlockPos(entry)));
+            siege.zombies.add(new TrackedZombie(entry.getUuid("Id"), entry.getInt("Wave"), blockPosFromNbt(entry)));
         }
         NbtList participantList = nbt.getList("Participants", NbtElement.COMPOUND_TYPE);
         for (int i = 0; i < participantList.size(); i++) {
@@ -428,6 +427,19 @@ final class Siege {
             siege.participants.add(entry.getUuid("Id"));
         }
         return siege;
+    }
+
+    /// Writes the X/Y/Z compound that existing save files hold. `NbtHelper.fromBlockPos` writes an int array.
+    private static NbtCompound blockPosToNbt(BlockPos pos) {
+        NbtCompound nbt = new NbtCompound();
+        nbt.putInt("X", pos.getX());
+        nbt.putInt("Y", pos.getY());
+        nbt.putInt("Z", pos.getZ());
+        return nbt;
+    }
+
+    private static BlockPos blockPosFromNbt(NbtCompound nbt) {
+        return new BlockPos(nbt.getInt("X"), nbt.getInt("Y"), nbt.getInt("Z"));
     }
 
     private static final class TrackedZombie {
