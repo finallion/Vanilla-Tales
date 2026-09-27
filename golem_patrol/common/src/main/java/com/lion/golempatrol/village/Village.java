@@ -162,7 +162,7 @@ public final class Village {
         long time = world.getTime();
         this.unreachableUntil.values().removeIf(until -> until <= time);
         List<IronGolemEntity> golems = world.getEntitiesByClass(IronGolemEntity.class, new Box(this.bell).expand(RANGE),
-            golem -> golem.isAlive() && world.shouldTickEntity(golem.getBlockPos())
+            golem -> golem.isAlive() && world.shouldTickEntityAt(golem.getBlockPos())
                 && !this.unreachableUntil.containsKey(golem.getUuid())
                 && this.bell.equals(bellOf(world, golem)));
 

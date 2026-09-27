@@ -26,7 +26,7 @@ public final class NaturalVillage {
     @Nullable
     public static ChunkPos villageId(ServerWorld world, BlockPos pos) {
         if (!world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) return null;
-        Registry<Structure> registry = world.getRegistryManager().get(RegistryKeys.STRUCTURE);
+        Registry<Structure> registry = world.getRegistryManager().getOrThrow(RegistryKeys.STRUCTURE);
         Map<Structure, LongSet> references = world.getStructureAccessor().getStructureReferences(pos);
         for (Map.Entry<Structure, LongSet> entry : references.entrySet()) {
             if (!isVillage(registry, entry.getKey())) continue;
