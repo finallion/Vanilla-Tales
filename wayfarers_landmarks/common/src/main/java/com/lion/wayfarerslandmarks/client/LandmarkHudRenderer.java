@@ -33,6 +33,8 @@ public final class LandmarkHudRenderer {
     private LandmarkHudRenderer() {}
 
     public static void render(DrawContext context) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.options.hudHidden && client.currentScreen == null) return;
         LandmarkPayload payload = HudState.current();
         if (payload == null) return;
         HudConfig config = HudConfig.get();
@@ -46,7 +48,6 @@ public final class LandmarkHudRenderer {
             }
         }
 
-        MinecraftClient client = MinecraftClient.getInstance();
         TextRenderer textRenderer = client.textRenderer;
         int centerX = client.getWindow().getScaledWidth() / 2 + config.offsetX;
         int bossBarShift = bossBarHeight(client, context.getScaledWindowHeight());

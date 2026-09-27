@@ -1,14 +1,21 @@
 package com.lion.wayfarerslandmarks.network;
 
+import com.lion.wayfarerslandmarks.WayfarersLandmarks;
 import net.minecraft.network.PacketByteBuf;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.packet.CustomPayload;
 import net.minecraft.text.Text;
+import net.minecraft.text.TextCodecs;
 import net.minecraft.util.Identifier;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public record LandmarkPayload(Identifier structureId, Text title, Text subtitle, List<Hint> hints, Kind kind) {
+public record LandmarkPayload(Identifier structureId, Text title, Text subtitle, List<Hint> hints, Kind kind) implements CustomPayload {
+    public static final CustomPayload.Id<LandmarkPayload> ID = new CustomPayload.Id<>(Identifier.of(WayfarersLandmarks.MOD_ID, "title"));
+    public static final PacketCodec<PacketByteBuf, LandmarkPayload> CODEC = PacketCodec.of(LandmarkPayload::write, LandmarkPayload::read);
+
     private static final int MAX_HINTS = 32;
     private static final int MAX_DETAIL_LENGTH = 256;
     private static final int MAX_COUNT = 999_999;
@@ -24,12 +31,17 @@ public record LandmarkPayload(Identifier structureId, Text title, Text subtitle,
         return new LandmarkPayload(structureId, Text.empty(), Text.empty(), List.of(), Kind.LEAVE);
     }
 
+    @Override
+    public CustomPayload.Id<LandmarkPayload> getId() {
+        return ID;
+    }
+
     /// The kind is the last field. A buffer without it reads as INTRO.
-    public void write(PacketByteBuf buf) {
+    private void write(PacketByteBuf buf) {
         buf.writeIdentifier(structureId);
         buf.writeBoolean(kind == Kind.LEAVE);
-        buf.writeText(title);
-        buf.writeText(subtitle);
+        TextCodecs.PACKET_CODEC.encode(buf, title);
+        TextCodecs.PACKET_CODEC.encode(buf, subtitle);
         buf.writeVarInt(hints.size());
         for (Hint hint : hints) {
             buf.writeEnumConstant(hint.type());
@@ -39,11 +51,11 @@ public record LandmarkPayload(Identifier structureId, Text title, Text subtitle,
         buf.writeEnumConstant(kind);
     }
 
-    public static LandmarkPayload read(PacketByteBuf buf) {
+    private static LandmarkPayload read(PacketByteBuf buf) {
         Identifier structureId = buf.readIdentifier();
         boolean leave = buf.isReadable() && buf.readBoolean();
-        Text title = buf.readText();
-        Text subtitle = buf.readText();
+        Text title = TextCodecs.PACKET_CODEC.decode(buf);
+        Text subtitle = TextCodecs.PACKET_CODEC.decode(buf);
         int count = clamp(buf.readVarInt(), MAX_HINTS);
         List<Hint> hints = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {

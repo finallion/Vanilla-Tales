@@ -1,5 +1,6 @@
 package com.lion.wayfarerslandmarks.structure;
 
+import com.lion.wayfarerslandmarks.access.HeldStacksAccess;
 import com.lion.wayfarerslandmarks.mixin.LootableContainerAccessor;
 import com.lion.wayfarerslandmarks.util.ReadableNames;
 import net.minecraft.block.AbstractPressurePlateBlock;
@@ -120,7 +121,7 @@ public final class LandmarkScanner {
     /// Mineshafts keep their loot in chest minecarts, which are entities, not block entities.
     private static void refreshLootCarts(ServerWorld world, BlockBox bounds, LandmarkRecord record) {
         for (StorageMinecartEntity cart : world.getEntitiesByClass(StorageMinecartEntity.class, Box.from(bounds),
-                cart -> cart.getLootTableId() != null)) {
+                cart -> cart.getLootTable() != null)) {
             if (!record.lootedCarts.contains(cart.getUuid())) record.unlootedCarts.put(cart.getUuid(), cart.getBlockPos().asLong());
         }
         Iterator<Map.Entry<UUID, Long>> it = record.unlootedCarts.entrySet().iterator();
@@ -129,7 +130,7 @@ public final class LandmarkScanner {
             boolean looted;
             if (world.getEntity(entry.getKey()) instanceof StorageMinecartEntity cart && !cart.isRemoved()) {
                 entry.setValue(cart.getBlockPos().asLong());
-                looted = cart.getLootTableId() == null;
+                looted = cart.getLootTable() == null;
             } else {
                 // A cart missing where entities are loaded was broken; elsewhere it is only unloaded.
                 BlockPos lastPos = BlockPos.fromLong(entry.getValue());
@@ -192,7 +193,7 @@ public final class LandmarkScanner {
                 scanContainer(world, pos, container, record);
             } else if (blockEntity instanceof MobSpawnerBlockEntity spawner) {
                 record.spawnerPositions.add(pos.asLong());
-                addSpawnerTypes(spawner, record);
+                addSpawnerTypes(world, spawner, record);
             }
 
             if (block == Blocks.TRIPWIRE_HOOK || block == Blocks.TNT) {
@@ -217,10 +218,10 @@ public final class LandmarkScanner {
     /// A dispenser or dropper is a trap, never loot, even while its jungle-temple loot table has not fired yet.
     private static void scanContainer(ServerWorld world, BlockPos pos, LootableContainerBlockEntity container, LandmarkRecord record) {
         LootableContainerAccessor accessor = (LootableContainerAccessor) container;
-        boolean hasLootTable = accessor.wayfarersLandmarks$getLootTableId() != null;
+        boolean hasLootTable = accessor.wayfarersLandmarks$getLootTable() != null;
 
-        if (container instanceof DispenserBlockEntity) {
-            if (hasLootTable || hasArrow(accessor)) record.trapPositions.add(pos.asLong());
+        if (container instanceof DispenserBlockEntity dispenser) {
+            if (hasLootTable || hasArrow((HeldStacksAccess) dispenser)) record.trapPositions.add(pos.asLong());
         } else if ((container instanceof ChestBlockEntity || container instanceof BarrelBlockEntity) && hasLootTable) {
             record.lootPositions.add(pos.asLong());
         }
@@ -230,8 +231,8 @@ public final class LandmarkScanner {
         }
     }
 
-    private static boolean hasArrow(LootableContainerAccessor accessor) {
-        for (ItemStack stack : accessor.wayfarersLandmarks$getInvStackList()) {
+    private static boolean hasArrow(HeldStacksAccess heldStacks) {
+        for (ItemStack stack : heldStacks.wayfarersLandmarks$getInvStackList()) {
             if (stack.isOf(Items.ARROW)) return true;
         }
         return false;
@@ -261,12 +262,12 @@ public final class LandmarkScanner {
         if (!isChunkLoadedAt(world, pos)) return false;
         BlockEntity blockEntity = world.getBlockEntity(pos);
         if (!(blockEntity instanceof LootableContainerBlockEntity container)) return false;
-        return ((LootableContainerAccessor) container).wayfarersLandmarks$getLootTableId() != null;
+        return ((LootableContainerAccessor) container).wayfarersLandmarks$getLootTable() != null;
     }
 
     /// Reads the entity ids a spawner may spawn from its saved NBT, without touching its private fields.
-    private static void addSpawnerTypes(MobSpawnerBlockEntity spawner, LandmarkRecord record) {
-        NbtCompound nbt = spawner.createNbt();
+    private static void addSpawnerTypes(ServerWorld world, MobSpawnerBlockEntity spawner, LandmarkRecord record) {
+        NbtCompound nbt = spawner.createNbt(world.getRegistryManager());
         NbtCompound spawnData = nbt.getCompound("SpawnData");
         addEntityId(spawnData.getCompound("entity"), record);
         NbtList potentials = nbt.getList("SpawnPotentials", NbtElement.COMPOUND_TYPE);

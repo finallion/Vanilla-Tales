@@ -12,7 +12,7 @@ import org.jetbrains.annotations.Nullable;
 
 /// Finds vanilla desert wells by their block shape. A desert well is a feature, so no structure start records it.
 public final class DesertWells {
-    public static final Identifier ID = new Identifier("minecraft", "desert_well");
+    public static final Identifier ID = Identifier.of("minecraft", "desert_well");
     private static final int SEARCH_HORIZONTAL = 6;
     private static final int SEARCH_BELOW = 6;
     private static final int SEARCH_ABOVE = 4;

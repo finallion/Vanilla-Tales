@@ -1,20 +1,17 @@
-package com.lion.wayfarerslandmarks.platform.forge;
+package com.lion.wayfarerslandmarks.platform.neoforge;
 
-import com.lion.wayfarerslandmarks.mixin.ServerPlayNetworkHandlerAccessor;
 import com.lion.wayfarerslandmarks.network.LandmarkPayload;
-import net.minecraft.network.ClientConnection;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraftforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class NetworkSenderImpl {
     private NetworkSenderImpl() {}
 
     public static boolean canSend(ServerPlayerEntity player) {
-        ClientConnection connection = ((ServerPlayNetworkHandlerAccessor) player.networkHandler).wayfarersLandmarks$getConnection();
-        return WayfarersNetwork.CHANNEL.isRemotePresent(connection);
+        return player.networkHandler.hasChannel(LandmarkPayload.ID);
     }
 
     public static void send(ServerPlayerEntity player, LandmarkPayload payload) {
-        WayfarersNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), payload);
+        PacketDistributor.sendToPlayer(player, payload);
     }
 }

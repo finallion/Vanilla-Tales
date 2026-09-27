@@ -47,7 +47,7 @@ public final class LandmarkManager {
     private static final int CHECK_INTERVAL_TICKS = 10;
     private static final int GROWTH_HORIZONTAL = 4;
     private static final int GROWTH_VERTICAL = 2;
-    private static final Identifier DROWNED_ID = new Identifier("minecraft", "drowned");
+    private static final Identifier DROWNED_ID = Identifier.of("minecraft", "drowned");
     private static final int DESERT_TEMPLE_DEPTH = 14;
 
     /// Per-world, never saved. Lets a Carpet "/tick freeze" stop this check instead of running every tick.

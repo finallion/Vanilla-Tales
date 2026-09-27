@@ -8,7 +8,7 @@ import net.minecraft.world.gen.structure.Structure;
 
 public final class LandmarkTags {
     public static final TagKey<Structure> TITLED = TagKey.of(RegistryKeys.STRUCTURE,
-            new Identifier(WayfarersLandmarks.MOD_ID, "titled"));
+            Identifier.of(WayfarersLandmarks.MOD_ID, "titled"));
 
     private LandmarkTags() {}
 }

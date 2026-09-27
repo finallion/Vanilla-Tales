@@ -11,7 +11,7 @@ import org.jetbrains.annotations.Nullable;
 
 /// Uses reflection, so this mod has no compile-time dependency on Ghost Crews.
 public final class GhostCrewsBridge {
-    public static final TagKey<Structure> WRECKS = TagKey.of(RegistryKeys.STRUCTURE, new Identifier("ghost_crews", "wrecks"));
+    public static final TagKey<Structure> WRECKS = TagKey.of(RegistryKeys.STRUCTURE, Identifier.of("ghost_crews", "wrecks"));
 
     private static Boolean loaded;
     private static boolean reflectionFailed;

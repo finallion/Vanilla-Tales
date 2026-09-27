@@ -22,7 +22,7 @@ import java.util.Map;
 /// Draws a GUI item like DrawContext.drawItem, but through blending layers, so the icon fades with its text.
 /// Vanilla draws block and chest icons with cutout layers, which ignore alpha until they vanish at once.
 final class FadingItemDrawer {
-    private static final Identifier ZOMBIE_SKULL_TEXTURE = new Identifier("textures/entity/zombie/zombie.png");
+    private static final Identifier ZOMBIE_SKULL_TEXTURE = Identifier.of("textures/entity/zombie/zombie.png");
 
     private static Map<RenderLayer, RenderLayer> blendingLayers;
 

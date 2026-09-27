@@ -1,21 +1,21 @@
-package com.lion.wayfarerslandmarks.forge;
+package com.lion.wayfarerslandmarks.neoforge;
 
 import com.lion.wayfarerslandmarks.WayfarersLandmarks;
 import com.lion.wayfarerslandmarks.structure.LandmarkManager;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
-@Mod.EventBusSubscriber(modid = WayfarersLandmarks.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
-public final class WayfarersLandmarksForgeEvents {
-    private WayfarersLandmarksForgeEvents() {}
+@EventBusSubscriber(modid = WayfarersLandmarks.MOD_ID)
+public final class WayfarersLandmarksNeoForgeEvents {
+    private WayfarersLandmarksNeoForgeEvents() {}
 
     @SubscribeEvent
-    public static void onWorldTick(TickEvent.LevelTickEvent event) {
-        if (event.phase == TickEvent.Phase.END && event.level instanceof ServerWorld world) {
+    public static void onWorldTick(LevelTickEvent.Post event) {
+        if (event.getLevel() instanceof ServerWorld world) {
             LandmarkManager.tick(world);
         }
     }

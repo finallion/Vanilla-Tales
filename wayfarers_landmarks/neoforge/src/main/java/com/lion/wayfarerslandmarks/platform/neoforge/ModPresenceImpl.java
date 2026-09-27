@@ -1,6 +1,6 @@
-package com.lion.wayfarerslandmarks.platform.forge;
+package com.lion.wayfarerslandmarks.platform.neoforge;
 
-import net.minecraftforge.fml.ModList;
+import net.neoforged.fml.ModList;
 
 public final class ModPresenceImpl {
     private ModPresenceImpl() {}

@@ -4,6 +4,7 @@ import com.lion.wayfarerslandmarks.config.WayfarersLandmarksConfig;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.world.PersistentState;
 
@@ -17,12 +18,14 @@ import java.util.UUID;
 public class LandmarkVisitState extends PersistentState {
     public static final String ID = "wayfarers_landmarks_visits";
     private static final int MAX_ENTRIES_PER_PLAYER = 2048;
+    private static final PersistentState.Type<LandmarkVisitState> TYPE =
+            new PersistentState.Type<>(LandmarkVisitState::new, LandmarkVisitState::fromNbt, null);
 
     private final Map<String, Map<UUID, Long>> visits = new HashMap<>();
     private long lastKnownTick;
 
     public static LandmarkVisitState get(ServerWorld world) {
-        return world.getPersistentStateManager().getOrCreate(LandmarkVisitState::fromNbt, LandmarkVisitState::new, ID);
+        return world.getPersistentStateManager().getOrCreate(TYPE, ID);
     }
 
     public boolean shouldShow(String key, UUID player, long nowTick, long cooldownTicks) {
@@ -40,7 +43,7 @@ public class LandmarkVisitState extends PersistentState {
     }
 
     @Override
-    public NbtCompound writeNbt(NbtCompound nbt) {
+    public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         prune();
         NbtList entries = new NbtList();
         for (Map.Entry<String, Map<UUID, Long>> entry : visits.entrySet()) {
@@ -101,7 +104,7 @@ public class LandmarkVisitState extends PersistentState {
         }
     }
 
-    public static LandmarkVisitState fromNbt(NbtCompound nbt) {
+    private static LandmarkVisitState fromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         LandmarkVisitState state = new LandmarkVisitState();
         NbtList entries = nbt.getList("Visits", NbtElement.COMPOUND_TYPE);
         for (int i = 0; i < entries.size(); i++) {

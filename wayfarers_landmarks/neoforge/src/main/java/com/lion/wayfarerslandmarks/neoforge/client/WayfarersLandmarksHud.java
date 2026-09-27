@@ -1,34 +1,31 @@
-package com.lion.wayfarerslandmarks.forge.client;
+package com.lion.wayfarerslandmarks.neoforge.client;
 
 import com.lion.wayfarerslandmarks.WayfarersLandmarks;
 import com.lion.wayfarerslandmarks.client.LandmarkHudRenderer;
 import com.lion.wayfarerslandmarks.config.HudConfig;
 import com.lion.wayfarerslandmarks.hud.HudState;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
-import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraft.util.Identifier;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.common.NeoForge;
 
-/// Forge loads this class only on the client, since the subscriber is restricted to Dist.CLIENT.
-@Mod.EventBusSubscriber(modid = WayfarersLandmarks.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+/// The mod entry point calls this only on the client, so a dedicated server never loads it.
 public final class WayfarersLandmarksHud {
     private WayfarersLandmarksHud() {}
 
-    @SubscribeEvent
-    public static void onClientSetup(FMLClientSetupEvent event) {
+    public static void init(IEventBus modBus) {
         HudConfig.load();
+        modBus.addListener(WayfarersLandmarksHud::onRegisterLayers);
+        NeoForge.EVENT_BUS.addListener(WayfarersLandmarksHud::onLoggingOut);
     }
 
-    @SubscribeEvent
-    public static void onRegisterOverlays(RegisterGuiOverlaysEvent event) {
-        event.registerAboveAll("title", (gui, context, partialTick, screenWidth, screenHeight) ->
-                LandmarkHudRenderer.render(context));
+    private static void onRegisterLayers(RegisterGuiLayersEvent event) {
+        event.registerAboveAll(Identifier.of(WayfarersLandmarks.MOD_ID, "title"),
+                (context, tickCounter) -> LandmarkHudRenderer.render(context));
     }
 
-    @SubscribeEvent
-    public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+    private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         HudState.reset();
     }
 }
