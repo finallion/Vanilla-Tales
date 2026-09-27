@@ -29,6 +29,10 @@ public final class ZombieSiegesCommand {
             source.sendError(Text.literal("Zombie sieges only happen in the Overworld."));
             return 0;
         }
+        if (overworld.isDay()) {
+            source.sendError(Text.literal("Zombie sieges only happen at night."));
+            return 0;
+        }
         BlockPos anchor = player.getBlockPos();
         BlockPos origin = SiegeManager.findOrigin(overworld, anchor);
         if (origin == null) {
