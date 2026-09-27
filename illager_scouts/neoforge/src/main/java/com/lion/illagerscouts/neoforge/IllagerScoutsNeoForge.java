@@ -1,31 +1,31 @@
-package com.lion.illagerscouts.forge;
+package com.lion.illagerscouts.neoforge;
 
 import com.lion.illagerscouts.IllagerScouts;
 import com.lion.illagerscouts.command.IllagerScoutsCommand;
 import com.lion.illagerscouts.village.ForecastService;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.living.LivingDeathEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.fml.common.Mod;
 
 @Mod(IllagerScouts.MOD_ID)
-public class IllagerScoutsForge {
-    public IllagerScoutsForge() {
+public class IllagerScoutsNeoForge {
+    public IllagerScoutsNeoForge() {
         IllagerScouts.init();
-        MinecraftForge.EVENT_BUS.addListener(this::onRegisterCommands);
-        MinecraftForge.EVENT_BUS.addListener(this::onWorldTick);
-        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, this::onLivingDeath);
+        NeoForge.EVENT_BUS.addListener(this::onRegisterCommands);
+        NeoForge.EVENT_BUS.addListener(this::onWorldTick);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, this::onLivingDeath);
     }
 
     private void onRegisterCommands(RegisterCommandsEvent event) {
         IllagerScoutsCommand.register(event.getDispatcher());
     }
 
-    private void onWorldTick(TickEvent.LevelTickEvent event) {
-        if (event.phase == TickEvent.Phase.END && event.level instanceof ServerWorld world) {
+    private void onWorldTick(LevelTickEvent.Post event) {
+        if (event.getLevel() instanceof ServerWorld world) {
             ForecastService.onEndWorldTick(world);
         }
     }

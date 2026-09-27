@@ -5,6 +5,7 @@ import com.lion.illagerscouts.access.ScoutData;
 import com.lion.illagerscouts.advancement.Advancements;
 import com.lion.illagerscouts.config.IllagerScoutsConfig;
 import com.lion.illagerscouts.state.ScoutForecastState;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.SpawnReason;
@@ -19,7 +20,7 @@ import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.item.FilledMapItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.item.map.MapIcon;
+import net.minecraft.item.map.MapDecorationTypes;
 import net.minecraft.item.map.MapState;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.RegistryKeys;
@@ -53,7 +54,7 @@ import java.util.WeakHashMap;
 
 public final class ForecastService {
     private static final TagKey<Structure> SCOUT_MAP_TARGET =
-            TagKey.of(RegistryKeys.STRUCTURE, new Identifier(IllagerScouts.MOD_ID, "scout_map_target"));
+            TagKey.of(RegistryKeys.STRUCTURE, Identifier.of(IllagerScouts.MOD_ID, "scout_map_target"));
 
     private static final int RING_SAMPLES = 24;
     private static final int POST_MIN_RADIUS = 40;
@@ -274,7 +275,7 @@ public final class ForecastService {
             return null;
         }
         scout.refreshPositionAndAngles(post, 0.0F, 0.0F);
-        scout.initialize(world, world.getLocalDifficulty(post), SpawnReason.PATROL, null, null);
+        scout.initialize(world, world.getLocalDifficulty(post), SpawnReason.PATROL, null);
         scout.setPatrolLeader(false);
         scout.setAbleToJoinRaid(false);
         scout.equipStack(EquipmentSlot.MAINHAND, new ItemStack(Items.SPYGLASS));
@@ -365,7 +366,7 @@ public final class ForecastService {
                 member.setPatrolLeader(true);
             }
             member.refreshPositionAndAngles(spawnPos, 0.0F, 0.0F);
-            member.initialize(world, world.getLocalDifficulty(spawnPos), SpawnReason.PATROL, null, null);
+            member.initialize(world, world.getLocalDifficulty(spawnPos), SpawnReason.PATROL, null);
             member.setPatrolTarget(bell);
             world.spawnEntityAndPassengers(member);
         }
@@ -448,8 +449,8 @@ public final class ForecastService {
         }
         ItemStack map = FilledMapItem.createMap(world, target.getX(), target.getZ(), (byte) 2, true, true);
         FilledMapItem.fillExplorationMap(world, map);
-        MapState.addDecorationsNbt(map, target, "+", MapIcon.Type.RED_X);
-        map.setCustomName(Text.translatableWithFallback("illager_scouts.item.scouts_map.name", "Scout's Map"));
+        MapState.addDecorationsNbt(map, target, "+", MapDecorationTypes.RED_X);
+        map.set(DataComponentTypes.CUSTOM_NAME, Text.translatableWithFallback("illager_scouts.item.scouts_map.name", "Scout's Map"));
         world.spawnEntity(new ItemEntity(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, map));
         Advancements.grant(killer, "shoot_the_messenger");
     }
