@@ -270,7 +270,7 @@ public final class ForecastService {
     }
 
     private static PillagerEntity spawnScout(ServerWorld world, BlockPos post, BlockPos bell) {
-        PillagerEntity scout = EntityType.PILLAGER.create(world);
+        PillagerEntity scout = EntityType.PILLAGER.create(world, SpawnReason.PATROL);
         if (scout == null) {
             return null;
         }
@@ -358,7 +358,7 @@ public final class ForecastService {
                     type = EntityType.VINDICATOR;
                 }
             }
-            PatrolEntity member = type.create(world);
+            PatrolEntity member = type.create(world, SpawnReason.PATROL);
             if (member == null) {
                 continue;
             }
