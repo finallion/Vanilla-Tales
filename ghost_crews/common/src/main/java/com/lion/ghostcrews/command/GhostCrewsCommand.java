@@ -4,7 +4,6 @@ import com.lion.ghostcrews.config.GhostCrewsConfig;
 import com.lion.ghostcrews.wreck.CrewMember;
 import com.lion.ghostcrews.wreck.WreckIdentity;
 import com.lion.ghostcrews.wreck.WreckManager;
-import com.lion.ghostcrews.wreck.WreckNaming;
 import com.lion.ghostcrews.wreck.WreckRecord;
 import com.lion.ghostcrews.wreck.WreckState;
 import com.mojang.brigadier.CommandDispatcher;
@@ -46,8 +45,9 @@ public final class GhostCrewsCommand {
             return 0;
         }
         long key = ChunkPos.toLong(nearest.getPos().x, nearest.getPos().z);
-        WreckRecord record = WreckState.get(world).record(key);
-        WreckIdentity identity = WreckNaming.generate(world.getSeed(), key);
+        WreckState state = WreckState.get(world);
+        WreckRecord record = state.record(key);
+        WreckIdentity identity = WreckManager.identity(world, state, key);
 
         rule(source);
         source.sendFeedback(() -> Text.literal(identity.shipName()).formatted(Formatting.GOLD)

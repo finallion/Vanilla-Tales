@@ -8,4 +8,9 @@ public record WreckIdentity(String shipName, int crewSize, String captainSurname
     public String crewName(int index) {
         return index >= 0 && index < crewNames.size() ? crewNames.get(index) : "Sailor";
     }
+
+    public WreckIdentity withCrewSize(int newCrewSize) {
+        return new WreckIdentity(shipName, newCrewSize, captainSurname, crewNames, capColor, originPort,
+                destinationPort, cargo, lastEntry);
+    }
 }

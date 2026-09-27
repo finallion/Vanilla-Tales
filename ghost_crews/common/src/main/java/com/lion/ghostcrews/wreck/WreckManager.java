@@ -57,6 +57,7 @@ import org.jetbrains.annotations.Nullable;
 import it.unimi.dsi.fastutil.longs.LongSet;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -68,6 +69,7 @@ import java.util.function.Predicate;
 public final class WreckManager {
     private static final TagKey<Structure> WRECKS = TagKey.of(RegistryKeys.STRUCTURE,
             new Identifier(GhostCrews.MOD_ID, "wrecks"));
+    private static final int SIGN_LINE_CHARS = 15;
     private static final Map<ServerWorld, Long> LAST_TICK_TIMES = new WeakHashMap<>();
 
     private WreckManager() {}
@@ -154,7 +156,7 @@ public final class WreckManager {
         state.markDirty();
         if (crewIndex != 0 || killer == null) return;
 
-        WreckIdentity identity = WreckNaming.generate(world.getSeed(), wreckKey);
+        WreckIdentity identity = identity(world, state, wreckKey, record);
         if (!record.logDropped) {
             record.logDropped = true;
             state.markDirty();
@@ -206,19 +208,33 @@ public final class WreckManager {
         entity.setPositionTarget(wreckBox(start).getCenter(), GhostCrewsConfig.get().leashRadius);
     }
 
+    /// Returns the wreck's stored identity, or generates and stores one on first use.
+    public static WreckIdentity identity(ServerWorld world, WreckState state, long key) {
+        return identity(world, state, key, state.record(key));
+    }
+
+    /// A newly generated identity keeps an already-populated crew list at its own size.
+    private static WreckIdentity identity(ServerWorld world, WreckState state, long key, WreckRecord record) {
+        if (record.identity != null) return record.identity;
+        WreckIdentity generated = WreckNaming.generate(world.getSeed(), key);
+        record.identity = record.crew.isEmpty() ? generated : generated.withCrewSize(record.crew.size());
+        state.markDirty();
+        return record.identity;
+    }
+
     private static void process(ServerWorld world, WreckState state, GhostCrewsConfig config,
                                  StructureStart start, long key) {
         BlockBox box = wreckBox(start);
         if (!isBoxLoaded(world, box)) return;
 
         WreckRecord record = state.record(key);
-        if (!record.chestsScanned || record.chestPositions.isEmpty()) {
+        if (!record.chestsScanned) {
             scanChests(world, box, record);
             record.chestsScanned = true;
             state.markDirty();
         }
         if (record.crew.isEmpty() && !record.pacified) {
-            WreckIdentity identity = WreckNaming.generate(world.getSeed(), key);
+            WreckIdentity identity = identity(world, state, key, record);
             for (int i = 0; i < identity.crewSize(); i++) record.crew.add(new CrewMember(i));
             state.markDirty();
         }
@@ -234,7 +250,7 @@ public final class WreckManager {
             return;
         }
 
-        WreckIdentity identity = WreckNaming.generate(world.getSeed(), key);
+        WreckIdentity identity = identity(world, state, key, record);
         spawnCrew(world, state, config, record, box, key, identity, false);
     }
 
@@ -247,7 +263,7 @@ public final class WreckManager {
         WreckRecord record = state.record(key);
         if (record.pacified) return;
 
-        WreckIdentity identity = WreckNaming.generate(world.getSeed(), key);
+        WreckIdentity identity = identity(world, state, key, record);
         if (record.crew.isEmpty()) {
             for (int i = 0; i < identity.crewSize(); i++) record.crew.add(new CrewMember(i));
             state.markDirty();
@@ -393,7 +409,7 @@ public final class WreckManager {
             }
             member.entityUuid = null;
         }
-        placeSign(world, wreckBox(start), WreckNaming.generate(world.getSeed(), key).shipName());
+        placeSign(world, wreckBox(start), identity(world, state, key, record).shipName());
         grantLaidToRest(world, config, wreckBox(start));
         state.markDirty();
     }
@@ -410,33 +426,46 @@ public final class WreckManager {
     }
 
     private static void placeSign(ServerWorld world, BlockBox box, String shipName) {
-        BlockPos mast = findMast(world, box);
-        if (mast == null) return;
-        if (!trySign(world, box, mast, shipName, true)) {
-            trySign(world, box, mast, shipName, false);
+        List<BlockPos> candidates = findMastCandidates(world, box);
+        for (BlockPos candidate : candidates) {
+            if (trySign(world, candidate, shipName)) return;
         }
     }
 
-    @Nullable
-    private static BlockPos findMast(ServerWorld world, BlockBox box) {
-        BlockPos mast = null;
-        int topY = Integer.MIN_VALUE;
-        for (BlockPos pos : (Iterable<BlockPos>) BlockPos.stream(box)::iterator) {
-            if (pos.getY() > topY && world.getBlockState(pos).isIn(BlockTags.LOGS)) {
-                mast = pos.toImmutable();
-                topY = pos.getY();
+    /// Splits the name at spaces into at most three lines that fit a sign. The fourth line holds "at rest".
+    private static List<String> wrapForSign(String name) {
+        List<String> lines = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        for (String word : name.split(" ")) {
+            if (current.length() > 0 && current.length() + 1 + word.length() > SIGN_LINE_CHARS && lines.size() < 2) {
+                lines.add(current.toString());
+                current.setLength(0);
             }
+            if (current.length() > 0) current.append(' ');
+            current.append(word);
         }
-        return mast;
+        lines.add(current.toString());
+        return lines;
     }
 
-    private static boolean trySign(ServerWorld world, BlockBox box, BlockPos mast, String shipName, boolean insideOnly) {
+    private static List<BlockPos> findMastCandidates(ServerWorld world, BlockBox box) {
+        List<BlockPos> candidates = new ArrayList<>();
+        for (BlockPos pos : (Iterable<BlockPos>) BlockPos.stream(box)::iterator) {
+            BlockState state = world.getBlockState(pos);
+            if (state.isIn(BlockTags.LOGS) || state.isIn(BlockTags.PLANKS)) candidates.add(pos.toImmutable());
+        }
+        // The mast is built from logs, so any log beats a higher plank.
+        candidates.sort(Comparator.<BlockPos>comparingInt(pos -> world.getBlockState(pos).isIn(BlockTags.LOGS) ? 0 : 1)
+                .thenComparing(Comparator.comparingInt(BlockPos::getY).reversed()));
+        return candidates;
+    }
+
+    private static boolean trySign(ServerWorld world, BlockPos post, String shipName) {
         for (Direction direction : Direction.Type.HORIZONTAL) {
-            BlockPos target = mast.offset(direction);
-            if (insideOnly && !box.contains(target)) continue;
+            BlockPos target = post.offset(direction);
             if (!isChunkLoadedAt(world, target)) continue;
             BlockState targetState = world.getBlockState(target);
-            boolean water = targetState.getFluidState().isIn(FluidTags.WATER) && targetState.getFluidState().isStill();
+            boolean water = targetState.isOf(Blocks.WATER) && targetState.getFluidState().isStill();
             if (!targetState.isAir() && !water) continue;
 
             BlockState signState = Blocks.OAK_WALL_SIGN.getDefaultState()
@@ -444,11 +473,14 @@ public final class WreckManager {
                     .with(AbstractSignBlock.WATERLOGGED, water);
             world.setBlockState(target, signState, Block.NOTIFY_ALL);
             if (world.getBlockEntity(target) instanceof SignBlockEntity sign) {
-                sign.setText(new SignText()
-                        .withMessage(0, Text.literal(shipName))
-                        .withMessage(1, Text.translatableWithFallback("ghost_crews.sign.at_rest", "at rest")), true);
+                SignText text = new SignText();
+                List<String> nameLines = wrapForSign(shipName);
+                for (int line = 0; line < nameLines.size(); line++) {
+                    text = text.withMessage(line, Text.literal(nameLines.get(line)));
+                }
+                text = text.withMessage(nameLines.size(), Text.translatableWithFallback("ghost_crews.sign.at_rest", "at rest"));
+                sign.setText(text, true);
                 sign.setWaxed(true);
-                sign.markDirty();
             }
             return true;
         }
