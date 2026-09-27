@@ -3,8 +3,8 @@ package com.lion.sherdstories.neoforge;
 import com.lion.sherdstories.SherdStories;
 import com.lion.sherdstories.story.DecoratedPotInteraction;
 import net.minecraft.util.ActionResult;
+import net.minecraft.util.TriState;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.fml.common.Mod;
 

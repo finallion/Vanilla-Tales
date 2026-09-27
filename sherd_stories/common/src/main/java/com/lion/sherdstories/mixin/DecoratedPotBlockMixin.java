@@ -10,7 +10,7 @@ import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.DecoratedPotBlockEntity;
 import net.minecraft.item.Items;
 import net.minecraft.item.ItemStack;
-import net.minecraft.loot.context.LootContextParameterSet;
+import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.loot.context.LootContextParameters;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtList;
@@ -28,7 +28,7 @@ public abstract class DecoratedPotBlockMixin {
 
     @Inject(method = "getDroppedStacks", at = @At("RETURN"))
     private void sherdstories$carryFinds(
-        BlockState state, LootContextParameterSet.Builder builder, CallbackInfoReturnable<List<ItemStack>> cir
+        BlockState state, LootWorldContext.Builder builder, CallbackInfoReturnable<List<ItemStack>> cir
     ) {
         BlockEntity blockEntity = builder.getOptional(LootContextParameters.BLOCK_ENTITY);
         if (!(blockEntity instanceof DecoratedPotBlockEntity pot)) return;
@@ -45,7 +45,7 @@ public abstract class DecoratedPotBlockMixin {
     @Unique
     private static void sherdstories$tagShatteredSherds(List<ItemStack> drops, NbtList finds) {
         for (int i = 0; i < 4; i++) {
-            NbtCompound find = finds.getCompound(i);
+            NbtCompound find = finds.getCompoundOrEmpty(i);
             if (SherdFind.isValid(find)) {
                 SherdFind.apply(drops.get(i), find);
             }

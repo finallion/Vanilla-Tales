@@ -10,7 +10,6 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -21,9 +20,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ItemStackMixin {
 
     @Inject(method = "onCraftByPlayer", at = @At("TAIL"))
-    private void sherdstories$grantCompleteStory(World world, PlayerEntity player, int amount, CallbackInfo ci) {
+    private void sherdstories$grantCompleteStory(PlayerEntity player, int amount, CallbackInfo ci) {
         ItemStack self = (ItemStack) (Object) this;
-        if (world.isClient() || !self.isOf(Items.DECORATED_POT) || !(player instanceof ServerPlayerEntity serverPlayer)) {
+        if (player.getWorld().isClient() || !self.isOf(Items.DECORATED_POT) || !(player instanceof ServerPlayerEntity serverPlayer)) {
             return;
         }
         NbtCompound blockEntityNbt = PotFinds.readBlockEntityNbt(self);

@@ -28,7 +28,7 @@ public final class PotChat {
 
         Identifier dimension = player.getWorld().getRegistryKey().getValue();
         for (int i = 0; i < finds.size(); i++) {
-            NbtCompound find = finds.getCompound(i);
+            NbtCompound find = finds.getCompoundOrEmpty(i);
             if (!SherdFind.isValid(find) || !SherdFind.inDimension(find, dimension)) continue;
             lines.add(findLine(player, find));
         }

@@ -6,8 +6,9 @@ import net.minecraft.component.type.NbtComponent;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
+import net.minecraft.storage.NbtWriteView;
+import net.minecraft.util.ErrorReporter;
 import org.jetbrains.annotations.Nullable;
 
 /// The four sherd finds carried by a pot, in the vanilla side order back, left, right, front.
@@ -23,7 +24,9 @@ public final class PotFinds {
     }
 
     public static void writeBlockEntityNbt(ItemStack pot, NbtCompound blockEntityNbt) {
-        BlockItem.setBlockEntityData(pot, BlockEntityType.DECORATED_POT, blockEntityNbt);
+        NbtWriteView view = NbtWriteView.create(ErrorReporter.EMPTY);
+        view.getNbt().copyFrom(blockEntityNbt);
+        BlockItem.setBlockEntityData(pot, BlockEntityType.DECORATED_POT, view);
     }
 
     public static NbtList empty() {
@@ -42,8 +45,8 @@ public final class PotFinds {
     }
 
     public static NbtList read(@Nullable NbtCompound root) {
-        if (root != null && root.contains(NBT_KEY, NbtElement.LIST_TYPE)) {
-            NbtList list = root.getList(NBT_KEY, NbtElement.COMPOUND_TYPE);
+        if (root != null) {
+            NbtList list = root.getListOrEmpty(NBT_KEY);
             if (list.size() == 4) return list.copy();
         }
         return empty();
@@ -59,17 +62,17 @@ public final class PotFinds {
 
     public static boolean isAllEmpty(NbtList finds) {
         for (int i = 0; i < finds.size(); i++) {
-            if (!finds.getCompound(i).isEmpty()) return false;
+            if (!finds.getCompoundOrEmpty(i).isEmpty()) return false;
         }
         return true;
     }
 
     public static boolean isComplete(NbtList finds) {
         if (finds.size() != 4) return false;
-        NbtCompound first = finds.getCompound(0);
+        NbtCompound first = finds.getCompoundOrEmpty(0);
         if (!SherdFind.isValid(first)) return false;
         for (int i = 1; i < 4; i++) {
-            NbtCompound find = finds.getCompound(i);
+            NbtCompound find = finds.getCompoundOrEmpty(i);
             if (!SherdFind.isValid(find) || !SherdFind.sameOrigin(first, find)) return false;
         }
         return true;

@@ -30,7 +30,7 @@ public final class StructureLookup {
     @Nullable
     public static Result find(ServerWorld world, BlockPos pos) {
         StructureAccessor accessor = world.getStructureAccessor();
-        Registry<Structure> registry = world.getRegistryManager().get(RegistryKeys.STRUCTURE);
+        Registry<Structure> registry = world.getRegistryManager().getOrThrow(RegistryKeys.STRUCTURE);
         ChunkSectionPos sectionPos = ChunkSectionPos.from(pos);
 
         List<Candidate> candidates = new ArrayList<>();

@@ -4,7 +4,7 @@ import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.NbtComponent;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtLong;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
@@ -39,32 +39,30 @@ public final class SherdFind {
         NbtComponent custom = sherd.get(DataComponentTypes.CUSTOM_DATA);
         if (custom == null) return null;
         NbtCompound nbt = custom.copyNbt();
-        if (!nbt.contains(NBT_KEY, NbtElement.COMPOUND_TYPE)) return null;
-        NbtCompound find = nbt.getCompound(NBT_KEY);
+        NbtCompound find = nbt.getCompoundOrEmpty(NBT_KEY);
         return isValid(find) ? find : null;
     }
 
     public static boolean isValid(@Nullable NbtCompound find) {
         return find != null
-            && find.contains(STRUCTURE, NbtElement.STRING_TYPE)
-            && Identifier.tryParse(find.getString(STRUCTURE)) != null
-            && find.contains(START, NbtElement.LONG_TYPE)
-            && find.contains(POS, NbtElement.LONG_TYPE);
+            && find.getString(STRUCTURE).map(Identifier::tryParse).isPresent()
+            && find.get(START) instanceof NbtLong
+            && find.get(POS) instanceof NbtLong;
     }
 
     public static boolean sameOrigin(NbtCompound a, NbtCompound b) {
-        return a.getString(STRUCTURE).equals(b.getString(STRUCTURE)) && a.getLong(START) == b.getLong(START);
+        return a.getString(STRUCTURE, "").equals(b.getString(STRUCTURE, "")) && a.getLong(START, 0L) == b.getLong(START, 0L);
     }
 
     public static boolean inDimension(NbtCompound find, Identifier dimension) {
-        return !find.contains(DIM, NbtElement.STRING_TYPE) || find.getString(DIM).equals(dimension.toString());
+        return find.getString(DIM, dimension.toString()).equals(dimension.toString());
     }
 
     public static Identifier structureId(NbtCompound find) {
-        return Identifier.of(find.getString(STRUCTURE));
+        return Identifier.of(find.getString(STRUCTURE, ""));
     }
 
     public static BlockPos pos(NbtCompound find) {
-        return BlockPos.fromLong(find.getLong(POS));
+        return BlockPos.fromLong(find.getLong(POS, 0L));
     }
 }

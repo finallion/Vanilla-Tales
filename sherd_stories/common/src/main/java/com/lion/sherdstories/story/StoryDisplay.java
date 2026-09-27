@@ -43,7 +43,7 @@ public final class StoryDisplay {
     private static void applyLore(ItemStack pot, NbtList finds) {
         List<Text> lines = new ArrayList<>();
         for (int i = 0; i < finds.size(); i++) {
-            NbtCompound find = finds.getCompound(i);
+            NbtCompound find = finds.getCompoundOrEmpty(i);
             if (!SherdFind.isValid(find)) continue;
             BlockPos pos = SherdFind.pos(find);
             Text structureName = StructureTitles.of(SherdFind.structureId(find));
