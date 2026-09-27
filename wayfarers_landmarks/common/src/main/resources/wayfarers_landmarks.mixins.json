@@ -9,7 +9,8 @@
     "ServerPlayerEntityMixin"
   ],
   "client": [
-    "client.BossBarHudAccessor"
+    "client.BossBarHudAccessor",
+    "client.DrawContextAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

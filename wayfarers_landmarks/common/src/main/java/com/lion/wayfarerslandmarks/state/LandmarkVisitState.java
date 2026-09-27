@@ -1,12 +1,13 @@
 package com.lion.wayfarerslandmarks.state;
 
 import com.lion.wayfarerslandmarks.config.WayfarersLandmarksConfig;
+import com.mojang.serialization.Codec;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.Uuids;
 import net.minecraft.world.PersistentState;
+import net.minecraft.world.PersistentStateType;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -18,14 +19,16 @@ import java.util.UUID;
 public class LandmarkVisitState extends PersistentState {
     public static final String ID = "wayfarers_landmarks_visits";
     private static final int MAX_ENTRIES_PER_PLAYER = 2048;
-    private static final PersistentState.Type<LandmarkVisitState> TYPE =
-            new PersistentState.Type<>(LandmarkVisitState::new, LandmarkVisitState::fromNbt, null);
+    private static final Codec<LandmarkVisitState> CODEC =
+            NbtCompound.CODEC.xmap(LandmarkVisitState::fromNbt, LandmarkVisitState::toNbt);
+    private static final PersistentStateType<LandmarkVisitState> TYPE =
+            new PersistentStateType<>(ID, LandmarkVisitState::new, CODEC, null);
 
     private final Map<String, Map<UUID, Long>> visits = new HashMap<>();
     private long lastKnownTick;
 
     public static LandmarkVisitState get(ServerWorld world) {
-        return world.getPersistentStateManager().getOrCreate(TYPE, ID);
+        return world.getPersistentStateManager().getOrCreate(TYPE);
     }
 
     public boolean shouldShow(String key, UUID player, long nowTick, long cooldownTicks) {
@@ -42,9 +45,9 @@ public class LandmarkVisitState extends PersistentState {
         markDirty();
     }
 
-    @Override
-    public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
+    public NbtCompound toNbt() {
         prune();
+        NbtCompound nbt = new NbtCompound();
         NbtList entries = new NbtList();
         for (Map.Entry<String, Map<UUID, Long>> entry : visits.entrySet()) {
             NbtCompound entryNbt = new NbtCompound();
@@ -52,7 +55,7 @@ public class LandmarkVisitState extends PersistentState {
             NbtList players = new NbtList();
             for (Map.Entry<UUID, Long> playerEntry : entry.getValue().entrySet()) {
                 NbtCompound playerNbt = new NbtCompound();
-                playerNbt.putUuid("Player", playerEntry.getKey());
+                playerNbt.put("Player", Uuids.INT_STREAM_CODEC, playerEntry.getKey());
                 playerNbt.putLong("Tick", playerEntry.getValue());
                 players.add(playerNbt);
             }
@@ -104,20 +107,22 @@ public class LandmarkVisitState extends PersistentState {
         }
     }
 
-    private static LandmarkVisitState fromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
+    private static LandmarkVisitState fromNbt(NbtCompound nbt) {
         LandmarkVisitState state = new LandmarkVisitState();
-        NbtList entries = nbt.getList("Visits", NbtElement.COMPOUND_TYPE);
+        NbtList entries = nbt.getListOrEmpty("Visits");
         for (int i = 0; i < entries.size(); i++) {
-            NbtCompound entryNbt = entries.getCompound(i);
+            NbtCompound entryNbt = entries.getCompoundOrEmpty(i);
             Map<UUID, Long> perPlayer = new HashMap<>();
-            NbtList players = entryNbt.getList("Players", NbtElement.COMPOUND_TYPE);
+            NbtList players = entryNbt.getListOrEmpty("Players");
             for (int j = 0; j < players.size(); j++) {
-                NbtCompound playerNbt = players.getCompound(j);
-                if (!playerNbt.containsUuid("Player")) continue;
-                perPlayer.put(playerNbt.getUuid("Player"), playerNbt.getLong("Tick"));
-                state.lastKnownTick = Math.max(state.lastKnownTick, playerNbt.getLong("Tick"));
+                NbtCompound playerNbt = players.getCompoundOrEmpty(j);
+                UUID player = playerNbt.get("Player", Uuids.INT_STREAM_CODEC).orElse(null);
+                if (player == null) continue;
+                long tick = playerNbt.getLong("Tick", 0L);
+                perPlayer.put(player, tick);
+                state.lastKnownTick = Math.max(state.lastKnownTick, tick);
             }
-            state.visits.put(entryNbt.getString("Key"), perPlayer);
+            state.visits.put(entryNbt.getString("Key", ""), perPlayer);
         }
         return state;
     }

@@ -67,7 +67,7 @@ public final class LandmarkManager {
         Long lastTime = LAST_TICK_TIMES.put(world, time);
         if (lastTime != null && lastTime == time) return;
         if (time % CHECK_INTERVAL_TICKS != 0) return;
-        Registry<Structure> structures = world.getRegistryManager().get(RegistryKeys.STRUCTURE);
+        Registry<Structure> structures = world.getRegistryManager().getOrThrow(RegistryKeys.STRUCTURE);
         for (ServerPlayerEntity player : world.getPlayers()) {
             if (!player.isSpectator()) checkPlayer(world, structures, player);
         }
@@ -289,7 +289,7 @@ public final class LandmarkManager {
     /// Ghost Crews mans every wreck with drowned, which no spawner or structure spawn list shows.
     private static boolean isGhostCrewWreck(ServerWorld world, LandmarkSite site) {
         return site.structure() != null && GhostCrewsBridge.isLoaded()
-                && world.getRegistryManager().get(RegistryKeys.STRUCTURE).getEntry(site.structure()).isIn(GhostCrewsBridge.WRECKS);
+                && world.getRegistryManager().getOrThrow(RegistryKeys.STRUCTURE).getEntry(site.structure()).isIn(GhostCrewsBridge.WRECKS);
     }
 
     private static boolean isOccupiedVillage(ServerWorld world, Registry<Structure> structures, LandmarkSite site) {

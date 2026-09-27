@@ -18,7 +18,6 @@ import net.minecraft.entity.vehicle.StorageMinecartEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKey;
@@ -26,6 +25,7 @@ import net.minecraft.registry.tag.BiomeTags;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.collection.Weighted;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
@@ -134,7 +134,7 @@ public final class LandmarkScanner {
             } else {
                 // A cart missing where entities are loaded was broken; elsewhere it is only unloaded.
                 BlockPos lastPos = BlockPos.fromLong(entry.getValue());
-                looted = world.isChunkLoaded(ChunkPos.toLong(lastPos)) && world.shouldTickEntity(lastPos);
+                looted = world.isChunkLoaded(ChunkPos.toLong(lastPos)) && world.shouldTickEntityAt(lastPos);
             }
             if (looted) {
                 it.remove();
@@ -253,7 +253,7 @@ public final class LandmarkScanner {
         for (Direction direction : Direction.values()) {
             BlockPos neighbour = pos.offset(direction);
             if (!isChunkLoadedAt(world, neighbour)) return false;
-            if (!world.getBlockState(neighbour).isOpaqueFullCube(world, neighbour)) return false;
+            if (!world.getBlockState(neighbour).isOpaqueFullCube()) return false;
         }
         return true;
     }
@@ -268,26 +268,26 @@ public final class LandmarkScanner {
     /// Reads the entity ids a spawner may spawn from its saved NBT, without touching its private fields.
     private static void addSpawnerTypes(ServerWorld world, MobSpawnerBlockEntity spawner, LandmarkRecord record) {
         NbtCompound nbt = spawner.createNbt(world.getRegistryManager());
-        NbtCompound spawnData = nbt.getCompound("SpawnData");
-        addEntityId(spawnData.getCompound("entity"), record);
-        NbtList potentials = nbt.getList("SpawnPotentials", NbtElement.COMPOUND_TYPE);
+        NbtCompound spawnData = nbt.getCompoundOrEmpty("SpawnData");
+        addEntityId(spawnData.getCompoundOrEmpty("entity"), record);
+        NbtList potentials = nbt.getListOrEmpty("SpawnPotentials");
         for (int i = 0; i < potentials.size(); i++) {
-            NbtCompound entity = potentials.getCompound(i).getCompound("data").getCompound("entity");
+            NbtCompound entity = potentials.getCompoundOrEmpty(i).getCompoundOrEmpty("data").getCompoundOrEmpty("entity");
             addEntityId(entity, record);
         }
     }
 
     private static void addEntityId(NbtCompound entityNbt, LandmarkRecord record) {
         if (!entityNbt.contains("id")) return;
-        Identifier id = Identifier.tryParse(entityNbt.getString("id"));
+        Identifier id = Identifier.tryParse(entityNbt.getString("id", ""));
         if (id != null) record.monsterTypes.add(id);
     }
 
     private static void addSpawnOverrides(Structure structure, LandmarkRecord record) {
         StructureSpawns spawns = structure.getStructureSpawns().get(SpawnGroup.MONSTER);
         if (spawns == null) return;
-        for (SpawnSettings.SpawnEntry entry : spawns.spawns().getEntries()) {
-            record.monsterTypes.add(Registries.ENTITY_TYPE.getId(entry.type));
+        for (Weighted<SpawnSettings.SpawnEntry> entry : spawns.spawns().getEntries()) {
+            record.monsterTypes.add(Registries.ENTITY_TYPE.getId(entry.value().type()));
         }
     }
 

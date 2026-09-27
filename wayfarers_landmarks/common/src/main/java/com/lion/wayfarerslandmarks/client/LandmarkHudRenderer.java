@@ -15,8 +15,8 @@ import com.lion.wayfarerslandmarks.structure.BiomeCategoryNames;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.Text;
+import org.joml.Matrix3x2fStack;
 
 import java.util.List;
 import java.util.Locale;
@@ -82,21 +82,21 @@ public final class LandmarkHudRenderer {
 
     private static void renderIntro(DrawContext context, TextRenderer textRenderer, LandmarkPayload payload,
                                      HudConfig config, int centerX, int y, float alpha) {
-        MatrixStack matrices = context.getMatrices();
+        Matrix3x2fStack matrices = context.getMatrices();
 
-        matrices.push();
-        matrices.translate(centerX, y, 0);
-        matrices.scale(config.titleScale, config.titleScale, 1f);
+        matrices.pushMatrix();
+        matrices.translate(centerX, y);
+        matrices.scale(config.titleScale, config.titleScale);
         context.drawCenteredTextWithShadow(textRenderer, payload.title(), 0, 0, withAlpha(config.titleColor, alpha));
-        matrices.pop();
+        matrices.popMatrix();
         y += (int) (textRenderer.fontHeight * config.titleScale) + 2;
 
         if (!payload.subtitle().getString().isEmpty()) {
-            matrices.push();
-            matrices.translate(centerX, y, 0);
-            matrices.scale(config.subtitleScale, config.subtitleScale, 1f);
+            matrices.pushMatrix();
+            matrices.translate(centerX, y);
+            matrices.scale(config.subtitleScale, config.subtitleScale);
             context.drawCenteredTextWithShadow(textRenderer, payload.subtitle(), 0, 0, withAlpha(config.subtitleColor, alpha));
-            matrices.pop();
+            matrices.popMatrix();
             y += (int) (textRenderer.fontHeight * config.subtitleScale) + 4;
         }
 
