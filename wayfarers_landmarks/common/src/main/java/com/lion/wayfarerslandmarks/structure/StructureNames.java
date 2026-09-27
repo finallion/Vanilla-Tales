@@ -12,6 +12,7 @@ public final class StructureNames {
             Map.entry("ancient_city", "Ancient City"),
             Map.entry("bastion_remnant", "Bastion Remnant"),
             Map.entry("desert_pyramid", "Desert Pyramid"),
+            Map.entry("desert_well", "Desert Well"),
             Map.entry("end_city", "End City"),
             Map.entry("fortress", "Nether Fortress"),
             Map.entry("igloo", "Igloo"),

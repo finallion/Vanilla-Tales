@@ -27,8 +27,7 @@ public final class WayfarersNetwork {
                 (payload, contextSupplier) -> {
                     var context = contextSupplier.get();
                     context.enqueueWork(() -> {
-                        if (payload.leave()) HudState.leave(payload.structureId());
-                        else HudState.show(payload);
+                        HudState.accept(payload);
                     });
                     context.setPacketHandled(true);
                 }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));

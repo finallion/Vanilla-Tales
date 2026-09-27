@@ -2,6 +2,8 @@
   "wayfarers_landmarks.structure.minecraft.ancient_city": "Antike Stätte",
   "wayfarers_landmarks.structure.minecraft.bastion_remnant": "Bastionsruine",
   "wayfarers_landmarks.structure.minecraft.desert_pyramid": "Wüstentempel",
+  "wayfarers_landmarks.structure.minecraft.desert_well": "Wüstenbrunnen",
+  "wayfarers_landmarks.occupied_village": "Besetztes %s",
   "wayfarers_landmarks.structure.minecraft.end_city": "Endsiedlung",
   "wayfarers_landmarks.structure.minecraft.fortress": "Netherfestung",
   "wayfarers_landmarks.structure.minecraft.igloo": "Iglu",

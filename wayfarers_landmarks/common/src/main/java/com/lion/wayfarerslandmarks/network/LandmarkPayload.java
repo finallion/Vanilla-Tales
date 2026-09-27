@@ -8,18 +8,26 @@ import org.apache.commons.lang3.StringUtils;
 import java.util.ArrayList;
 import java.util.List;
 
-public record LandmarkPayload(Identifier structureId, Text title, Text subtitle, List<Hint> hints, boolean leave) {
+public record LandmarkPayload(Identifier structureId, Text title, Text subtitle, List<Hint> hints, Kind kind) {
     private static final int MAX_HINTS = 32;
     private static final int MAX_DETAIL_LENGTH = 256;
     private static final int MAX_COUNT = 999_999;
 
-    public static LandmarkPayload leave(Identifier structureId) {
-        return new LandmarkPayload(structureId, Text.empty(), Text.empty(), List.of(), true);
+    public enum Kind {
+        INTRO,
+        PINNED,
+        UPDATE,
+        LEAVE
     }
 
+    public static LandmarkPayload leave(Identifier structureId) {
+        return new LandmarkPayload(structureId, Text.empty(), Text.empty(), List.of(), Kind.LEAVE);
+    }
+
+    /// The kind is the last field. A buffer without it reads as INTRO.
     public void write(PacketByteBuf buf) {
         buf.writeIdentifier(structureId);
-        buf.writeBoolean(leave);
+        buf.writeBoolean(kind == Kind.LEAVE);
         buf.writeText(title);
         buf.writeText(subtitle);
         buf.writeVarInt(hints.size());
@@ -28,6 +36,7 @@ public record LandmarkPayload(Identifier structureId, Text title, Text subtitle,
             buf.writeVarInt(hint.count());
             buf.writeString(StringUtils.truncate(hint.detail(), MAX_DETAIL_LENGTH));
         }
+        buf.writeEnumConstant(kind);
     }
 
     public static LandmarkPayload read(PacketByteBuf buf) {
@@ -43,7 +52,9 @@ public record LandmarkPayload(Identifier structureId, Text title, Text subtitle,
             String detail = buf.readString(MAX_DETAIL_LENGTH);
             hints.add(new Hint(type, hintCount, detail));
         }
-        return new LandmarkPayload(structureId, title, subtitle, hints, leave);
+        Kind kind = buf.isReadable() ? buf.readEnumConstant(Kind.class) : Kind.INTRO;
+        if (leave) kind = Kind.LEAVE;
+        return new LandmarkPayload(structureId, title, subtitle, hints, kind);
     }
 
     private static int clamp(int value, int max) {

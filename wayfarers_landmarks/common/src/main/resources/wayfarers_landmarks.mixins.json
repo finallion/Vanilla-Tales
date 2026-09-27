@@ -8,6 +8,9 @@
     "ServerPlayerEntityMixin",
     "ServerPlayNetworkHandlerAccessor"
   ],
+  "client": [
+    "client.BossBarHudAccessor"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

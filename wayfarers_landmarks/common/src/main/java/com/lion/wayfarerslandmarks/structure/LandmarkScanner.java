@@ -13,6 +13,7 @@ import net.minecraft.block.entity.DispenserBlockEntity;
 import net.minecraft.block.entity.LootableContainerBlockEntity;
 import net.minecraft.block.entity.MobSpawnerBlockEntity;
 import net.minecraft.entity.SpawnGroup;
+import net.minecraft.entity.vehicle.StorageMinecartEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
@@ -23,11 +24,11 @@ import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.tag.BiomeTags;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.structure.StructurePiece;
-import net.minecraft.structure.StructureStart;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.StructureSpawns;
@@ -38,11 +39,14 @@ import net.minecraft.world.gen.structure.Structure;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.function.Predicate;
 
 /// Scans structure pieces for hint positions once each piece's chunks are loaded, and caches the result in memory.
 public final class LandmarkScanner {
@@ -78,28 +82,64 @@ public final class LandmarkScanner {
 
     private LandmarkScanner() {}
 
-    public static LandmarkRecord scan(ServerWorld world, Identifier structureId, Structure structure,
-                                       StructureStart start, String cacheKey) {
-        LandmarkRecord record = cacheFor(world).computeIfAbsent(cacheKey, key -> new LandmarkRecord(structureId));
-        List<StructurePiece> pieces = start.getChildren();
-        for (int i = 0; i < pieces.size(); i++) {
+    /// Scans the pieces that are loaded now; later calls pick up the rest as their chunks load.
+    public static LandmarkRecord scan(ServerWorld world, LandmarkSite site) {
+        LandmarkRecord record = cacheFor(world).computeIfAbsent(site.key(), key -> new LandmarkRecord(site.id()));
+        List<BlockBox> boxes = site.boxes();
+        for (int i = 0; i < boxes.size(); i++) {
             if (record.scannedPieces.contains(i)) continue;
-            BlockBox box = pieces.get(i).getBoundingBox();
+            BlockBox box = boxes.get(i);
             if (!isBoxLoaded(world, box)) continue;
             scanPiece(world, box, record);
             record.scannedPieces.add(i);
         }
         if (record.biomeCategory == null) {
-            BlockPos center = center(start);
+            BlockPos center = site.bounds().getCenter();
             if (isChunkLoadedAt(world, center)) {
                 record.biomeCategory = detectBiomeCategory(world, center);
             }
         }
-        if (!record.spawnOverridesAdded) {
-            addSpawnOverrides(structure, record);
+        if (!record.spawnOverridesAdded && site.structure() != null) {
+            addSpawnOverrides(site.structure(), record);
             record.spawnOverridesAdded = true;
         }
+        if (site.id().getPath().startsWith("mineshaft")) refreshLootCarts(world, site.bounds(), record);
         return record;
+    }
+
+    /// Live count of cached positions that still hold a block of the given kind; unloaded ones keep counting.
+    public static int countPresent(ServerWorld world, Set<Long> positions, Predicate<BlockState> stillThere) {
+        int present = 0;
+        for (long packed : positions) {
+            BlockPos pos = BlockPos.fromLong(packed);
+            if (!isChunkLoadedAt(world, pos) || stillThere.test(world.getBlockState(pos))) present++;
+        }
+        return present;
+    }
+
+    /// Mineshafts keep their loot in chest minecarts, which are entities, not block entities.
+    private static void refreshLootCarts(ServerWorld world, BlockBox bounds, LandmarkRecord record) {
+        for (StorageMinecartEntity cart : world.getEntitiesByClass(StorageMinecartEntity.class, Box.from(bounds),
+                cart -> cart.getLootTableId() != null)) {
+            if (!record.lootedCarts.contains(cart.getUuid())) record.unlootedCarts.put(cart.getUuid(), cart.getBlockPos().asLong());
+        }
+        Iterator<Map.Entry<UUID, Long>> it = record.unlootedCarts.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<UUID, Long> entry = it.next();
+            boolean looted;
+            if (world.getEntity(entry.getKey()) instanceof StorageMinecartEntity cart && !cart.isRemoved()) {
+                entry.setValue(cart.getBlockPos().asLong());
+                looted = cart.getLootTableId() == null;
+            } else {
+                // A cart missing where entities are loaded was broken; elsewhere it is only unloaded.
+                BlockPos lastPos = BlockPos.fromLong(entry.getValue());
+                looted = world.isChunkLoaded(ChunkPos.toLong(lastPos)) && world.shouldTickEntity(lastPos);
+            }
+            if (looted) {
+                it.remove();
+                record.lootedCarts.add(entry.getKey());
+            }
+        }
     }
 
     /// Live count of the cached loot positions that still have a loot table, evaluated at display time.
@@ -257,12 +297,6 @@ public final class LandmarkScanner {
         }
         Identifier biomeId = biomeEntry.getKey().map(RegistryKey::getValue).orElse(null);
         return biomeId == null ? "unknown" : ReadableNames.titleCase(biomeId.getPath());
-    }
-
-    private static BlockPos center(StructureStart start) {
-        BlockBox box = BlockBox.encompass(start.getChildren().stream().map(StructurePiece::getBoundingBox).toList())
-                .orElseGet(start::getBoundingBox);
-        return box.getCenter();
     }
 
     /// The holder level alone passes while a chunk still generates; only a finished chunk is safe to read.

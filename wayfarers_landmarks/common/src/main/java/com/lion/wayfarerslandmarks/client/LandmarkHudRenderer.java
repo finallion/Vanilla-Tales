@@ -6,6 +6,7 @@ import com.lion.wayfarerslandmarks.hud.HintIcons;
 import com.lion.wayfarerslandmarks.hud.HintWords;
 import com.lion.wayfarerslandmarks.hud.HudState;
 import com.lion.wayfarerslandmarks.hud.HudToggles;
+import com.lion.wayfarerslandmarks.mixin.client.BossBarHudAccessor;
 import com.lion.wayfarerslandmarks.network.Hint;
 import com.lion.wayfarerslandmarks.network.HintType;
 import com.lion.wayfarerslandmarks.network.LandmarkPayload;
@@ -15,9 +16,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
-import net.minecraft.util.math.MathHelper;
 
 import java.util.List;
 import java.util.Locale;
@@ -26,6 +25,8 @@ public final class LandmarkHudRenderer {
     /// Matches vanilla's own title alpha cutoff, so a near-zero alpha never flashes fully opaque text.
     private static final float MIN_VISIBLE_ALPHA = 8f / 255f;
     private static final int PINNED_TOP_MARGIN = 4;
+    private static final int BOSS_BAR_FIRST_Y = 12;
+    private static final int BOSS_BAR_STEP = 19;
 
     private static Boolean travelersTitlesLoaded;
 
@@ -35,40 +36,52 @@ public final class LandmarkHudRenderer {
         LandmarkPayload payload = HudState.current();
         if (payload == null) return;
         HudConfig config = HudConfig.get();
+
+        float fade = 1f;
+        if (HudState.isLeaving()) {
+            fade = FadeTimer.leaveAlpha(config, HudState.ticksSinceLeft());
+            if (fade <= 0f) {
+                HudState.reset();
+                return;
+            }
+        }
+
         MinecraftClient client = MinecraftClient.getInstance();
         TextRenderer textRenderer = client.textRenderer;
         int centerX = client.getWindow().getScaledWidth() / 2 + config.offsetX;
-
-        if (HudState.isLeaving()) {
-            float alpha = FadeTimer.leaveAlpha(config, HudState.ticksSinceLeft());
-            if (alpha < MIN_VISIBLE_ALPHA) return;
-            renderPinned(context, textRenderer, payload, config, centerX, PINNED_TOP_MARGIN, alpha);
-            return;
-        }
-
+        int bossBarShift = bossBarHeight(client, context.getScaledWindowHeight());
         float elapsed = HudState.ticksElapsed();
-        if (!config.pinAfterIntro) {
-            if (FadeTimer.isFinished(config, elapsed)) return;
-            float alpha = FadeTimer.alpha(config, elapsed);
-            if (alpha < MIN_VISIBLE_ALPHA) return;
-            renderIntro(context, textRenderer, payload, config, centerX, alpha);
-            return;
+
+        if (HudState.hasIntro()) {
+            float introAlpha = FadeTimer.introAlpha(config, elapsed) * fade;
+            if (introAlpha >= MIN_VISIBLE_ALPHA) {
+                renderIntro(context, textRenderer, payload, config, centerX, config.offsetY + bossBarShift, introAlpha);
+            }
         }
+        if (!config.pinAfterIntro) return;
+        float pinnedAlpha = FadeTimer.pinnedAlpha(config, elapsed, HudState.hasIntro()) * fade;
+        if (pinnedAlpha >= MIN_VISIBLE_ALPHA) {
+            renderPinned(context, textRenderer, payload, config, centerX, PINNED_TOP_MARGIN + bossBarShift, pinnedAlpha);
+        }
+    }
 
-        // The pinned line glides in under the fading intro, then stays at the top once the intro is gone.
-        float introAlpha = FadeTimer.alpha(config, elapsed);
-        if (introAlpha >= MIN_VISIBLE_ALPHA) renderIntro(context, textRenderer, payload, config, centerX, introAlpha);
-
-        float glide = FadeTimer.glideProgress(config, elapsed);
-        if (glide <= 0f) return;
-        int y = (int) MathHelper.lerp(glide, config.offsetY, PINNED_TOP_MARGIN);
-        renderPinned(context, textRenderer, payload, config, centerX, y, glide);
+    /// The height vanilla's boss bars take at the screen top, so the landmark text starts below them.
+    private static int bossBarHeight(MinecraftClient client, int screenHeight) {
+        int bars = ((BossBarHudAccessor) client.inGameHud.getBossBarHud()).wayfarersLandmarks$getBossBars().size();
+        int drawn = 0;
+        int y = BOSS_BAR_FIRST_Y;
+        // Vanilla stops drawing bars once they reach a third of the screen height.
+        while (drawn < bars) {
+            drawn++;
+            y += BOSS_BAR_STEP;
+            if (y >= screenHeight / 3) break;
+        }
+        return drawn * BOSS_BAR_STEP;
     }
 
     private static void renderIntro(DrawContext context, TextRenderer textRenderer, LandmarkPayload payload,
-                                     HudConfig config, int centerX, float alpha) {
+                                     HudConfig config, int centerX, int y, float alpha) {
         MatrixStack matrices = context.getMatrices();
-        int y = config.offsetY;
 
         matrices.push();
         matrices.translate(centerX, y, 0);
@@ -92,7 +105,7 @@ public final class LandmarkHudRenderer {
         if (!skipDetails(config)) renderDetails(context, textRenderer, visible, centerX, y, alpha);
     }
 
-    /// One line gliding to the screen top: the structure name, then each active icon and its count, no detail text.
+    /// One line at the screen top: the structure name, then each active icon and its count, no detail text.
     private static void renderPinned(DrawContext context, TextRenderer textRenderer, LandmarkPayload payload,
                                       HudConfig config, int centerX, int y, float alpha) {
         List<Hint> visible = payload.hints().stream().filter(hint -> HudToggles.enabled(config, hint.type())).toList();
@@ -116,9 +129,7 @@ public final class LandmarkHudRenderer {
         for (int i = 0; i < visible.size(); i++) {
             Hint hint = visible.get(i);
             x += gap;
-            context.setShaderColor(1f, 1f, 1f, alpha);
-            drawIcon(context, HintIcons.stackFor(hint.type()), x, y + (rowHeight - config.iconSize) / 2, scale);
-            context.setShaderColor(1f, 1f, 1f, 1f);
+            FadingItemDrawer.draw(context, HintIcons.stackFor(hint), x, y + (rowHeight - config.iconSize) / 2, scale, alpha);
             x += config.iconSize;
             if (countWidths[i] > 0) {
                 context.drawTextWithShadow(textRenderer, String.valueOf(hint.count()), x + 1,
@@ -159,24 +170,13 @@ public final class LandmarkHudRenderer {
 
         for (int i = 0; i < visible.size(); i++) {
             int itemCenterX = x + itemWidths[i] / 2;
-            context.setShaderColor(1f, 1f, 1f, alpha);
-            drawIcon(context, HintIcons.stackFor(visible.get(i).type()), itemCenterX - config.iconSize / 2, y, scale);
-            context.setShaderColor(1f, 1f, 1f, 1f);
+            FadingItemDrawer.draw(context, HintIcons.stackFor(visible.get(i)), itemCenterX - config.iconSize / 2, y, scale, alpha);
             if (labels[i] != null) {
                 context.drawCenteredTextWithShadow(textRenderer, labels[i], itemCenterX, y + config.iconSize + 1, textColor);
             }
             x += itemWidths[i] + gap;
         }
         return y + config.iconSize + textRenderer.fontHeight + 3;
-    }
-
-    private static void drawIcon(DrawContext context, ItemStack stack, int x, int y, float scale) {
-        MatrixStack matrices = context.getMatrices();
-        matrices.push();
-        matrices.translate(x, y, 0);
-        matrices.scale(scale, scale, 1f);
-        context.drawItem(stack, 0, 0);
-        matrices.pop();
     }
 
     /// Spells out what a hint's icon only hints at, such as the biome name or the monster types.

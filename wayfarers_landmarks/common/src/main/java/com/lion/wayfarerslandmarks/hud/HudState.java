@@ -1,28 +1,49 @@
 package com.lion.wayfarerslandmarks.hud;
 
 import com.lion.wayfarerslandmarks.network.LandmarkPayload;
-import net.minecraft.util.Identifier;
 
+/// Client-thread only: packets and HUD rendering both run there.
 public final class HudState {
-    private static volatile LandmarkPayload current;
-    private static volatile long shownAtNanos;
-    private static volatile long leftAtNanos = -1;
+    private static LandmarkPayload current;
+    private static boolean withIntro;
+    private static long shownAtNanos;
+    private static long leftAtNanos = -1;
+    private static float ticksElapsedAtLeave;
 
     private HudState() {}
 
-    public static void show(LandmarkPayload payload) {
+    public static void accept(LandmarkPayload payload) {
+        switch (payload.kind()) {
+            case INTRO -> show(payload, true);
+            case PINNED -> show(payload, false);
+            case UPDATE -> update(payload);
+            case LEAVE -> leave();
+        }
+    }
+
+    private static void show(LandmarkPayload payload, boolean intro) {
         current = payload;
+        withIntro = intro;
         shownAtNanos = System.nanoTime();
         leftAtNanos = -1;
     }
 
-    /// Ignored once the player has already moved on to a different structure than the one that is leaving.
-    public static void leave(Identifier structureId) {
-        if (current == null || !current.structureId().equals(structureId)) return;
+    /// Swaps the hint counts in place, so a running fade or intro does not start again.
+    private static void update(LandmarkPayload payload) {
+        if (current == null || isLeaving() || !current.structureId().equals(payload.structureId())) {
+            show(payload, false);
+            return;
+        }
+        current = payload;
+    }
+
+    /// Freezes the animation at its current frame; the renderer then fades that frame out.
+    private static void leave() {
+        if (current == null || isLeaving()) return;
+        ticksElapsedAtLeave = ticksElapsed();
         leftAtNanos = System.nanoTime();
     }
 
-    /// Drops any shown or fading structure at once, so a stale line never survives into a new session.
     public static void reset() {
         current = null;
         leftAtNanos = -1;
@@ -32,11 +53,16 @@ public final class HudState {
         return current;
     }
 
+    public static boolean hasIntro() {
+        return withIntro;
+    }
+
     public static boolean isLeaving() {
         return leftAtNanos >= 0;
     }
 
     public static float ticksElapsed() {
+        if (isLeaving()) return ticksElapsedAtLeave;
         return current == null ? 0f : (System.nanoTime() - shownAtNanos) / 50_000_000f;
     }
 

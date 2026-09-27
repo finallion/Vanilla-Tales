@@ -2,6 +2,8 @@
   "wayfarers_landmarks.structure.minecraft.ancient_city": "Ancient City",
   "wayfarers_landmarks.structure.minecraft.bastion_remnant": "Bastion Remnant",
   "wayfarers_landmarks.structure.minecraft.desert_pyramid": "Desert Pyramid",
+  "wayfarers_landmarks.structure.minecraft.desert_well": "Desert Well",
+  "wayfarers_landmarks.occupied_village": "Occupied %s",
   "wayfarers_landmarks.structure.minecraft.end_city": "End City",
   "wayfarers_landmarks.structure.minecraft.fortress": "Nether Fortress",
   "wayfarers_landmarks.structure.minecraft.igloo": "Igloo",
