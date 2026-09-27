@@ -8,7 +8,7 @@ architectury {
     minecraft = minecraft_version
 }
 
-def leaves = subprojects.findAll { it.name in ["common", "fabric", "forge", "neoforge"] }
+def leaves = subprojects.findAll { it.name in ["common", "fabric", "neoforge"] }
 
 def minecraftJarGroup = { leaf -> leaf.name == "fabric" ? "common" : leaf.name }
 def sourcesOwners = [:]
@@ -25,10 +25,17 @@ configure(leaves) {
 
     dependencies {
         minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
-        mappings "net.fabricmc:yarn:${rootProject.yarn_mappings}"
+        mappings loom.layered {
+            mappings "net.fabricmc:yarn:${rootProject.yarn_mappings}"
+            mappings "dev.architectury:yarn-mappings-patch-neoforge:${rootProject.yarn_mappings_patch_neoforge_version}"
+        }
     }
 
     group = rootProject.maven_group
+
+    repositories {
+        maven { url = "https://maven.neoforged.net/releases/" }
+    }
 
     tasks.withType(JavaCompile).configureEach {
         options.encoding = "UTF-8"

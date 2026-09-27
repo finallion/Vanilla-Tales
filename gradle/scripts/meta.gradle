@@ -15,6 +15,7 @@ ext.modMeta = [
         pack_format                : rootProject.pack_format,
         fabric_loader_dependency   : rootProject.fabric_loader_dependency,
         minecraft_dependency_fabric: rootProject.minecraft_dependency_fabric,
-        minecraft_dependency_forge : rootProject.minecraft_dependency_forge,
-        forge_loader_range         : rootProject.forge_loader_range,
+        minecraft_dependency_neoforge: rootProject.minecraft_dependency_neoforge,
+        neoforge_loader_range      : rootProject.neoforge_loader_range,
+        neoforge_dependency_range  : rootProject.neoforge_dependency_range,
 ]

@@ -1,0 +1,32 @@
+modLoader = "javafml"
+loaderVersion = "${neoforge_loader_range}"
+license = "GPL-3.0-only"
+
+[[mods]]
+modId = "${mod_id}"
+version = "${version}"
+displayName = "${mod_name}"
+authors = "Finallion"
+logoFile = "assets/${mod_id}/icon.png"
+displayTest = "IGNORE_ALL_VERSION"
+description = '''
+${mod_description}
+Support: https://www.patreon.com/cw/LithiumPlus
+'''
+
+[[mixins]]
+config = "${mod_id}.mixins.json"
+
+[[dependencies.${mod_id}]]
+modId = "neoforge"
+type = "required"
+versionRange = "${neoforge_dependency_range}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft_dependency_neoforge}"
+ordering = "NONE"
+side = "BOTH"
