@@ -1,10 +1,13 @@
 package com.lion.occupiedvillages.mixin;
 
+import com.lion.occupiedvillages.access.CaptiveMark;
 import com.lion.occupiedvillages.access.GarrisonMark;
 import com.lion.occupiedvillages.village.GarrisonCredit;
 import com.lion.occupiedvillages.village.VillageState;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.mob.VexEntity;
 import net.minecraft.entity.raid.RaiderEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -16,6 +19,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /// Tracks which players fought a garrison, so liberation knows who earns the reward.
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityDamageMixin {
+
+    /// Arrows, fangs and the ravager roar aimed at a player never hurt a captive standing close by.
+    @Inject(method = "damage", at = @At("HEAD"), cancellable = true)
+    private void occupiedVillages$shieldCaptive(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+        if (!(((Object) this) instanceof CaptiveMark captive) || !captive.occupiedVillages$isCaptive()) return;
+        Entity attacker = source.getAttacker();
+        boolean fromGarrison = attacker instanceof VexEntity
+            || attacker instanceof GarrisonMark mark && mark.occupiedVillages$isGarrison();
+        if (fromGarrison) cir.setReturnValue(false);
+    }
 
     @Inject(method = "damage", at = @At("RETURN"))
     private void occupiedVillages$trackContributor(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {

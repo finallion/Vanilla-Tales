@@ -1,6 +1,7 @@
 package com.lion.occupiedvillages.mixin;
 
 import com.lion.occupiedvillages.access.CaptiveMark;
+import com.lion.occupiedvillages.village.CaptiveHold;
 import com.lion.occupiedvillages.village.VillageRecord;
 import com.lion.occupiedvillages.village.VillageState;
 import com.lion.occupiedvillages.village.VillageStatus;
@@ -49,6 +50,7 @@ public abstract class MobEntityCaptiveMixin implements CaptiveMark {
         if (record != null && record.status != VillageStatus.LIBERATED) return;
         this.occupiedVillages$captive = false;
         ((MobEntity) (Object) this).setAiDisabled(false);
+        CaptiveHold.release((MobEntity) (Object) this);
     }
 
     @Inject(method = "tick", at = @At("HEAD"))

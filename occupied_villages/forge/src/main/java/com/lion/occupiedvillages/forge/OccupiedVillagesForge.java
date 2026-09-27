@@ -5,6 +5,7 @@ import com.lion.occupiedvillages.command.OccupiedVillagesCommand;
 import com.lion.occupiedvillages.village.CaptiveInteraction;
 import com.lion.occupiedvillages.village.GarrisonDeathEvents;
 import com.lion.occupiedvillages.village.PlayerDeathEvents;
+import com.lion.occupiedvillages.village.VillageOccupier;
 import com.lion.occupiedvillages.village.VillageTicker;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -12,6 +13,7 @@ import net.minecraft.util.ActionResult;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -34,6 +36,13 @@ public class OccupiedVillagesForge {
     public void onWorldTick(TickEvent.LevelTickEvent event) {
         if (event.phase == TickEvent.Phase.END && event.level instanceof ServerWorld world) {
             VillageTicker.tick(world);
+        }
+    }
+
+    @SubscribeEvent
+    public void onEntityJoin(EntityJoinLevelEvent event) {
+        if (event.getLevel() instanceof ServerWorld world) {
+            VillageOccupier.onEntityLoad(world, event.getEntity());
         }
     }
 

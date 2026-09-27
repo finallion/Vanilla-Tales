@@ -28,12 +28,21 @@ public final class VillageLiberator {
     private VillageLiberator() {}
 
     public static void liberate(ServerWorld world, VillageRecord record) {
+        discardGarrison(world, record);
         record.status = VillageStatus.LIBERATED;
         restorePendingDoors(world, record);
         removeRaiderSummons(world, record);
         grantHeroOfTheVillage(world, record);
         FireworkFactory.celebrateLiberation(world, record.bellPos, world.getRandom(), 5);
         spawnSpoilsChests(world, record);
+    }
+
+    private static void discardGarrison(ServerWorld world, VillageRecord record) {
+        for (VillageRecord.GarrisonMember member : record.garrison) {
+            Entity entity = world.getEntity(member.uuid);
+            if (entity != null) entity.discard();
+        }
+        record.garrison.clear();
     }
 
     /// A vex outlives the evoker that summoned it and would otherwise kill the freed captives.

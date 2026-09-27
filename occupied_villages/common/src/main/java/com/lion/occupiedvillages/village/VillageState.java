@@ -21,6 +21,7 @@ import net.minecraft.structure.StructureStart;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
+import org.jetbrains.annotations.Nullable;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.Difficulty;
@@ -61,8 +62,43 @@ public class VillageState extends PersistentState {
         return villages.get(key);
     }
 
+    /// The known village whose perimeter holds the column, else the one with the nearest bell within 128 blocks.
+    @Nullable
+    public Long knownKeyNear(BlockPos pos) {
+        Long nearest = null;
+        double nearestSq = 128.0 * 128.0;
+        for (Map.Entry<Long, VillageRecord> entry : villages.entrySet()) {
+            VillageRecord record = entry.getValue();
+            if (pos.getX() >= record.perimeterMin.getX() && pos.getX() <= record.perimeterMax.getX()
+                && pos.getZ() >= record.perimeterMin.getZ() && pos.getZ() <= record.perimeterMax.getZ()) return entry.getKey();
+            double dx = pos.getX() - record.bellPos.getX();
+            double dz = pos.getZ() - record.bellPos.getZ();
+            if (dx * dx + dz * dz <= nearestSq) {
+                nearestSq = dx * dx + dz * dz;
+                nearest = entry.getKey();
+            }
+        }
+        return nearest;
+    }
+
+    /// The key of the occupied village whose perimeter holds a position, or null.
+    @Nullable
+    public Long occupiedKeyAt(BlockPos pos) {
+        for (Map.Entry<Long, VillageRecord> entry : villages.entrySet()) {
+            VillageRecord record = entry.getValue();
+            if (record.status == VillageStatus.OCCUPIED && record.contains(pos)) return entry.getKey();
+        }
+        return null;
+    }
+
     public void put(long key, VillageRecord record) {
         villages.put(key, record);
+        markDirty();
+    }
+
+    public void liberateNow(ServerWorld world, long key, VillageRecord record) {
+        VillageLiberator.liberate(world, record);
+        showLiberationBar(world, key, record, OccupiedVillagesConfig.get());
         markDirty();
     }
 
@@ -283,12 +319,9 @@ public class VillageState extends PersistentState {
             if (VillageOccupier.resolvePendingGarrison(world, record, key)) {
                 markDirty();
             }
-            if (VillageOccupier.processHouses(world, record, key)) {
-                markDirty();
-            }
-            if (time - record.lastFreeCaptiveCheck >= 100) {
+            if (time - record.lastFreeCaptiveCheck >= 20) {
                 record.lastFreeCaptiveCheck = time;
-                if (VillageOccupier.recaptureFreeCaptives(world, record, key)) markDirty();
+                if (VillageOccupier.tickCaptives(world, record, key)) markDirty();
             }
 
             int alive = countAliveGarrison(world, record);

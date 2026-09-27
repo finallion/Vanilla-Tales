@@ -13,6 +13,7 @@ import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.ai.brain.MemoryModuleType;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.passive.IronGolemEntity;
@@ -35,16 +36,19 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.GlobalPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.village.raid.Raid;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.Heightmap;
+import net.minecraft.world.poi.PointOfInterest;
 import net.minecraft.world.poi.PointOfInterestStorage;
 import net.minecraft.world.poi.PointOfInterestTypes;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,179 +59,150 @@ public final class VillageOccupier {
     private VillageOccupier() {}
 
     private static final Map<EntityType<?>, Boolean> RAIDER_TYPE_CACHE = new HashMap<>();
+    private static final int BED_DOOR_RADIUS_XZ = 8;
+    private static final int BED_DOOR_RADIUS_Y = 4;
+    private static final int MAX_BED_SEARCH_RADIUS = 128;
 
-    public static void occupy(ServerWorld world, VillageState state, long key, StructureStart start, OccupiedVillagesConfig config) {
-        if (state.isKnown(key)) return;
+    public static boolean occupy(ServerWorld world, VillageState state, long key, StructureStart start, OccupiedVillagesConfig config) {
+        if (state.isKnown(key)) return false;
 
         BlockBox box = villageBox(start);
         BlockPos bellPos = findBell(world, box);
-        if (bellPos == null) return;
-        if (!VillageState.areaLoaded(world, bellPos, 32)) return;
+        if (bellPos == null) return false;
+        if (!VillageState.areaLoaded(world, bellPos, 32)) return false;
 
         VillageRecord record = new VillageRecord();
         record.bellPos = bellPos;
-        for (StructurePiece piece : start.getChildren()) {
-            if (piece instanceof PoolStructurePiece) record.houses.add(toHousePiece(piece.getBoundingBox()));
-        }
 
         removeGolems(world, box);
         lootChests(world, start.getChildren(), record);
         spawnGarrison(world, record, key, box, config);
 
         state.put(key, record);
-    }
-
-    private static VillageRecord.HousePiece toHousePiece(BlockBox box) {
-        long min = new BlockPos(box.getMinX(), box.getMinY(), box.getMinZ()).asLong();
-        long max = new BlockPos(box.getMaxX(), box.getMaxY(), box.getMaxZ()).asLong();
-        return new VillageRecord.HousePiece(min, max);
-    }
-
-    /// Bars a piece's doors and marks the captives inside it once its chunks load; never revisits it after.
-    public static boolean processHouses(ServerWorld world, VillageRecord record, long key) {
-        boolean changed = false;
-        boolean anyUnprocessed = false;
-        for (VillageRecord.HousePiece house : record.houses) {
-            if (house.processed) {
-                continue;
-            }
-            anyUnprocessed = true;
-            BlockBox box = house.toBox();
-            if (!VillageState.boxLoaded(world, box)) continue;
-
-            List<MobEntity> captives = captivesInBox(world, box);
-            for (MobEntity captive : captives) {
-                markCaptive(captive, key, record);
-            }
-            if (!captives.isEmpty() && replaceDoorsInPiece(world, box, record) > 0) {
-                house.barred = true;
-            }
-            house.processed = true;
-            changed = true;
-        }
-        // Only during initial settling-in: once every piece is processed, the 100-tick sweep takes over.
-        if (anyUnprocessed && captureStrayVillagers(world, record, key)) changed = true;
-        return changed;
-    }
-
-    /// Catches a villager standing in the open between houses the instant its own chunk loads.
-    private static boolean captureStrayVillagers(ServerWorld world, VillageRecord record, long key) {
-        Box searchBox = toBox(new BlockBox(record.perimeterMin.getX(), record.perimeterMin.getY(), record.perimeterMin.getZ(),
-            record.perimeterMax.getX(), record.perimeterMax.getY(), record.perimeterMax.getZ()));
-        List<MobEntity> strays = world.getEntitiesByClass(MobEntity.class, searchBox,
-            entity -> Registries.ENTITY_TYPE.getEntry(entity.getType()).isIn(GarrisonTags.CAPTIVES)
-                && !((CaptiveMark) entity).occupiedVillages$isCaptive()
-                && !insideAnyHouse(record, entity.getBlockPos()));
-        boolean changed = false;
-        for (MobEntity stray : strays) {
-            markCaptive(stray, key, record);
-            relocateToBarredHouse(world, record, stray);
-            changed = true;
-        }
-        return changed;
-    }
-
-    /// Periodic safety net: a captive that wandered out of every barred house is brought back.
-    public static boolean recaptureFreeCaptives(ServerWorld world, VillageRecord record, long key) {
-        boolean changed = false;
-        for (UUID uuid : record.captives) {
-            Entity entity = world.getEntity(uuid);
-            if (!(entity instanceof MobEntity captive) || !captive.isAlive()) continue;
-            if (insideAnyHouse(record, captive.getBlockPos())) continue;
-            if (relocateToBarredHouse(world, record, captive)) changed = true;
-        }
-        return changed;
+        markNewCaptives(world, record, key);
+        return true;
     }
 
     private static void markCaptive(MobEntity captive, long key, VillageRecord record) {
         ((CaptiveMark) captive).occupiedVillages$setCaptiveVillage(key);
         record.captives.add(captive.getUuid());
-        if (!(captive instanceof VillagerEntity)) captive.setAiDisabled(true);
-    }
-
-    private static List<MobEntity> captivesInBox(ServerWorld world, BlockBox box) {
-        return world.getEntitiesByClass(MobEntity.class, toBox(box),
-            entity -> box.contains(entity.getBlockPos()) && Registries.ENTITY_TYPE.getEntry(entity.getType()).isIn(GarrisonTags.CAPTIVES));
-    }
-
-    private static boolean insideAnyHouse(VillageRecord record, BlockPos pos) {
-        for (VillageRecord.HousePiece house : record.houses) {
-            if (house.toBox().contains(pos)) return true;
+        if (captive instanceof VillagerEntity) {
+            CaptiveHold.hold(captive);
+            record.unplaced.add(captive.getUuid());
+        } else {
+            captive.setAiDisabled(true);
         }
-        return false;
     }
 
-    /// Moves into the nearest already-barred house, or bars the nearest house with a bed first.
-    private static boolean relocateToBarredHouse(ServerWorld world, VillageRecord record, MobEntity captive) {
-        BlockPos from = captive.getBlockPos();
-        VillageRecord.HousePiece target = nearestBarredHouse(world, record, from);
-        if (target == null) target = barNearestHouseWithBed(world, record, from);
-        if (target == null) return false;
+    /// Catches a villager the moment it loads or spawns inside an occupied village, before any raider sees it.
+    public static void onEntityLoad(ServerWorld world, Entity entity) {
+        if (entity instanceof GarrisonMark garrison && garrison.occupiedVillages$isGarrison()) {
+            VillageRecord record = VillageState.get(world).get(garrison.occupiedVillages$getGarrisonVillage());
+            // A garrison member that was unloaded during a liberation leaves as soon as it loads.
+            if (record == null || record.status == VillageStatus.LIBERATED) world.getServer().execute(entity::discard);
+            return;
+        }
+        if (!(entity instanceof MobEntity mob) || ((CaptiveMark) mob).occupiedVillages$isCaptive()) return;
+        if (!Registries.ENTITY_TYPE.getEntry(mob.getType()).isIn(GarrisonTags.CAPTIVES)) return;
+        VillageState state = VillageState.get(world);
+        Long key = state.occupiedKeyAt(mob.getBlockPos());
+        if (key == null) return;
+        markCaptive(mob, key, state.get(key));
+        state.markDirty();
+    }
 
-        BlockPos spot = findStandableSpot(world, target.toBox());
-        if (spot == null) return false;
+    public static boolean tickCaptives(ServerWorld world, VillageRecord record, long key) {
+        boolean changed = markNewCaptives(world, record, key);
+        for (UUID uuid : record.captives) {
+            if (holdCaptive(world, record, uuid)) changed = true;
+        }
+        return changed;
+    }
+
+    private static boolean markNewCaptives(ServerWorld world, VillageRecord record, long key) {
+        Box searchBox = toBox(new BlockBox(record.perimeterMin.getX(), record.perimeterMin.getY(), record.perimeterMin.getZ(),
+            record.perimeterMax.getX(), record.perimeterMax.getY(), record.perimeterMax.getZ()));
+        List<MobEntity> found = world.getEntitiesByClass(MobEntity.class, searchBox,
+            entity -> Registries.ENTITY_TYPE.getEntry(entity.getType()).isIn(GarrisonTags.CAPTIVES)
+                && !((CaptiveMark) entity).occupiedVillages$isCaptive());
+        boolean changed = false;
+        for (MobEntity captive : found) {
+            markCaptive(captive, key, record);
+            changed = true;
+        }
+        return changed;
+    }
+
+    private static boolean holdCaptive(ServerWorld world, VillageRecord record, UUID uuid) {
+        Entity entity = world.getEntity(uuid);
+        if (!(entity instanceof MobEntity captive) || !captive.isAlive()) return false;
+        CaptiveHold.hold(captive);
+        // A captive villager keeps its AI; only its walking speed is zero.
+        if (captive instanceof VillagerEntity && captive.isAiDisabled()) captive.setAiDisabled(false);        boolean changed = record.unplaced.contains(uuid) && placeInHouse(world, record, captive);
+        BlockPos bed = ownBedPos(world, captive);
+        if (bed != null && record.contains(bed) && barDoorsNearBed(world, record, bed)) changed = true;
+        return changed;
+    }
+
+    /// Moves a new captive next to its bed once, then it stays there. Retries while the village is not loaded.
+    private static boolean placeInHouse(ServerWorld world, VillageRecord record, MobEntity captive) {
+        BlockPos bed = ownBedPos(world, captive);
+        if (bed == null || !record.contains(bed)) {
+            BlockPos villageCenter = new BlockPos((record.perimeterMin.getX() + record.perimeterMax.getX()) / 2, captive.getBlockY(),
+                (record.perimeterMin.getZ() + record.perimeterMax.getZ()) / 2);
+            int radius = Math.min(MAX_BED_SEARCH_RADIUS, Math.max(record.perimeterMax.getX() - villageCenter.getX(),
+                record.perimeterMax.getZ() - villageCenter.getZ()));
+            if (!VillageState.areaLoaded(world, villageCenter, radius)) return false;
+            BlockPos from = captive.getBlockPos();
+            bed = world.getPointOfInterestStorage()
+                .getInSquare(entry -> entry.matchesKey(PointOfInterestTypes.HOME), villageCenter, radius, PointOfInterestStorage.OccupationStatus.ANY)
+                .map(PointOfInterest::getPos)
+                .filter(record::contains)
+                .min(Comparator.comparingDouble(pos -> pos.getSquaredDistance(from)))
+                .orElse(null);
+        }
+        if (bed == null) {
+            record.unplaced.remove(captive.getUuid());
+            return true;
+        }
+        if (!VillageState.areaLoaded(world, bed, 1)) return false;
+
+        BlockPos spot = bed;
+        for (BlockPos candidate : new BlockPos[]{bed.north(), bed.south(), bed.east(), bed.west()}) {
+            if (world.getBlockState(candidate).isAir() && world.getBlockState(candidate.up()).isAir()
+                && world.getBlockState(candidate.down()).isSolidBlock(world, candidate.down())) {
+                spot = candidate;
+                break;
+            }
+        }
+        if (captive.hasVehicle()) captive.stopRiding();
+        if (captive.isSleeping()) captive.wakeUp();
         captive.refreshPositionAndAngles(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, captive.getYaw(), captive.getPitch());
+        captive.getNavigation().stop();
+        captive.getBrain().forget(MemoryModuleType.WALK_TARGET);
+        captive.getBrain().forget(MemoryModuleType.PATH);
+        record.unplaced.remove(captive.getUuid());
         return true;
     }
 
     @Nullable
-    private static VillageRecord.HousePiece nearestBarredHouse(ServerWorld world, VillageRecord record, BlockPos from) {
-        VillageRecord.HousePiece nearest = null;
-        double nearestDistance = Double.MAX_VALUE;
-        for (VillageRecord.HousePiece house : record.houses) {
-            if (!house.barred) continue;
-            BlockBox box = house.toBox();
-            if (!VillageState.boxLoaded(world, box)) continue;
-            double distance = box.getCenter().getSquaredDistance(from);
-            if (distance < nearestDistance) {
-                nearestDistance = distance;
-                nearest = house;
-            }
-        }
-        return nearest;
+    private static BlockPos ownBedPos(ServerWorld world, MobEntity captive) {
+        // A mob with a goal AI, such as a modded guard, has no HOME memory at all.
+        if (!captive.getBrain().hasMemoryModule(MemoryModuleType.HOME)) return null;
+        Optional<GlobalPos> home = captive.getBrain().getOptionalMemory(MemoryModuleType.HOME);
+        if (home == null || home.isEmpty() || home.get().getDimension() != world.getRegistryKey()) return null;
+        return home.get().getPos();
     }
 
-    @Nullable
-    private static VillageRecord.HousePiece barNearestHouseWithBed(ServerWorld world, VillageRecord record, BlockPos from) {
-        List<VillageRecord.HousePiece> candidates = new ArrayList<>(record.houses);
-        candidates.sort((a, b) -> Double.compare(a.toBox().getCenter().getSquaredDistance(from), b.toBox().getCenter().getSquaredDistance(from)));
-        for (VillageRecord.HousePiece house : candidates) {
-            if (house.barred) continue;
-            BlockBox box = house.toBox();
-            if (!VillageState.boxLoaded(world, box)) continue;
-            if (!hasBed(world, box)) continue;
-            if (replaceDoorsInPiece(world, box, record) > 0) {
-                house.barred = true;
-                house.processed = true;
-                return house;
-            }
-        }
-        return null;
-    }
-
-    private static boolean hasBed(ServerWorld world, BlockBox box) {
-        for (BlockPos pos : BlockPos.iterate(
-            new BlockPos(box.getMinX(), box.getMinY(), box.getMinZ()), new BlockPos(box.getMaxX(), box.getMaxY(), box.getMaxZ()))) {
-            if (world.getBlockState(pos).isIn(BlockTags.BEDS)) return true;
-        }
-        return false;
-    }
-
-    /// A dry, two-block-tall air pocket over a solid floor, one block in from the walls.
-    @Nullable
-    private static BlockPos findStandableSpot(ServerWorld world, BlockBox box) {
-        for (int y = box.getMinY(); y < box.getMaxY(); y++) {
-            for (int x = box.getMinX() + 1; x < box.getMaxX(); x++) {
-                for (int z = box.getMinZ() + 1; z < box.getMaxZ(); z++) {
-                    BlockPos pos = new BlockPos(x, y, z);
-                    BlockPos below = pos.down();
-                    if (!world.getBlockState(pos).isAir() || !world.getBlockState(pos.up()).isAir()) continue;
-                    if (!world.getBlockState(below).isSolidBlock(world, below) || !world.getFluidState(below).isEmpty()) continue;
-                    return pos;
-                }
-            }
-        }
-        return null;
+    private static boolean barDoorsNearBed(ServerWorld world, VillageRecord record, BlockPos bed) {
+        long bedKey = bed.asLong();
+        if (record.barredBeds.contains(bedKey)) return false;
+        BlockBox box = new BlockBox(bed.getX() - BED_DOOR_RADIUS_XZ, bed.getY() - BED_DOOR_RADIUS_Y, bed.getZ() - BED_DOOR_RADIUS_XZ,
+            bed.getX() + BED_DOOR_RADIUS_XZ, bed.getY() + BED_DOOR_RADIUS_Y, bed.getZ() + BED_DOOR_RADIUS_XZ);
+        if (!VillageState.boxLoaded(world, box)) return false;
+        replaceDoorsInBox(world, box, record);
+        record.barredBeds.add(bedKey);
+        return true;
     }
 
     public static int reinforce(ServerWorld world, VillageRecord record, long key, OccupiedVillagesConfig config) {
@@ -359,7 +334,7 @@ public final class VillageOccupier {
         return true;
     }
 
-    private static int replaceDoorsInPiece(ServerWorld world, BlockBox box, VillageRecord record) {
+    private static int replaceDoorsInBox(ServerWorld world, BlockBox box, VillageRecord record) {
         if (!VillageState.boxLoaded(world, box)) return 0;
         int count = 0;
         for (BlockPos pos : BlockPos.iterate(

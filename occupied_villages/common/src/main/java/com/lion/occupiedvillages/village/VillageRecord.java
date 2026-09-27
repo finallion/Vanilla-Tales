@@ -7,6 +7,7 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtHelper;
 import net.minecraft.nbt.NbtList;
+import net.minecraft.nbt.NbtLong;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
@@ -23,6 +24,13 @@ public final class VillageRecord {
     public BlockPos bellPos = BlockPos.ORIGIN;
     public BlockPos perimeterMin = BlockPos.ORIGIN;
     public BlockPos perimeterMax = BlockPos.ORIGIN;
+
+    public boolean contains(BlockPos pos) {
+        return pos.getX() >= perimeterMin.getX() && pos.getX() <= perimeterMax.getX()
+            && pos.getY() >= perimeterMin.getY() && pos.getY() <= perimeterMax.getY()
+            && pos.getZ() >= perimeterMin.getZ() && pos.getZ() <= perimeterMax.getZ();
+    }
+
     public int initialGarrison;
     public int totalGarrisonSpawned;
     public boolean reinforcementDone;
@@ -38,8 +46,9 @@ public final class VillageRecord {
     public final List<DoorRecord> replacedDoors = new ArrayList<>();
     public final Set<UUID> captives = new HashSet<>();
     public final List<ItemStack> stash = new ArrayList<>();
-    // An empty list means the lazy pass has nothing to do; an older record barred its houses already.
     public final List<HousePiece> houses = new ArrayList<>();
+    public final Set<Long> barredBeds = new HashSet<>();
+    public final Set<UUID> unplaced = new HashSet<>();
 
     public static final class GarrisonMember {
         public UUID uuid;
@@ -155,6 +164,18 @@ public final class VillageRecord {
         }
         nbt.put("Houses", housesList);
 
+        NbtList barredBedsList = new NbtList();
+        for (long pos : barredBeds) barredBedsList.add(NbtLong.of(pos));
+        nbt.put("BarredBeds", barredBedsList);
+
+        NbtList unplacedList = new NbtList();
+        for (UUID uuid : unplaced) {
+            NbtCompound entry = new NbtCompound();
+            entry.putUuid("Uuid", uuid);
+            unplacedList.add(entry);
+        }
+        nbt.put("Unplaced", unplacedList);
+
         return nbt;
     }
 
@@ -238,6 +259,14 @@ public final class VillageRecord {
             } catch (Exception e) {
                 OccupiedVillages.LOGGER.warn("Skipping malformed house piece in village {}", villageKey, e);
             }
+        }
+
+        for (NbtElement element : nbt.getList("BarredBeds", NbtElement.LONG_TYPE)) {
+            record.barredBeds.add(((NbtLong) element).longValue());
+        }
+        for (NbtElement element : nbt.getList("Unplaced", NbtElement.COMPOUND_TYPE)) {
+            NbtCompound entry = (NbtCompound) element;
+            if (entry.containsUuid("Uuid")) record.unplaced.add(entry.getUuid("Uuid"));
         }
 
         return record;

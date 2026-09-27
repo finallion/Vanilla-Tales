@@ -13,7 +13,7 @@
         {
           "type": "minecraft:item",
           "weight": 2,
-          "name": "minecraft:enchanted_book",
+          "name": "minecraft:book",
           "functions": [
             {
               "function": "minecraft:enchant_randomly"
