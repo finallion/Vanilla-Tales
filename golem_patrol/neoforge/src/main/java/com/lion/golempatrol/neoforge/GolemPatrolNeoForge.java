@@ -1,11 +1,11 @@
-package com.lion.golempatrol.forge;
+package com.lion.golempatrol.neoforge;
 
 import com.lion.golempatrol.GolemPatrol;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.fml.common.Mod;
 
 @Mod(GolemPatrol.MOD_ID)
-public class GolemPatrolForge {
-    public GolemPatrolForge() {
+public class GolemPatrolNeoForge {
+    public GolemPatrolNeoForge() {
         GolemPatrol.init();
     }
 }

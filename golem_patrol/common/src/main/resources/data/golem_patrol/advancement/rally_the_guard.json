@@ -2,7 +2,7 @@
   "parent": "minecraft:adventure/root",
   "display": {
     "icon": {
-      "item": "minecraft:bell"
+      "id": "minecraft:bell"
     },
     "title": {
       "translate": "golem_patrol.advancement.rally_the_guard.title",

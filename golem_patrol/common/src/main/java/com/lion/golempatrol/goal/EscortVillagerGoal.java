@@ -109,8 +109,8 @@ public class EscortVillagerGoal extends Goal {
 
     private static double homeDistance(VillagerEntity villager) {
         Optional<GlobalPos> home = villager.getBrain().getOptionalRegisteredMemory(MemoryModuleType.HOME);
-        if (home.isEmpty() || home.get().getDimension() != villager.getWorld().getRegistryKey()) return 0.0;
-        BlockPos pos = home.get().getPos();
+        if (home.isEmpty() || home.get().dimension() != villager.getWorld().getRegistryKey()) return 0.0;
+        BlockPos pos = home.get().pos();
         return Math.sqrt(villager.getBlockPos().getSquaredDistance(pos));
     }
 
