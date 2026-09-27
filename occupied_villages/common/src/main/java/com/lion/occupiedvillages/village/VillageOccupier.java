@@ -22,6 +22,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.network.packet.s2c.play.PlaySoundS2CPacket;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -429,7 +430,7 @@ public final class VillageOccupier {
         leader.setAbleToJoinRaid(false);
         leader.setCustomName(Text.translatableWithFallback("occupied_villages.entity.garrison_captain", "Garrison Captain"));
         leader.setCustomNameVisible(true);
-        leader.equipStack(EquipmentSlot.HEAD, Raid.getOminousBanner(leader.getRegistryManager().getWrapperOrThrow(RegistryKeys.BANNER_PATTERN)));
+        leader.equipStack(EquipmentSlot.HEAD, Raid.createOminousBanner(leader.getRegistryManager().getOrThrow(RegistryKeys.BANNER_PATTERN)));
         leader.setEquipmentDropChance(EquipmentSlot.HEAD, 0.0f);
         leader.setPatrolLeader(false);
         return leader;
@@ -449,9 +450,13 @@ public final class VillageOccupier {
 
     private static List<EntityType<?>> garrisonPool(ServerWorld world) {
         List<EntityType<?>> pool = new ArrayList<>();
-        Registries.ENTITY_TYPE.getEntryList(GarrisonTags.GARRISON).ifPresent(list -> list.forEach(entry -> addIfRaider(world, pool, entry.value())));
+        for (RegistryEntry<EntityType<?>> entry : Registries.ENTITY_TYPE.iterateEntries(GarrisonTags.GARRISON)) {
+            addIfRaider(world, pool, entry.value());
+        }
         if (world.getDifficulty() == Difficulty.HARD) {
-            Registries.ENTITY_TYPE.getEntryList(GarrisonTags.GARRISON_HARD).ifPresent(list -> list.forEach(entry -> addIfRaider(world, pool, entry.value())));
+            for (RegistryEntry<EntityType<?>> entry : Registries.ENTITY_TYPE.iterateEntries(GarrisonTags.GARRISON_HARD)) {
+                addIfRaider(world, pool, entry.value());
+            }
         }
         if (pool.isEmpty()) pool.add(EntityType.PILLAGER);
         return pool;
@@ -466,7 +471,7 @@ public final class VillageOccupier {
         if (type.isIn(EntityTypeTags.RAIDERS)) return true;
         return RAIDER_TYPE_CACHE.computeIfAbsent(type, t -> {
             try {
-                return t.create(world) instanceof RaiderEntity;
+                return t.create(world, SpawnReason.EVENT) instanceof RaiderEntity;
             } catch (Exception e) {
                 return false;
             }

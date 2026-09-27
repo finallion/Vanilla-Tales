@@ -15,7 +15,7 @@ public final class CaptiveHold {
     private CaptiveHold() {}
 
     public static void hold(MobEntity captive) {
-        EntityAttributeInstance speed = captive.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
+        EntityAttributeInstance speed = captive.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED);
         if (speed == null || speed.getModifier(MODIFIER_ID) != null || speed.getModifier(UPGRADED_MODIFIER_ID) != null) return;
         captive.getNavigation().stop();
         speed.addPersistentModifier(new EntityAttributeModifier(MODIFIER_ID,
@@ -23,7 +23,7 @@ public final class CaptiveHold {
     }
 
     public static void release(MobEntity captive) {
-        EntityAttributeInstance speed = captive.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
+        EntityAttributeInstance speed = captive.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED);
         if (speed == null) return;
         speed.removeModifier(MODIFIER_ID);
         speed.removeModifier(UPGRADED_MODIFIER_ID);

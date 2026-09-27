@@ -22,7 +22,7 @@ public abstract class LivingEntityDamageMixin {
 
     /// Arrows, fangs and the ravager roar aimed at a player never hurt a captive standing close by.
     @Inject(method = "damage", at = @At("HEAD"), cancellable = true)
-    private void occupiedVillages$shieldCaptive(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+    private void occupiedVillages$shieldCaptive(ServerWorld world, DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
         if (!(((Object) this) instanceof CaptiveMark captive) || !captive.occupiedVillages$isCaptive()) return;
         Entity attacker = source.getAttacker();
         boolean fromGarrison = attacker instanceof VexEntity
@@ -31,7 +31,7 @@ public abstract class LivingEntityDamageMixin {
     }
 
     @Inject(method = "damage", at = @At("RETURN"))
-    private void occupiedVillages$trackContributor(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+    private void occupiedVillages$trackContributor(ServerWorld world, DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
         if (!cir.getReturnValueZ() || amount <= 0.0f) return;
         if (!(((Object) this) instanceof RaiderEntity raider) || raider.getWorld().isClient) return;
         GarrisonMark mark = (GarrisonMark) raider;

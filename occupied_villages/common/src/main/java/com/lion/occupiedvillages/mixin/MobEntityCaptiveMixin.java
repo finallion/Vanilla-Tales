@@ -7,9 +7,9 @@ import com.lion.occupiedvillages.village.VillageState;
 import com.lion.occupiedvillages.village.VillageStatus;
 import net.minecraft.entity.ai.brain.MemoryModuleType;
 import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -66,18 +66,18 @@ public abstract class MobEntityCaptiveMixin implements CaptiveMark {
         }
     }
 
-    @Inject(method = "writeCustomDataToNbt", at = @At("TAIL"))
-    private void occupiedVillages$write(NbtCompound nbt, CallbackInfo ci) {
+    @Inject(method = "writeCustomData", at = @At("TAIL"))
+    private void occupiedVillages$write(WriteView view, CallbackInfo ci) {
         if (this.occupiedVillages$captive) {
-            nbt.putLong(KEY, this.occupiedVillages$village);
+            view.putLong(KEY, this.occupiedVillages$village);
         }
     }
 
-    @Inject(method = "readCustomDataFromNbt", at = @At("TAIL"))
-    private void occupiedVillages$read(NbtCompound nbt, CallbackInfo ci) {
-        if (nbt.contains(KEY, NbtElement.LONG_TYPE)) {
-            this.occupiedVillages$village = nbt.getLong(KEY);
+    @Inject(method = "readCustomData", at = @At("TAIL"))
+    private void occupiedVillages$read(ReadView view, CallbackInfo ci) {
+        view.getOptionalLong(KEY).ifPresent(village -> {
+            this.occupiedVillages$village = village;
             this.occupiedVillages$captive = true;
-        }
+        });
     }
 }

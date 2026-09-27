@@ -6,14 +6,16 @@ import com.lion.occupiedvillages.goal.GarrisonPatrolGoal;
 import com.lion.occupiedvillages.village.GarrisonRole;
 import net.minecraft.entity.ai.goal.GoalSelector;
 import net.minecraft.entity.raid.RaiderEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.Optional;
 
 /// Carries the garrison assignment on a raider. Its goals are always present and only ever
 /// active once the assignment is set, since it is set after this entity already exists.
@@ -87,28 +89,25 @@ public abstract class RaiderEntityGarrisonMixin implements GarrisonMark {
         goalSelector.add(4, new GarrisonPatrolGoal(self));
     }
 
-    @Inject(method = "writeCustomDataToNbt", at = @At("TAIL"))
-    private void occupiedVillages$write(NbtCompound nbt, CallbackInfo ci) {
+    @Inject(method = "writeCustomData", at = @At("TAIL"))
+    private void occupiedVillages$write(WriteView view, CallbackInfo ci) {
         if (!this.occupiedVillages$garrison) return;
-        nbt.putLong(VILLAGE_KEY, this.occupiedVillages$village);
-        nbt.putLong(POST_KEY, this.occupiedVillages$post.asLong());
-        nbt.putString(ROLE_KEY, this.occupiedVillages$role.name());
-        nbt.putLong("occupied_villages:perimeter_min", this.occupiedVillages$perimeterMin.asLong());
-        nbt.putLong("occupied_villages:perimeter_max", this.occupiedVillages$perimeterMax.asLong());
+        view.putLong(VILLAGE_KEY, this.occupiedVillages$village);
+        view.putLong(POST_KEY, this.occupiedVillages$post.asLong());
+        view.putString(ROLE_KEY, this.occupiedVillages$role.name());
+        view.putLong("occupied_villages:perimeter_min", this.occupiedVillages$perimeterMin.asLong());
+        view.putLong("occupied_villages:perimeter_max", this.occupiedVillages$perimeterMax.asLong());
     }
 
-    @Inject(method = "readCustomDataFromNbt", at = @At("TAIL"))
-    private void occupiedVillages$read(NbtCompound nbt, CallbackInfo ci) {
-        if (!nbt.contains(VILLAGE_KEY, NbtElement.LONG_TYPE)) return;
+    @Inject(method = "readCustomData", at = @At("TAIL"))
+    private void occupiedVillages$read(ReadView view, CallbackInfo ci) {
+        Optional<Long> village = view.getOptionalLong(VILLAGE_KEY);
+        if (village.isEmpty()) return;
         this.occupiedVillages$garrison = true;
-        this.occupiedVillages$village = nbt.getLong(VILLAGE_KEY);
-        this.occupiedVillages$post = BlockPos.fromLong(nbt.getLong(POST_KEY));
-        this.occupiedVillages$role = GarrisonRole.fromString(nbt.getString(ROLE_KEY));
-        if (nbt.contains("occupied_villages:perimeter_min")) {
-            this.occupiedVillages$perimeterMin = BlockPos.fromLong(nbt.getLong("occupied_villages:perimeter_min"));
-        }
-        if (nbt.contains("occupied_villages:perimeter_max")) {
-            this.occupiedVillages$perimeterMax = BlockPos.fromLong(nbt.getLong("occupied_villages:perimeter_max"));
-        }
+        this.occupiedVillages$village = village.get();
+        this.occupiedVillages$post = BlockPos.fromLong(view.getLong(POST_KEY, 0L));
+        this.occupiedVillages$role = GarrisonRole.fromString(view.getString(ROLE_KEY, ""));
+        view.getOptionalLong("occupied_villages:perimeter_min").ifPresent(v -> this.occupiedVillages$perimeterMin = BlockPos.fromLong(v));
+        view.getOptionalLong("occupied_villages:perimeter_max").ifPresent(v -> this.occupiedVillages$perimeterMax = BlockPos.fromLong(v));
     }
 }

@@ -39,7 +39,7 @@ public abstract class StructureStartMixin implements StructureStartMark {
     private static void occupiedVillages$readMark(StructureContext context, NbtCompound nbt, long seed, CallbackInfoReturnable<StructureStart> cir) {
         StructureStart result = cir.getReturnValue();
         if (result != null) {
-            ((StructureStartMark) (Object) result).occupiedVillages$setMarked(nbt.getBoolean("occupied_villages:marked"));
+            ((StructureStartMark) (Object) result).occupiedVillages$setMarked(nbt.getBoolean("occupied_villages:marked", false));
         }
     }
 }

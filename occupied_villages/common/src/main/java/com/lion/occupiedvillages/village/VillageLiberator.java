@@ -82,7 +82,7 @@ public final class VillageLiberator {
     private static void grantHeroOfTheVillage(ServerWorld world, VillageRecord record) {
         for (UUID uuid : record.contributors) {
             ServerPlayerEntity player = world.getServer().getPlayerManager().getPlayer(uuid);
-            if (player != null && player.getServerWorld() == world) {
+            if (player != null && player.getWorld() == world) {
                 player.addStatusEffect(new StatusEffectInstance(StatusEffects.HERO_OF_THE_VILLAGE, 48000, 0));
                 Advancements.grant(player, "liberator");
             }

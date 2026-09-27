@@ -4,8 +4,8 @@ import com.lion.occupiedvillages.OccupiedVillages;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.loot.LootTable;
-import net.minecraft.loot.context.LootContextParameterSet;
 import net.minecraft.loot.context.LootContextParameters;
+import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.loot.context.LootContextTypes;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
@@ -34,7 +34,7 @@ public final class SpoilsReward {
 
         LootTable table = world.getServer().getReloadableRegistries()
             .getLootTable(RegistryKey.of(RegistryKeys.LOOT_TABLE, LOOT_TABLE_ID));
-        LootContextParameterSet params = new LootContextParameterSet.Builder(world)
+        LootWorldContext params = new LootWorldContext.Builder(world)
             .add(LootContextParameters.ORIGIN, Vec3d.ofCenter(record.bellPos))
             .build(LootContextTypes.CHEST);
         reward.addAll(table.generateLoot(params));

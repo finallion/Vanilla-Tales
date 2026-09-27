@@ -26,8 +26,10 @@ import net.minecraft.util.math.BlockPos;
 import org.jetbrains.annotations.Nullable;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.datafixer.DataFixTypes;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.PersistentState;
+import net.minecraft.world.PersistentStateType;
 import net.minecraft.world.World;
 import net.minecraft.world.gen.StructureAccessor;
 import net.minecraft.world.gen.structure.Structure;
@@ -52,11 +54,18 @@ public class VillageState extends PersistentState {
     private final Set<Long> skippedVillages = new HashSet<>();
     private final LongOpenHashSet scannedChunks = new LongOpenHashSet();
 
-    private static final PersistentState.Type<VillageState> TYPE =
-        new PersistentState.Type<>(VillageState::new, VillageState::fromNbt, null);
+    private static final PersistentStateType<VillageState> TYPE = new PersistentStateType<>(
+        OccupiedVillages.MOD_ID,
+        context -> new VillageState(),
+        context -> {
+            RegistryWrapper.WrapperLookup registries = context.getWorldOrThrow().getRegistryManager();
+            return NbtCompound.CODEC.xmap(nbt -> fromNbt(nbt, registries), state -> state.toNbt(registries));
+        },
+        (DataFixTypes) null
+    );
 
     public static VillageState get(ServerWorld world) {
-        return world.getPersistentStateManager().getOrCreate(TYPE, OccupiedVillages.MOD_ID);
+        return world.getPersistentStateManager().getOrCreate(TYPE);
     }
 
     public boolean isKnown(long key) {
@@ -188,7 +197,7 @@ public class VillageState extends PersistentState {
         if (markedVillages.isEmpty()) return;
 
         boolean peaceful = world.getDifficulty() == Difficulty.PEACEFUL;
-        Registry<Structure> structures = world.getRegistryManager().get(RegistryKeys.STRUCTURE);
+        Registry<Structure> structures = world.getRegistryManager().getOrThrow(RegistryKeys.STRUCTURE);
         StructureAccessor accessor = world.getStructureAccessor();
 
         Iterator<Long> it = markedVillages.iterator();
@@ -219,7 +228,7 @@ public class VillageState extends PersistentState {
 
     /// Finds newly generated marked villages once per loaded chunk, never revisiting a chunk already checked.
     private void discoverMarkedVillages(ServerWorld world, OccupiedVillagesConfig config) {
-        Registry<Structure> structures = world.getRegistryManager().get(RegistryKeys.STRUCTURE);
+        Registry<Structure> structures = world.getRegistryManager().getOrThrow(RegistryKeys.STRUCTURE);
         StructureAccessor accessor = world.getStructureAccessor();
         int chunkRadius = Math.floorDiv(config.activationRange, 16) + 1;
 
@@ -480,27 +489,27 @@ public class VillageState extends PersistentState {
 
     public static VillageState fromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         VillageState state = new VillageState();
-        int fromVersion = nbt.contains(DATA_VERSION_KEY) ? nbt.getInt(DATA_VERSION_KEY) : DEFAULT_DATA_VERSION;
-        for (NbtElement element : nbt.getList("Villages", NbtElement.COMPOUND_TYPE)) {
+        int fromVersion = nbt.getInt(DATA_VERSION_KEY, DEFAULT_DATA_VERSION);
+        for (NbtElement element : nbt.getListOrEmpty("Villages")) {
             try {
                 NbtCompound entry = (NbtCompound) element;
-                long key = entry.getLong("Key");
-                state.villages.put(key, VillageRecord.fromNbt(key, entry.getCompound("Record"), registries, fromVersion));
+                long key = entry.getLong("Key", 0L);
+                state.villages.put(key, VillageRecord.fromNbt(key, entry.getCompoundOrEmpty("Record"), registries, fromVersion));
             } catch (Exception e) {
                 OccupiedVillages.LOGGER.warn("Skipping malformed village entry", e);
             }
         }
-        for (NbtElement element : nbt.getList("MarkedVillages", NbtElement.LONG_TYPE)) {
-            state.markedVillages.add(((NbtLong) element).longValue());
+        for (NbtElement element : nbt.getListOrEmpty("MarkedVillages")) {
+            if (element instanceof NbtLong value) state.markedVillages.add(value.longValue());
         }
-        for (NbtElement element : nbt.getList("SkippedVillages", NbtElement.LONG_TYPE)) {
-            state.skippedVillages.add(((NbtLong) element).longValue());
+        for (NbtElement element : nbt.getListOrEmpty("SkippedVillages")) {
+            if (element instanceof NbtLong value) state.skippedVillages.add(value.longValue());
         }
         return state;
     }
 
-    @Override
-    public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
+    private NbtCompound toNbt(RegistryWrapper.WrapperLookup registries) {
+        NbtCompound nbt = new NbtCompound();
         NbtList list = new NbtList();
         for (Map.Entry<Long, VillageRecord> entry : villages.entrySet()) {
             NbtCompound e = new NbtCompound();

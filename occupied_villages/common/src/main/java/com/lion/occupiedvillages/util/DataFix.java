@@ -13,7 +13,7 @@ public final class DataFix {
     }
 
     public static int currentVersion() {
-        return SharedConstants.getGameVersion().getSaveVersion().getId();
+        return SharedConstants.getGameVersion().dataVersion().id();
     }
 
     public static NbtCompound update(DSL.TypeReference type, NbtCompound nbt, int fromVersion) {

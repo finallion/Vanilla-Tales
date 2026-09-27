@@ -104,7 +104,7 @@ public final class OccupiedVillagesCommand {
     @Nullable
     private static StructureStart findVillage(ServerWorld world, ServerCommandSource source) {
         BlockPos pos = BlockPos.ofFloored(source.getPosition());
-        Registry<Structure> registry = world.getRegistryManager().get(RegistryKeys.STRUCTURE);
+        Registry<Structure> registry = world.getRegistryManager().getOrThrow(RegistryKeys.STRUCTURE);
         for (StructureStart start : world.getStructureAccessor().getStructureStarts(new ChunkPos(pos),
             structure -> registry.getEntry(structure).isIn(StructureTags.VILLAGE))) {
             BlockBox box = start.getBoundingBox();
