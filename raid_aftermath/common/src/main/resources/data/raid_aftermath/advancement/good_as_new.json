@@ -2,7 +2,7 @@
   "parent": "minecraft:adventure/root",
   "display": {
     "icon": {
-      "item": "minecraft:brick"
+      "id": "minecraft:brick"
     },
     "title": {
       "translate": "raid_aftermath.advancement.good_as_new.title",

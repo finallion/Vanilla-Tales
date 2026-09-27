@@ -1,17 +1,17 @@
-package com.lion.raidaftermath.forge;
+package com.lion.raidaftermath.neoforge;
 
 import com.lion.raidaftermath.RaidAftermath;
 import com.lion.raidaftermath.command.RaidAftermathCommand;
 import com.lion.raidaftermath.tick.RaidAftermathTicker;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
-@Mod.EventBusSubscriber(modid = RaidAftermath.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
-public final class RaidAftermathForgeEvents {
-    private RaidAftermathForgeEvents() {}
+@EventBusSubscriber(modid = RaidAftermath.MOD_ID)
+public final class RaidAftermathNeoForgeEvents {
+    private RaidAftermathNeoForgeEvents() {}
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
@@ -19,8 +19,8 @@ public final class RaidAftermathForgeEvents {
     }
 
     @SubscribeEvent
-    public static void onWorldTick(TickEvent.LevelTickEvent event) {
-        if (event.phase == TickEvent.Phase.END && event.level instanceof ServerWorld world) {
+    public static void onWorldTick(LevelTickEvent.Post event) {
+        if (event.getLevel() instanceof ServerWorld world) {
             RaidAftermathTicker.onWorldTick(world);
         }
     }

@@ -4,6 +4,7 @@ import com.lion.raidaftermath.RaidAftermath;
 import com.lion.raidaftermath.advancement.Advancements;
 import com.lion.raidaftermath.config.RaidAftermathConfig;
 import com.lion.raidaftermath.recording.BlockStates;
+import com.lion.raidaftermath.util.DataFix;
 import com.lion.raidaftermath.village.TwoBlockStates;
 import com.lion.raidaftermath.village.VillageLookup;
 import net.minecraft.block.Block;
@@ -12,6 +13,7 @@ import net.minecraft.block.ShapeContext;
 import net.minecraft.block.entity.BarrelBlockEntity;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.ChestBlockEntity;
+import net.minecraft.datafixer.TypeReferences;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ai.brain.task.LookTargetUtil;
 import net.minecraft.entity.ai.pathing.LandPathNodeMaker;
@@ -27,8 +29,9 @@ import net.minecraft.nbt.NbtList;
 import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.predicate.entity.EntityPredicates;
-import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.registry.Registries;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -79,15 +82,18 @@ public class RaidAftermathState extends PersistentState {
     };
     private static final long TICKS_PER_DAY = 24000L;
     private static final TagKey<VillagerProfession> REPAIRERS =
-        TagKey.of(RegistryKeys.VILLAGER_PROFESSION, new Identifier(RaidAftermath.MOD_ID, "repairers"));
+        TagKey.of(RegistryKeys.VILLAGER_PROFESSION, Identifier.of(RaidAftermath.MOD_ID, "repairers"));
 
     private final Map<Long, DamageRecord> records = new LinkedHashMap<>();
     private final Map<UUID, WorkerJob> workers = new HashMap<>();
     private final Map<UUID, Long> workerCooldowns = new HashMap<>();
     private final Map<Long, List<BlockPos>> chestCache = new HashMap<>();
 
+    private static final PersistentState.Type<RaidAftermathState> TYPE =
+        new PersistentState.Type<>(RaidAftermathState::new, RaidAftermathState::fromNbt, null);
+
     public static RaidAftermathState get(ServerWorld world) {
-        return world.getPersistentStateManager().getOrCreate(RaidAftermathState::fromNbt, RaidAftermathState::new, NAME);
+        return world.getPersistentStateManager().getOrCreate(TYPE, NAME);
     }
 
     public boolean hasOpenRecords() {
@@ -336,7 +342,7 @@ public class RaidAftermathState extends PersistentState {
                     BlockPos candidate = target.add(dx, dy, dz);
                     if (excluded.contains(candidate.asLong()) || excluded.contains(candidate.up().asLong())) continue;
                     if (!inReachFrom(candidate.getX() + 0.5, candidate.getY(), candidate.getZ() + 0.5, target)) continue;
-                    if (!isStandable(world, candidate)) continue;
+                    if (!isStandable(world, villager, candidate)) continue;
                     double distSq = candidate.getSquaredDistance(Vec3d.ofCenter(target));
                     double villagerDistSq = villager.squaredDistanceTo(Vec3d.ofCenter(candidate));
                     if (villagerDistSq < bestVillagerDistSq || (villagerDistSq == bestVillagerDistSq && distSq < bestDistSq)) {
@@ -350,9 +356,9 @@ public class RaidAftermathState extends PersistentState {
         return best;
     }
 
-    private static boolean isStandable(ServerWorld world, BlockPos pos) {
+    private static boolean isStandable(ServerWorld world, VillagerEntity villager, BlockPos pos) {
         if (!isNeighborhoodLoaded(world, pos)) return false;
-        if (landNodeType(world, pos) != PathNodeType.WALKABLE) return false;
+        if (landNodeType(villager, pos) != PathNodeType.WALKABLE) return false;
         return world.getBlockState(pos.up()).getCollisionShape(world, pos.up()).isEmpty();
     }
 
@@ -362,8 +368,8 @@ public class RaidAftermathState extends PersistentState {
             && isLoaded(world, pos.add(-1, 0, 1)) && isLoaded(world, pos.add(1, 0, 1));
     }
 
-    private static PathNodeType landNodeType(ServerWorld world, BlockPos pos) {
-        return LandPathNodeMaker.getLandNodeType(world, new BlockPos.Mutable(pos.getX(), pos.getY(), pos.getZ()));
+    private static PathNodeType landNodeType(VillagerEntity villager, BlockPos pos) {
+        return LandPathNodeMaker.getLandNodeType(villager, pos);
     }
 
     /// True only when the recorded state has real collision, so a villager may overlap a torch or sign.
@@ -589,8 +595,12 @@ public class RaidAftermathState extends PersistentState {
         return world.isChunkLoaded(new ChunkPos(pos).toLong());
     }
 
+    private static final String DATA_VERSION_KEY = "DataVersion";
+    // Files without their own data version were written by Minecraft 1.20.1.
+    private static final int DEFAULT_DATA_VERSION = 3465;
+
     @Override
-    public NbtCompound writeNbt(NbtCompound nbt) {
+    public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         NbtList list = new NbtList();
         for (DamageRecord record : records.values()) {
             NbtCompound entry = new NbtCompound();
@@ -604,16 +614,19 @@ public class RaidAftermathState extends PersistentState {
             list.add(entry);
         }
         nbt.put("records", list);
+        nbt.putInt(DATA_VERSION_KEY, DataFix.currentVersion());
         return nbt;
     }
 
-    private static RaidAftermathState fromNbt(NbtCompound nbt) {
+    private static RaidAftermathState fromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         RaidAftermathState state = new RaidAftermathState();
+        int fromVersion = nbt.contains(DATA_VERSION_KEY) ? nbt.getInt(DATA_VERSION_KEY) : DEFAULT_DATA_VERSION;
+        RegistryWrapper.Impl<Block> blockLookup = registryLookup.getWrapperOrThrow(RegistryKeys.BLOCK);
         for (NbtElement element : nbt.getList("records", NbtElement.COMPOUND_TYPE)) {
             try {
                 NbtCompound entry = (NbtCompound) element;
-                NbtCompound blockState = entry.getCompound("state");
-                if (NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(), blockState).isAir()) continue;
+                NbtCompound blockState = DataFix.update(TypeReferences.BLOCK_STATE, entry.getCompound("state"), fromVersion);
+                if (NbtHelper.toBlockState(blockLookup, blockState).isAir()) continue;
                 long pos = entry.getLong("pos");
                 long failSince = entry.contains("can_place_fail_since") ? entry.getLong("can_place_fail_since") : -1L;
                 long unrepairedTicks = entry.getLong("unrepaired_ticks");

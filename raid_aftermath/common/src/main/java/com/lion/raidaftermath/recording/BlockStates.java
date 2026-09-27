@@ -14,7 +14,7 @@ import net.minecraft.state.property.Properties;
 import net.minecraft.util.Identifier;
 
 public final class BlockStates {
-    private static final TagKey<Block> REBUILDABLE = TagKey.of(RegistryKeys.BLOCK, new Identifier(RaidAftermath.MOD_ID, "rebuildable"));
+    private static final TagKey<Block> REBUILDABLE = TagKey.of(RegistryKeys.BLOCK, Identifier.of(RaidAftermath.MOD_ID, "rebuildable"));
 
     private BlockStates() {}
 
