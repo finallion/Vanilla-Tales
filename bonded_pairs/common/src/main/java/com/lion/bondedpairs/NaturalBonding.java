@@ -15,7 +15,7 @@ import java.util.Map;
 
 public final class NaturalBonding {
     public static final TagKey<EntityType<?>> CAN_BOND =
-            TagKey.of(RegistryKeys.ENTITY_TYPE, new Identifier(BondedPairs.MOD_ID, "can_bond"));
+            TagKey.of(RegistryKeys.ENTITY_TYPE, Identifier.of(BondedPairs.MOD_ID, "can_bond"));
 
     private NaturalBonding() {}
 

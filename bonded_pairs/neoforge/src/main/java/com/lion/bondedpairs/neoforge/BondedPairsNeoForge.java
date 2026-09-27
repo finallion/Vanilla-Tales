@@ -1,11 +1,11 @@
-package com.lion.bondedpairs.forge;
+package com.lion.bondedpairs.neoforge;
 
 import com.lion.bondedpairs.BondedPairs;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.fml.common.Mod;
 
 @Mod(BondedPairs.MOD_ID)
-public class BondedPairsForge {
-    public BondedPairsForge() {
+public class BondedPairsNeoForge {
+    public BondedPairsNeoForge() {
         BondedPairs.init();
     }
 }

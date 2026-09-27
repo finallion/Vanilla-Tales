@@ -2,7 +2,7 @@
   "parent": "minecraft:adventure/root",
   "display": {
     "icon": {
-      "item": "minecraft:name_tag"
+      "id": "minecraft:name_tag"
     },
     "title": {
       "translate": "bonded_pairs.advancement.heartbreaker.title",

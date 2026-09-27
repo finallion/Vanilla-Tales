@@ -1,17 +1,17 @@
-package com.lion.bondedpairs.forge;
+package com.lion.bondedpairs.neoforge;
 
 import com.lion.bondedpairs.BondDeath;
 import com.lion.bondedpairs.BondedPairs;
 import com.lion.bondedpairs.BondedPairsCommand;
-import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.event.entity.living.LivingDeathEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
-@Mod.EventBusSubscriber(modid = BondedPairs.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
-public final class BondedPairsForgeEvents {
-    private BondedPairsForgeEvents() {}
+@EventBusSubscriber(modid = BondedPairs.MOD_ID)
+public final class BondedPairsNeoForgeEvents {
+    private BondedPairsNeoForgeEvents() {}
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {

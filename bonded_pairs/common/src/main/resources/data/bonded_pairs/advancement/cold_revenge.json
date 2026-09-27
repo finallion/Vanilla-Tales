@@ -2,7 +2,7 @@
   "parent": "minecraft:adventure/root",
   "display": {
     "icon": {
-      "item": "minecraft:shield"
+      "id": "minecraft:shield"
     },
     "title": {
       "translate": "bonded_pairs.advancement.cold_revenge.title",
