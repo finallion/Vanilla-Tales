@@ -34,7 +34,7 @@ public final class DamageRecorder {
 
     private static StructureStart containingStart(List<StructureStart> starts, BlockPos pos) {
         for (StructureStart start : starts) {
-            if (VillageLookup.pieceIndex(start, pos).isPresent()) return start;
+            if (VillageLookup.pieceIndexOrGround(start, pos).isPresent()) return start;
         }
         return null;
     }
@@ -63,7 +63,7 @@ public final class DamageRecorder {
     private static boolean recordSingle(ServerWorld world, StructureStart start, BlockPos pos, BlockState state, @Nullable Set<Long> recordedPositions) {
         if (recordedPositions != null && recordedPositions.contains(pos.asLong())) return true;
         if (BlockStates.isNeverRecorded(state)) return false;
-        OptionalInt houseId = VillageLookup.pieceIndex(start, pos);
+        OptionalInt houseId = VillageLookup.pieceIndexOrGround(start, pos);
         if (houseId.isEmpty()) return false;
 
         RaidAftermathState raidState = RaidAftermathState.get(world);

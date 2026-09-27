@@ -34,6 +34,8 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.BlockSoundGroup;
 import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.structure.StructureStart;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
@@ -47,7 +49,6 @@ import net.minecraft.world.PersistentState;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -69,10 +70,13 @@ public class RaidAftermathState extends PersistentState {
     private static final String GOOD_AS_NEW_ADVANCEMENT = "good_as_new";
     private static final int STAND_SEARCH_HORIZONTAL = 3;
     private static final int STAND_SEARCH_DOWN = 6;
-    private static final int STAND_SEARCH_UP = 1;
+    private static final int STAND_SEARCH_UP = 5;
     private static final int MAX_RECORDS_PER_VILLAGE = 1024;
     private static final long CAN_PLACE_AT_TIMEOUT_TICKS = 24000L;
     private static final int STACKED_HOLE_CHECK_RANGE = 4;
+    private static final SoundEvent[] WORK_SOUNDS = {
+        SoundEvents.ENTITY_VILLAGER_WORK_TOOLSMITH, SoundEvents.ENTITY_VILLAGER_WORK_MASON, SoundEvents.ENTITY_VILLAGER_WORK_WEAPONSMITH
+    };
     private static final long TICKS_PER_DAY = 24000L;
     private static final TagKey<VillagerProfession> REPAIRERS =
         TagKey.of(RegistryKeys.VILLAGER_PROFESSION, new Identifier(RaidAftermath.MOD_ID, "repairers"));
@@ -243,17 +247,28 @@ public class RaidAftermathState extends PersistentState {
             || !isLoaded(world, BlockPos.fromLong(record.pos))
             || hasOpenRecordBelow(villageRecords, BlockPos.fromLong(record.pos)));
         if (candidates.isEmpty()) return;
-        candidates.sort(Comparator.comparingInt(record -> BlockPos.fromLong(record.pos).getY()));
 
         List<VillagerEntity> eligible = findEligibleWorkers(world, candidates);
         Set<Long> recordPositions = new HashSet<>();
         for (DamageRecord record : villageRecords) recordPositions.add(record.pos);
 
-        for (DamageRecord candidate : candidates) {
-            if (activeCount >= config.maxWorkersPerVillage || eligible.isEmpty()) break;
+        while (activeCount < config.maxWorkersPerVillage && !eligible.isEmpty() && !candidates.isEmpty()) {
+            VillagerEntity worker = null;
+            DamageRecord candidate = null;
+            double bestSq = WORKER_SEARCH_RANGE * WORKER_SEARCH_RANGE;
+            for (VillagerEntity villager : eligible) {
+                for (DamageRecord record : candidates) {
+                    double distSq = villager.squaredDistanceTo(Vec3d.ofCenter(BlockPos.fromLong(record.pos)));
+                    if (distSq <= bestSq) {
+                        bestSq = distSq;
+                        worker = villager;
+                        candidate = record;
+                    }
+                }
+            }
+            if (worker == null) break;
+            candidates.remove(candidate);
             BlockPos pos = BlockPos.fromLong(candidate.pos);
-            VillagerEntity worker = pickNearest(eligible, pos);
-            if (worker == null) continue;
 
             BlockState state = readState(world, candidate);
             BlockPos pairedPos = TwoBlockStates.pairedPosition(pos, state);
@@ -291,19 +306,6 @@ public class RaidAftermathState extends PersistentState {
         return until != null && until > world.getTime();
     }
 
-    @Nullable
-    private static VillagerEntity pickNearest(List<VillagerEntity> eligible, BlockPos pos) {
-        VillagerEntity nearest = null;
-        double bestSq = WORKER_SEARCH_RANGE * WORKER_SEARCH_RANGE;
-        for (VillagerEntity villager : eligible) {
-            double distSq = villager.squaredDistanceTo(Vec3d.ofCenter(pos));
-            if (distSq <= bestSq) {
-                bestSq = distSq;
-                nearest = villager;
-            }
-        }
-        return nearest;
-    }
 
     private static boolean isRepairProfession(VillagerEntity villager) {
         VillagerProfession profession = villager.getVillagerData().getProfession();
@@ -321,7 +323,7 @@ public class RaidAftermathState extends PersistentState {
         return false;
     }
 
-    /// Nearest standable position from which the target is in reach, excluding the given positions.
+    /// Standable position nearest to the villager from which the target is in reach, excluding the given positions.
     @Nullable
     private static BlockPos findStandPos(ServerWorld world, BlockPos target, Set<Long> excluded, VillagerEntity villager) {
         BlockPos best = null;
@@ -337,7 +339,7 @@ public class RaidAftermathState extends PersistentState {
                     if (!isStandable(world, candidate)) continue;
                     double distSq = candidate.getSquaredDistance(Vec3d.ofCenter(target));
                     double villagerDistSq = villager.squaredDistanceTo(Vec3d.ofCenter(candidate));
-                    if (distSq < bestDistSq || (distSq == bestDistSq && villagerDistSq < bestVillagerDistSq)) {
+                    if (villagerDistSq < bestVillagerDistSq || (villagerDistSq == bestVillagerDistSq && distSq < bestDistSq)) {
                         best = candidate;
                         bestDistSq = distSq;
                         bestVillagerDistSq = villagerDistSq;
@@ -385,6 +387,11 @@ public class RaidAftermathState extends PersistentState {
     }
 
     /// True when the job ends, repaired or given up.
+    private static SoundEvent workSound(ServerWorld world, BlockState state) {
+        int pick = world.getRandom().nextInt(WORK_SOUNDS.length + 1);
+        return pick < WORK_SOUNDS.length ? WORK_SOUNDS[pick] : state.getSoundGroup().getHitSound();
+    }
+
     private boolean progressWorker(ServerWorld world, RaidAftermathConfig config, VillagerEntity villager, WorkerJob job, DamageRecord record) {
         BlockPos pos = BlockPos.fromLong(job.pos);
         job.ticksSinceAssigned += TICK_INTERVAL;
@@ -416,8 +423,7 @@ public class RaidAftermathState extends PersistentState {
         world.spawnParticles(new BlockStateParticleEffect(ParticleTypes.BLOCK, state),
             pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 6, 0.3, 0.3, 0.3, 0.0);
         villager.swingHand(Hand.MAIN_HAND);
-        BlockSoundGroup sounds = state.getSoundGroup();
-        world.playSound(null, pos, sounds.getHitSound(), SoundCategory.BLOCKS, sounds.getVolume() * 0.4F, sounds.getPitch());
+        world.playSound(null, pos, workSound(world, state), SoundCategory.BLOCKS, 0.4F, 0.85F + world.getRandom().nextFloat() * 0.3F);
 
         if (job.ticksNearPos < config.workTicks) return false;
         return finishRepair(world, config, pos, record);

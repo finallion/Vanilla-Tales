@@ -8,6 +8,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.structure.PoolStructurePiece;
 import net.minecraft.structure.StructurePiece;
 import net.minecraft.structure.StructureStart;
+import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.gen.structure.Structure;
@@ -18,6 +19,8 @@ import java.util.Optional;
 import java.util.OptionalInt;
 
 public final class VillageLookup {
+    private static final int GROUND_DEPTH = 6;
+
     private VillageLookup() {}
 
     public static Optional<StructureStart> findStart(ServerWorld world, BlockPos pos) {
@@ -51,6 +54,22 @@ public final class VillageLookup {
         for (int i = 0; i < pieces.size(); i++) {
             StructurePiece piece = pieces.get(i);
             if (piece instanceof PoolStructurePiece && piece.getBoundingBox().contains(pos)) return OptionalInt.of(i);
+        }
+        return OptionalInt.empty();
+    }
+
+    /// Extends pieceIndex to include the ground blocks below a piece.
+    public static OptionalInt pieceIndexOrGround(StructureStart start, BlockPos pos) {
+        OptionalInt inside = pieceIndex(start, pos);
+        if (inside.isPresent()) return inside;
+        List<StructurePiece> pieces = start.getChildren();
+        for (int i = 0; i < pieces.size(); i++) {
+            StructurePiece piece = pieces.get(i);
+            if (!(piece instanceof PoolStructurePiece)) continue;
+            BlockBox box = piece.getBoundingBox();
+            if (pos.getX() >= box.getMinX() && pos.getX() <= box.getMaxX()
+                && pos.getZ() >= box.getMinZ() && pos.getZ() <= box.getMaxZ()
+                && pos.getY() < box.getMinY() && pos.getY() >= box.getMinY() - GROUND_DEPTH) return OptionalInt.of(i);
         }
         return OptionalInt.empty();
     }
