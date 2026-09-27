@@ -6,7 +6,6 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.ai.goal.FleeEntityGoal;
 import net.minecraft.entity.mob.PillagerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
 
 public final class ScoutFleeGoal<T extends LivingEntity> extends FleeEntityGoal<T> {
     private final PillagerEntity scout;
@@ -23,11 +22,9 @@ public final class ScoutFleeGoal<T extends LivingEntity> extends FleeEntityGoal<
 
     @Override
     public void stop() {
-        BlockPos threatPos = this.targetEntity != null ? this.targetEntity.getBlockPos() : null;
         super.stop();
-        if (threatPos == null || !(scout.getWorld() instanceof ServerWorld world)) {
-            return;
+        if (scout.getWorld() instanceof ServerWorld world) {
+            ForecastService.handleFleeEnded(world, scout);
         }
-        ForecastService.handleFleeEnded(world, scout, threatPos);
     }
 }

@@ -62,9 +62,9 @@ public abstract class PillagerEntityMixin implements ScoutData {
     private void illagerScouts$addScoutGoals(CallbackInfo ci) {
         PillagerEntity self = (PillagerEntity) (Object) this;
         GoalSelector goalSelector = ((MobEntityAccessor) self).illagerScouts$getGoalSelector();
-        float fleeDistance = IllagerScoutsConfig.get().fleeDistance;
-        goalSelector.add(0, new ScoutFleeGoal<>(self, PlayerEntity.class, fleeDistance));
-        goalSelector.add(0, new ScoutFleeGoal<>(self, IronGolemEntity.class, fleeDistance));
+        IllagerScoutsConfig config = IllagerScoutsConfig.get();
+        goalSelector.add(0, new ScoutFleeGoal<>(self, PlayerEntity.class, config.fleeDistance));
+        goalSelector.add(0, new ScoutFleeGoal<>(self, IronGolemEntity.class, config.golemFleeDistance));
         goalSelector.add(6, new ScoutWatchVillageGoal(self));
         goalSelector.add(7, new ScoutOrphanCheckGoal(self));
     }
