@@ -6,8 +6,9 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.ai.goal.GoToWalkTargetGoal;
 import net.minecraft.entity.mob.PathAwareEntity;
 import net.minecraft.entity.mob.ZombieEntity;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -42,21 +43,21 @@ public abstract class ZombieEntityMixin implements GhostCrewDrownedAccess {
         this.ghostCrews$crewIndex = crewIndex;
     }
 
-    @Inject(method = "writeCustomDataToNbt", at = @At("TAIL"))
-    private void ghostCrews$writeWreck(NbtCompound nbt, CallbackInfo ci) {
+    @Inject(method = "writeCustomData", at = @At("TAIL"))
+    private void ghostCrews$writeWreck(WriteView view, CallbackInfo ci) {
         if (this.ghostCrews$hasWreck) {
-            nbt.putLong("ghost_crews:wreck", this.ghostCrews$wreck);
-            nbt.putInt("ghost_crews:crew_index", this.ghostCrews$crewIndex);
+            view.putLong("ghost_crews:wreck", this.ghostCrews$wreck);
+            view.putInt("ghost_crews:crew_index", this.ghostCrews$crewIndex);
         }
     }
 
-    @Inject(method = "readCustomDataFromNbt", at = @At("TAIL"))
-    private void ghostCrews$readWreck(NbtCompound nbt, CallbackInfo ci) {
-        if (nbt.contains("ghost_crews:wreck")) {
+    @Inject(method = "readCustomData", at = @At("TAIL"))
+    private void ghostCrews$readWreck(ReadView view, CallbackInfo ci) {
+        view.getOptionalLong("ghost_crews:wreck").ifPresent(wreck -> {
             this.ghostCrews$hasWreck = true;
-            this.ghostCrews$wreck = nbt.getLong("ghost_crews:wreck");
-            this.ghostCrews$crewIndex = nbt.getInt("ghost_crews:crew_index");
-        }
+            this.ghostCrews$wreck = wreck;
+            this.ghostCrews$crewIndex = view.getInt("ghost_crews:crew_index", 0);
+        });
     }
 
     @Inject(method = "initGoals", at = @At("TAIL"))

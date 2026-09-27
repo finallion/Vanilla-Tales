@@ -1,7 +1,6 @@
 package com.lion.ghostcrews.wreck;
 
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.nbt.NbtString;
 
@@ -55,24 +54,24 @@ public class WreckRecord {
 
     private static List<String> readStringList(NbtList list) {
         List<String> values = new ArrayList<>(list.size());
-        for (int i = 0; i < list.size(); i++) values.add(list.getString(i));
+        for (int i = 0; i < list.size(); i++) values.add(list.getString(i, ""));
         return values;
     }
 
     static WreckRecord fromNbt(NbtCompound nbt) {
         WreckRecord record = new WreckRecord();
-        record.pacified = nbt.getBoolean("Pacified");
-        record.logDropped = nbt.getBoolean("LogDropped");
-        record.chestsScanned = nbt.getBoolean("ChestsScanned");
-        record.hasLootr = nbt.getBoolean("HasLootr");
-        for (long pos : nbt.getLongArray("Chests")) record.chestPositions.add(pos);
-        NbtList crewList = nbt.getList("Crew", NbtElement.COMPOUND_TYPE);
-        for (int i = 0; i < crewList.size(); i++) record.crew.add(CrewMember.fromNbt(crewList.getCompound(i)));
+        record.pacified = nbt.getBoolean("Pacified", false);
+        record.logDropped = nbt.getBoolean("LogDropped", false);
+        record.chestsScanned = nbt.getBoolean("ChestsScanned", false);
+        record.hasLootr = nbt.getBoolean("HasLootr", false);
+        for (long pos : nbt.getLongArray("Chests").orElse(new long[0])) record.chestPositions.add(pos);
+        NbtList crewList = nbt.getListOrEmpty("Crew");
+        for (int i = 0; i < crewList.size(); i++) record.crew.add(CrewMember.fromNbt(crewList.getCompoundOrEmpty(i)));
         if (nbt.contains("ShipName")) {
-            record.identity = new WreckIdentity(nbt.getString("ShipName"), nbt.getInt("CrewSize"),
-                    nbt.getString("Surname"), readStringList(nbt.getList("CrewNames", NbtElement.STRING_TYPE)),
-                    nbt.getInt("CapColor"), nbt.getString("Origin"), nbt.getString("Destination"),
-                    readStringList(nbt.getList("Cargo", NbtElement.STRING_TYPE)), nbt.getString("LastEntry"));
+            record.identity = new WreckIdentity(nbt.getString("ShipName", ""), nbt.getInt("CrewSize", 0),
+                    nbt.getString("Surname", ""), readStringList(nbt.getListOrEmpty("CrewNames")),
+                    nbt.getInt("CapColor", 0), nbt.getString("Origin", ""), nbt.getString("Destination", ""),
+                    readStringList(nbt.getListOrEmpty("Cargo")), nbt.getString("LastEntry", ""));
         }
         return record;
     }

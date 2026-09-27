@@ -4,13 +4,13 @@ import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.CustomModelDataComponent;
 import net.minecraft.component.type.DyedColorComponent;
 import net.minecraft.component.type.LoreComponent;
-import net.minecraft.component.type.UnbreakableComponent;
 import net.minecraft.component.type.WrittenBookContentComponent;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.text.RawFilteredPair;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.Unit;
 
 import java.util.List;
 
@@ -33,13 +33,13 @@ public final class WreckItems {
     }
 
     private static ItemStack unbreakable(ItemStack stack) {
-        stack.set(DataComponentTypes.UNBREAKABLE, new UnbreakableComponent(true));
+        stack.set(DataComponentTypes.UNBREAKABLE, Unit.INSTANCE);
         return stack;
     }
 
     private static ItemStack dyedHelmet(int color) {
         ItemStack stack = new ItemStack(Items.LEATHER_HELMET);
-        stack.set(DataComponentTypes.DYED_COLOR, new DyedColorComponent(color, true));
+        stack.set(DataComponentTypes.DYED_COLOR, new DyedColorComponent(color));
         return stack;
     }
 
@@ -68,7 +68,8 @@ public final class WreckItems {
                 "ghost_crews.item.captains_hat.lore", "Worn by Captain %s of %s",
                 identity.captainSurname(), identity.shipName()))));
         hat.set(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
-        hat.set(DataComponentTypes.CUSTOM_MODEL_DATA, new CustomModelDataComponent(HAT_CUSTOM_MODEL_DATA));
+        hat.set(DataComponentTypes.CUSTOM_MODEL_DATA, new CustomModelDataComponent(
+                List.of((float) HAT_CUSTOM_MODEL_DATA), List.of(), List.of(), List.of()));
         return hat;
     }
 }

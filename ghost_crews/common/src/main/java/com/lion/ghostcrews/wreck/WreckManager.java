@@ -160,13 +160,13 @@ public final class WreckManager {
         if (!record.logDropped) {
             record.logDropped = true;
             state.markDirty();
-            entity.dropStack(WreckItems.logbook(identity));
+            entity.dropStack(world, WreckItems.logbook(identity));
             if (killer instanceof ServerPlayerEntity serverKiller) {
                 Advancements.grant(serverKiller, "captains_log");
             }
         }
         if (world.getRandom().nextFloat() < GhostCrewsConfig.get().hatChance) {
-            entity.dropStack(WreckItems.captainsHat(identity));
+            entity.dropStack(world, WreckItems.captainsHat(identity));
             if (killer instanceof ServerPlayerEntity serverKiller) {
                 Advancements.grant(serverKiller, "dressed_for_the_sea");
             }
@@ -286,7 +286,7 @@ public final class WreckManager {
     /// Lootr replaces a loot container with its own block, so its inventory never shows empty.
     private static boolean isLootrContainer(ServerWorld world, BlockPos pos) {
         Block block = world.getBlockState(pos).getBlock();
-        Identifier id = world.getRegistryManager().get(RegistryKeys.BLOCK).getId(block);
+        Identifier id = world.getRegistryManager().getOrThrow(RegistryKeys.BLOCK).getId(block);
         return "lootr".equals(id.getNamespace());
     }
 
@@ -326,7 +326,7 @@ public final class WreckManager {
             if (candidates == null) candidates = findSpawnCandidates(world, box);
             if (candidates.isEmpty()) continue;
             BlockPos spawnPos = candidates.get(world.getRandom().nextInt(candidates.size()));
-            DrownedEntity drowned = EntityType.DROWNED.create(world);
+            DrownedEntity drowned = EntityType.DROWNED.create(world, SpawnReason.EVENT);
             if (drowned == null) continue;
             drowned.refreshPositionAndAngles(spawnPos.getX() + 0.5, spawnPos.getY(), spawnPos.getZ() + 0.5,
                     world.getRandom().nextFloat() * 360.0f, 0.0f);
@@ -552,7 +552,7 @@ public final class WreckManager {
     }
 
     private static Predicate<Structure> wreckPredicate(ServerWorld world) {
-        Registry<Structure> structures = world.getRegistryManager().get(RegistryKeys.STRUCTURE);
+        Registry<Structure> structures = world.getRegistryManager().getOrThrow(RegistryKeys.STRUCTURE);
         return structure -> structures.getEntry(structure).isIn(WRECKS);
     }
 
