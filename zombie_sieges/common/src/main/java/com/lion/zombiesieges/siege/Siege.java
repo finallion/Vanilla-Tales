@@ -25,11 +25,10 @@ import net.minecraft.entity.projectile.FireworkRocketEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.loot.LootTable;
-import net.minecraft.loot.context.LootContextParameterSet;
 import net.minecraft.loot.context.LootContextParameters;
 import net.minecraft.loot.context.LootContextTypes;
+import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
@@ -40,6 +39,7 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.Uuids;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.ChunkSectionPos;
@@ -52,6 +52,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -339,7 +340,7 @@ final class Siege {
     private void reward(ServerWorld world, ZombieSiegesConfig config) {
         LootTable table = world.getServer().getReloadableRegistries()
                 .getLootTable(RegistryKey.of(RegistryKeys.LOOT_TABLE, LOOT_TABLE_ID));
-        LootContextParameterSet params = new LootContextParameterSet.Builder(world)
+        LootWorldContext params = new LootWorldContext.Builder(world)
                 .add(LootContextParameters.ORIGIN, Vec3d.ofCenter(center))
                 .build(LootContextTypes.CHEST);
         BlockPos dropPos = center.up();
@@ -386,7 +387,7 @@ final class Siege {
         NbtList zombieList = new NbtList();
         for (TrackedZombie zombie : zombies) {
             NbtCompound entry = blockPosToNbt(zombie.lastPos);
-            entry.putUuid("Id", zombie.id);
+            entry.put("Id", Uuids.INT_STREAM_CODEC, zombie.id);
             entry.putInt("Wave", zombie.wave);
             zombieList.add(entry);
         }
@@ -394,7 +395,7 @@ final class Siege {
         NbtList participantList = new NbtList();
         for (UUID uuid : participants) {
             NbtCompound entry = new NbtCompound();
-            entry.putUuid("Id", uuid);
+            entry.put("Id", Uuids.INT_STREAM_CODEC, uuid);
             participantList.add(entry);
         }
         nbt.put("Participants", participantList);
@@ -402,29 +403,29 @@ final class Siege {
     }
 
     static Siege fromNbt(NbtCompound nbt) {
-        BlockPos center = blockPosFromNbt(nbt.getCompound("Center"));
-        BlockPos origin = blockPosFromNbt(nbt.getCompound("Origin"));
-        int wavesTotal = Math.max(1, nbt.getInt("WavesTotal"));
-        int zombiesPerWaveTotal = Math.max(1, nbt.getInt("ZombiesPerWaveTotal"));
-        long startTick = nbt.getLong("StartTick");
+        BlockPos center = blockPosFromNbt(nbt.getCompoundOrEmpty("Center"));
+        BlockPos origin = blockPosFromNbt(nbt.getCompoundOrEmpty("Origin"));
+        int wavesTotal = Math.max(1, nbt.getInt("WavesTotal", 0));
+        int zombiesPerWaveTotal = Math.max(1, nbt.getInt("ZombiesPerWaveTotal", 0));
+        long startTick = nbt.getLong("StartTick", 0);
         Siege siege = new Siege(center, origin, wavesTotal, zombiesPerWaveTotal, startTick);
-        siege.waveIndex = nbt.getInt("WaveIndex");
-        siege.spawnedInWave = nbt.getInt("SpawnedInWave");
-        siege.spawnCooldown = nbt.getInt("SpawnCooldown");
-        siege.waveSpawnFinishedTick = nbt.contains("WaveSpawnFinishedTick") ? nbt.getLong("WaveSpawnFinishedTick") : -1;
-        siege.victoryFireworksRemaining = nbt.contains("VictoryFireworksRemaining") ? nbt.getInt("VictoryFireworksRemaining") : -1;
-        siege.victoryFireworksCooldown = nbt.getInt("VictoryFireworksCooldown");
-        NbtList zombieList = nbt.getList("Zombies", NbtElement.COMPOUND_TYPE);
+        siege.waveIndex = nbt.getInt("WaveIndex", 0);
+        siege.spawnedInWave = nbt.getInt("SpawnedInWave", 0);
+        siege.spawnCooldown = nbt.getInt("SpawnCooldown", 0);
+        siege.waveSpawnFinishedTick = nbt.getLong("WaveSpawnFinishedTick", -1);
+        siege.victoryFireworksRemaining = nbt.getInt("VictoryFireworksRemaining", -1);
+        siege.victoryFireworksCooldown = nbt.getInt("VictoryFireworksCooldown", 0);
+        NbtList zombieList = nbt.getListOrEmpty("Zombies");
         for (int i = 0; i < zombieList.size(); i++) {
-            NbtCompound entry = zombieList.getCompound(i);
-            if (!entry.containsUuid("Id")) continue;
-            siege.zombies.add(new TrackedZombie(entry.getUuid("Id"), entry.getInt("Wave"), blockPosFromNbt(entry)));
+            NbtCompound entry = zombieList.getCompoundOrEmpty(i);
+            Optional<UUID> id = entry.get("Id", Uuids.INT_STREAM_CODEC);
+            if (id.isEmpty()) continue;
+            siege.zombies.add(new TrackedZombie(id.get(), entry.getInt("Wave", 0), blockPosFromNbt(entry)));
         }
-        NbtList participantList = nbt.getList("Participants", NbtElement.COMPOUND_TYPE);
+        NbtList participantList = nbt.getListOrEmpty("Participants");
         for (int i = 0; i < participantList.size(); i++) {
-            NbtCompound entry = participantList.getCompound(i);
-            if (!entry.containsUuid("Id")) continue;
-            siege.participants.add(entry.getUuid("Id"));
+            NbtCompound entry = participantList.getCompoundOrEmpty(i);
+            entry.get("Id", Uuids.INT_STREAM_CODEC).ifPresent(siege.participants::add);
         }
         return siege;
     }
@@ -439,7 +440,7 @@ final class Siege {
     }
 
     private static BlockPos blockPosFromNbt(NbtCompound nbt) {
-        return new BlockPos(nbt.getInt("X"), nbt.getInt("Y"), nbt.getInt("Z"));
+        return new BlockPos(nbt.getInt("X", 0), nbt.getInt("Y", 0), nbt.getInt("Z", 0));
     }
 
     private static final class TrackedZombie {

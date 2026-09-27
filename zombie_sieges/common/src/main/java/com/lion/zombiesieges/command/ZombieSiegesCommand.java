@@ -25,7 +25,7 @@ public final class ZombieSiegesCommand {
         ServerCommandSource source = context.getSource();
         ServerPlayerEntity player = source.getPlayerOrThrow();
         ServerWorld overworld = source.getServer().getOverworld();
-        if (player.getServerWorld() != overworld) {
+        if (player.getWorld() != overworld) {
             source.sendError(Text.literal("Zombie sieges only happen in the Overworld."));
             return 0;
         }

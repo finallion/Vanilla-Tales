@@ -5,14 +5,15 @@ import com.lion.zombiesieges.mixin.MobEntityAccessor;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.Uuids;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.PersistentState;
+import net.minecraft.world.PersistentStateType;
 import net.minecraft.world.World;
 import net.minecraft.world.poi.PointOfInterestStorage;
 import net.minecraft.world.poi.PointOfInterestTypes;
@@ -22,14 +23,20 @@ import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
 public final class SiegeManager extends PersistentState {
     public static final String ID = "zombie_sieges";
-    private static final PersistentState.Type<SiegeManager> TYPE =
-            new PersistentState.Type<>(SiegeManager::new, SiegeManager::fromNbt, null);
+    private static final PersistentStateType<SiegeManager> TYPE = new PersistentStateType<>(
+            ID,
+            context -> new SiegeManager(),
+            context -> NbtCompound.CODEC.xmap(
+                    nbt -> SiegeManager.fromNbt(nbt, context.getWorldOrThrow().getRegistryManager()),
+                    manager -> manager.writeNbt(new NbtCompound(), context.getWorldOrThrow().getRegistryManager())),
+            null);
     private static final int CENTER_SEARCH_RADIUS = 64;
     private static final int ORIGIN_DISTANCE = 32;
     private static final int ORIGIN_ATTEMPTS = 10;
@@ -41,7 +48,7 @@ public final class SiegeManager extends PersistentState {
 
     public static SiegeManager get(ServerWorld world) {
         ServerWorld overworld = world.getServer().getOverworld();
-        return overworld.getPersistentStateManager().getOrCreate(TYPE, ID);
+        return overworld.getPersistentStateManager().getOrCreate(TYPE);
     }
 
     public void startSiege(ServerWorld overworld, BlockPos center, BlockPos origin) {
@@ -69,7 +76,7 @@ public final class SiegeManager extends PersistentState {
     }
 
     private static void tickOverworld(ServerWorld overworld) {
-        SiegeManager manager = overworld.getPersistentStateManager().get(TYPE, ID);
+        SiegeManager manager = overworld.getPersistentStateManager().get(TYPE);
         if (manager == null) return;
         if (manager.sieges.isEmpty() && manager.strandedZombies.isEmpty()) return;
         manager.tick(overworld);
@@ -137,7 +144,6 @@ public final class SiegeManager extends PersistentState {
         return null;
     }
 
-    @Override
     public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         NbtList list = new NbtList();
         for (Siege siege : sieges) list.add(siege.writeNbt(new NbtCompound()));
@@ -145,7 +151,7 @@ public final class SiegeManager extends PersistentState {
         NbtList strandedList = new NbtList();
         for (UUID uuid : strandedZombies) {
             NbtCompound entry = new NbtCompound();
-            entry.putUuid("Id", uuid);
+            entry.put("Id", Uuids.INT_STREAM_CODEC, uuid);
             strandedList.add(entry);
         }
         nbt.put("StrandedZombies", strandedList);
@@ -154,14 +160,15 @@ public final class SiegeManager extends PersistentState {
 
     public static SiegeManager fromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         SiegeManager manager = new SiegeManager();
-        NbtList list = nbt.getList("Sieges", NbtElement.COMPOUND_TYPE);
+        NbtList list = nbt.getListOrEmpty("Sieges");
         for (int i = 0; i < list.size(); i++) {
-            manager.sieges.add(Siege.fromNbt(list.getCompound(i)));
+            manager.sieges.add(Siege.fromNbt(list.getCompoundOrEmpty(i)));
         }
-        NbtList strandedList = nbt.getList("StrandedZombies", NbtElement.COMPOUND_TYPE);
+        NbtList strandedList = nbt.getListOrEmpty("StrandedZombies");
         for (int i = 0; i < strandedList.size(); i++) {
-            NbtCompound entry = strandedList.getCompound(i);
-            if (entry.containsUuid("Id")) manager.strandedZombies.add(entry.getUuid("Id"));
+            NbtCompound entry = strandedList.getCompoundOrEmpty(i);
+            Optional<UUID> id = entry.get("Id", Uuids.INT_STREAM_CODEC);
+            id.ifPresent(manager.strandedZombies::add);
         }
         return manager;
     }
