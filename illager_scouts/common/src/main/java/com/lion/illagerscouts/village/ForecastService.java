@@ -73,6 +73,8 @@ public final class ForecastService {
     private static final int MEMBER_SPOT_ATTEMPTS = 5;
     private static final int MEMBER_SPOT_SPREAD = 5;
     private static final double OMEN_RADIUS = 64.0;
+    // Villages start at least 128 blocks apart. Bells within 96 blocks belong to the same village.
+    private static final double SAME_VILLAGE_BELL_DISTANCE = 96.0;
     private static final String[] COMPASS_KEYS = {
             "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"
     };
@@ -95,7 +97,7 @@ public final class ForecastService {
         }
         ScoutForecastState state = ScoutForecastState.get(world);
         long bellKey = bell.asLong();
-        if (state.has(bellKey)) {
+        if (state.has(bellKey) || hasForecastNear(state, bell)) {
             return Result.ALREADY_FORECAST;
         }
         BlockPos post = findScoutPost(world, bell, random);
@@ -177,6 +179,14 @@ public final class ForecastService {
         if (killer != null) {
             dropScoutMap(world, scout, killer, forecast != null ? forecast.mapTarget() : null);
         }
+    }
+
+    private static boolean hasForecastNear(ScoutForecastState state, BlockPos bell) {
+        double maxSq = SAME_VILLAGE_BELL_DISTANCE * SAME_VILLAGE_BELL_DISTANCE;
+        for (Long key : state.snapshot().keySet()) {
+            if (BlockPos.fromLong(key).getSquaredDistance(bell) <= maxSq) return true;
+        }
+        return false;
     }
 
     private static BlockPos findNearestBell(ServerWorld world, BlockPos pos, int radius) {
