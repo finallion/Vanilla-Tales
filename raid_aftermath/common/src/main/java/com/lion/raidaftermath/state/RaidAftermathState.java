@@ -16,10 +16,12 @@ import net.minecraft.block.entity.ChestBlockEntity;
 import net.minecraft.datafixer.DataFixTypes;
 import net.minecraft.datafixer.TypeReferences;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.ai.brain.task.TargetUtil;
 import net.minecraft.entity.ai.pathing.LandPathNodeMaker;
 import net.minecraft.entity.ai.pathing.PathNodeType;
 import net.minecraft.entity.passive.VillagerEntity;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.Items;
@@ -501,7 +503,7 @@ public class RaidAftermathState extends PersistentState {
             }
         }
 
-        if (!world.canPlace(state, pos, ShapeContext.absent())) return false;
+        if (!world.canPlace(state, pos, ShapeContext.absent()) && !liftStandingMobs(world, pos, state)) return false;
         if (pairedState != null && !world.canPlace(pairedState, pairedPos, ShapeContext.absent())) return false;
 
         if (config.payFromChests && !takePayment(world, pos, record.villageKey, state)) {
@@ -524,6 +526,19 @@ public class RaidAftermathState extends PersistentState {
         return true;
     }
 
+    /// The filled block pushes mobs in its space up onto its top, so a hole never walls a mob in.
+    private static boolean liftStandingMobs(ServerWorld world, BlockPos pos, BlockState state) {
+        if (!state.isFullCube(world, pos)) return false;
+        List<LivingEntity> inside = world.getEntitiesByClass(LivingEntity.class, new Box(pos), LivingEntity::isAlive);
+        for (LivingEntity entity : inside) {
+            if (entity instanceof PlayerEntity || entity.hasVehicle() || entity.getY() < pos.getY()) return false;
+            Box lifted = entity.getBoundingBox().offset(0.0, pos.getY() + 1 - entity.getY(), 0.0);
+            if (!world.isSpaceEmpty(entity, lifted)) return false;
+        }
+        for (LivingEntity entity : inside) entity.requestTeleport(entity.getX(), pos.getY() + 1, entity.getZ());
+        return world.canPlace(state, pos, ShapeContext.absent());
+    }
+
     /// Fires only when a placement clears the village's last open record.
     private void announceGoodAsNew(ServerWorld world, BlockPos pos) {
         Vec3d center = Vec3d.ofCenter(pos);
@@ -534,7 +549,8 @@ public class RaidAftermathState extends PersistentState {
         }
     }
 
-    private void place(ServerWorld world, BlockPos pos, BlockState state) {
+    private void place(ServerWorld world, BlockPos pos, BlockState recorded) {
+        BlockState state = BlockStates.withSnowFromAbove(world, pos, recorded);
         world.setBlockState(pos, state, Block.NOTIFY_ALL);
         BlockSoundGroup sounds = state.getSoundGroup();
         world.playSound(null, pos, sounds.getPlaceSound(), SoundCategory.BLOCKS, (sounds.getVolume() + 1.0F) / 2.0F, sounds.getPitch() * 0.8F);

@@ -12,6 +12,8 @@ import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.state.property.Properties;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.BlockView;
 
 public final class BlockStates {
     private static final TagKey<Block> REBUILDABLE = TagKey.of(RegistryKeys.BLOCK, Identifier.of(RaidAftermath.MOD_ID, "rebuildable"));
@@ -35,6 +37,11 @@ public final class BlockStates {
     /// Grass, ferns, flowers, saplings and crops regrow on their own; a raid record would only stall a worker on them.
     private static boolean isNature(BlockState state) {
         return state.isIn(BlockTags.REPLACEABLE) || state.isIn(BlockTags.FLOWERS) || state.isIn(BlockTags.SAPLINGS) || state.isIn(BlockTags.CROPS);
+    }
+
+    public static BlockState withSnowFromAbove(BlockView world, BlockPos pos, BlockState state) {
+        if (!state.contains(Properties.SNOWY)) return state;
+        return state.with(Properties.SNOWY, world.getBlockState(pos.up()).isIn(BlockTags.SNOW));
     }
 
     /// Clears the ghost content flags a freshly placed job site would never start with on its own.
