@@ -130,7 +130,7 @@
   "sherd_stories.structure.minecraft.ocean_ruin_warm": "Ocean Ruins",
   "sherd_stories.structure.minecraft.desert_pyramid": "Desert Pyramid",
 
-  "sherd_stories.lore.find": "%1$s at %2$s, %3$s",
+  "sherd_stories.lore.find": "%1$s: %2$s at %3$s, %4$s",
   "sherd_stories.lore.complete_story": "A complete story",
 
   "sherd_stories.chat.find_line": "%1$s, %2$s %3$s",

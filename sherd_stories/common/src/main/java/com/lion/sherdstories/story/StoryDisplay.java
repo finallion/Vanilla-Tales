@@ -3,6 +3,7 @@ package com.lion.sherdstories.story;
 import com.lion.sherdstories.config.SherdStoriesConfig;
 import net.minecraft.block.entity.DecoratedPotBlockEntity;
 import net.minecraft.item.BlockItem;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtList;
@@ -19,7 +20,7 @@ import java.util.List;
 /// Applies the vanilla-NBT title, lore and glint of a decorated pot from its sherds and finds.
 public final class StoryDisplay {
     private static final String LORE_FIND_KEY = "sherd_stories.lore.find";
-    private static final String LORE_FIND_FALLBACK = "%1$s at %2$s, %3$s";
+    private static final String LORE_FIND_FALLBACK = "%1$s: %2$s at %3$s, %4$s";
     private static final String LORE_COMPLETE_KEY = "sherd_stories.lore.complete_story";
     private static final String LORE_COMPLETE_FALLBACK = "A complete story";
 
@@ -31,7 +32,7 @@ public final class StoryDisplay {
         NbtList finds = PotFinds.read(blockEntityNbt);
 
         applyName(pot, StoryTitle.build(sherds));
-        applyLore(pot, finds);
+        applyLore(pot, sherds.stream().toList(), finds);
         applyGlint(pot, finds);
     }
 
@@ -40,14 +41,15 @@ public final class StoryDisplay {
         pot.setCustomName(title.styled(style -> style.withItalic(false).withColor(Formatting.GOLD)));
     }
 
-    private static void applyLore(ItemStack pot, NbtList finds) {
+    private static void applyLore(ItemStack pot, List<Item> sides, NbtList finds) {
         List<Text> lines = new ArrayList<>();
         for (int i = 0; i < finds.size(); i++) {
             NbtCompound find = finds.getCompound(i);
             if (!SherdFind.isValid(find)) continue;
             BlockPos pos = SherdFind.pos(find);
             Text structureName = StructureTitles.of(SherdFind.structureId(find));
-            lines.add(Text.translatableWithFallback(LORE_FIND_KEY, LORE_FIND_FALLBACK, structureName, pos.getX(), pos.getZ()));
+            Text sherdName = new ItemStack(sides.get(i)).getName();
+            lines.add(Text.translatableWithFallback(LORE_FIND_KEY, LORE_FIND_FALLBACK, sherdName, structureName, pos.getX(), pos.getZ()));
         }
         if (PotFinds.isComplete(finds)) lines.add(Text.translatableWithFallback(LORE_COMPLETE_KEY, LORE_COMPLETE_FALLBACK));
         if (lines.isEmpty()) return;
