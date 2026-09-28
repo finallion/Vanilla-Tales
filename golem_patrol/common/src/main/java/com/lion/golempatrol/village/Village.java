@@ -146,7 +146,8 @@ public final class Village {
 
         List<House> built = new ArrayList<>();
         for (Map.Entry<BlockPos, BlockPos> entry : bedByDoor.entrySet()) {
-            built.add(new House(entry.getKey(), guardSpot(world, entry.getKey(), entry.getValue())));
+            BlockPos spot = guardSpot(world, entry.getKey(), entry.getValue());
+            if (spot != null) built.add(new House(entry.getKey(), spot));
         }
         built.sort(Comparator.comparingDouble(house -> house.door().getSquaredDistance(this.bell)));
         this.houses = built;
@@ -215,6 +216,7 @@ public final class Village {
     }
 
     /// Two blocks in front of the door on the side away from the bed, so the doorway stays free.
+    @Nullable
     private static BlockPos guardSpot(ServerWorld world, BlockPos door, BlockPos bed) {
         Direction facing = world.getBlockState(door).get(DoorBlock.FACING);
         Direction out = door.offset(facing).getSquaredDistance(bed) >= door.offset(facing.getOpposite()).getSquaredDistance(bed)
@@ -226,7 +228,7 @@ public final class Village {
                 if (isStandable(world, spot)) return spot;
             }
         }
-        return door.offset(out, 2);
+        return null;
     }
 
     private static boolean isStandable(ServerWorld world, BlockPos pos) {
