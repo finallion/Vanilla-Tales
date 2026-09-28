@@ -73,7 +73,7 @@ public final class ForecastService {
     private static final double EXTRA_MEMBER_VINDICATOR_CHANCE = 0.5;
     private static final int MEMBER_SPOT_ATTEMPTS = 5;
     private static final int MEMBER_SPOT_SPREAD = 5;
-    private static final double OMEN_RADIUS = 64.0;
+    private static final double OMEN_RADIUS = 128.0;
     // Villages start at least 128 blocks apart. Bells within 96 blocks belong to the same village.
     private static final double SAME_VILLAGE_BELL_DISTANCE = 96.0;
     private static final String[] COMPASS_KEYS = {
