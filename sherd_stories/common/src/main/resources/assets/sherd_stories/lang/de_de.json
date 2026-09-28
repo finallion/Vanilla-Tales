@@ -130,7 +130,7 @@
   "sherd_stories.structure.minecraft.ocean_ruin_warm": "Ozeanruine",
   "sherd_stories.structure.minecraft.desert_pyramid": "Wüstentempel",
 
-  "sherd_stories.lore.find": "%1$s bei %2$s, %3$s",
+  "sherd_stories.lore.find": "%1$s: %2$s bei %3$s, %4$s",
   "sherd_stories.lore.complete_story": "Eine vollständige Geschichte",
 
   "sherd_stories.chat.find_line": "%1$s, %2$s %3$s",
