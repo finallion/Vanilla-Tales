@@ -5,7 +5,6 @@ import com.lion.zombiesieges.config.ZombieSiegesConfig;
 import com.lion.zombiesieges.mixin.MobEntityAccessor;
 import net.minecraft.block.Block;
 import net.minecraft.block.BellBlock;
-import net.minecraft.block.BlockState;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityData;
 import net.minecraft.entity.EntityType;
@@ -56,7 +55,7 @@ final class Siege {
     private static final int SPAWN_INTERVAL_TICKS = 5;
     private static final int MARCH_INTERVAL_TICKS = 40;
     private static final int BOSS_BAR_REFRESH_TICKS = 20;
-    private static final int BOSS_BAR_RADIUS = 64;
+    private static final int BOSS_BAR_RADIUS = 128;
     private static final long TIMEOUT_TICKS = 24000L;
     private static final int SPAWN_SEARCH_RADIUS = 8;
     private static final int SPAWN_ATTEMPTS = 10;
@@ -65,7 +64,7 @@ final class Siege {
     private static final int FIREWORK_INTERVAL_TICKS = 15;
     private static final byte[] FIREWORK_SHAPES = {0, 1, 2, 4};
     private static final DyeColor[] VILLAGE_FIREWORK_COLORS =
-            {DyeColor.YELLOW, DyeColor.ORANGE, DyeColor.WHITE, DyeColor.BROWN, DyeColor.LIGHT_GRAY};
+            {DyeColor.YELLOW, DyeColor.ORANGE, DyeColor.WHITE, DyeColor.BLUE, DyeColor.GREEN};
 
     private final BlockPos center;
     private final BlockPos origin;
@@ -262,6 +261,7 @@ final class Siege {
 
     private void marchIfDue(ServerWorld world, long currentTick) {
         if (currentTick % MARCH_INTERVAL_TICKS != 0) return;
+        if (!isBellAtCenter(world)) return;
         for (TrackedZombie zombie : zombies) {
             Entity entity = world.getEntity(zombie.id);
             if (entity instanceof MobEntity mob && mob.getTarget() == null) {
@@ -287,14 +287,16 @@ final class Siege {
 
     private void ringBell(ServerWorld world, ZombieSiegesConfig config) {
         if (!config.ringBell) return;
-        if (isChunkReady(world, center.getX(), center.getZ())) {
-            BlockState state = world.getBlockState(center);
-            if (state.getBlock() instanceof BellBlock bell) {
-                bell.ring(null, world, center, null);
-                return;
-            }
+        if (isBellAtCenter(world)) {
+            ((BellBlock) world.getBlockState(center).getBlock()).ring(null, world, center, null);
+            return;
         }
         world.playSound(null, center, SoundEvents.BLOCK_BELL_USE, SoundCategory.BLOCKS, 2.0F, 1.0F);
+    }
+
+    private boolean isBellAtCenter(ServerWorld world) {
+        return isChunkReady(world, center.getX(), center.getZ())
+                && world.getBlockState(center).getBlock() instanceof BellBlock;
     }
 
     private void updateBossBarAudience(ServerWorld world, ZombieSiegesConfig config, long currentTick) {
