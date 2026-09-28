@@ -32,6 +32,7 @@ import net.minecraft.world.chunk.ChunkStatus;
 import net.minecraft.world.gen.structure.Structure;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -120,7 +121,14 @@ public final class LandmarkManager {
                 sites.add(new LandmarkSite(DesertWells.ID, key, List.of(bounds), bounds, null, null));
             }
         }
+        sites.sort(Comparator.comparing((LandmarkSite site) -> !containsTight(site, pos))
+                .thenComparingLong(site -> volume(site.bounds()))
+                .thenComparing(LandmarkSite::key));
         return sites;
+    }
+
+    private static long volume(BlockBox box) {
+        return (long) box.getBlockCountX() * box.getBlockCountY() * box.getBlockCountZ();
     }
 
     /// The desert pyramid builds its treasure pit and its suspicious sand cellar below its own piece box.
@@ -252,7 +260,7 @@ public final class LandmarkManager {
         WayfarersLandmarksConfig config = WayfarersLandmarksConfig.get();
         LandmarkRecord record = LandmarkScanner.scan(world, site);
         Set<Identifier> monsters = new HashSet<>(record.monsterTypes);
-        if (isGhostCrewWreck(world, site)) monsters.add(DROWNED_ID);
+        if (isGhostCrewWreck(world, site) || isOceanRuin(world, site)) monsters.add(DROWNED_ID);
         if (site.start() != null) monsters.addAll(OccupiedVillagesBridge.garrisonTypes(world, site.start().getPos().toLong()));
         List<Hint> hints = new ArrayList<>();
         int containers = record.lootPositions.size() + record.unlootedCarts.size() + record.lootedCarts.size();
@@ -276,7 +284,7 @@ public final class LandmarkManager {
             hints.add(new Hint(HintType.REDSTONE, record.redstonePositions.size(), ""));
         }
         // Hidden is news only beside visible chests; in a buried site every chest is enclosed.
-        int hiddenLoot = (int) record.hiddenContainerPositions.stream().filter(record.lootPositions::contains).count();
+        int hiddenLoot = LandmarkScanner.countHiddenUnlooted(world, record);
         if (config.hiddenContainersHint && hiddenLoot > 0 && hiddenLoot < record.lootPositions.size()) {
             hints.add(new Hint(HintType.HIDDEN_CONTAINERS, hiddenLoot, ""));
         }
@@ -284,6 +292,12 @@ public final class LandmarkManager {
                 state -> state.isOf(Blocks.SUSPICIOUS_SAND) || state.isOf(Blocks.SUSPICIOUS_GRAVEL));
         if (config.archaeologyHint && digSpots > 0) hints.add(new Hint(HintType.ARCHAEOLOGY, digSpots, ""));
         return hints;
+    }
+
+    /// Ocean ruins place their drowned at generation, so no spawn rule or spawner names them.
+    private static boolean isOceanRuin(ServerWorld world, LandmarkSite site) {
+        return site.structure() != null
+                && world.getRegistryManager().get(RegistryKeys.STRUCTURE).getEntry(site.structure()).isIn(StructureTags.OCEAN_RUIN);
     }
 
     /// Ghost Crews mans every wreck with drowned, which no spawner or structure spawn list shows.
