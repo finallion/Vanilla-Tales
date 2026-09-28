@@ -142,6 +142,15 @@ public final class LandmarkScanner {
         }
     }
 
+    public static int countHiddenUnlooted(ServerWorld world, LandmarkRecord record) {
+        int hidden = 0;
+        for (long pos : record.hiddenContainerPositions) {
+            BlockPos blockPos = BlockPos.fromLong(pos);
+            if (record.lootPositions.contains(pos) && hasLootTable(world, blockPos) && allNeighboursOpaque(world, blockPos)) hidden++;
+        }
+        return hidden;
+    }
+
     /// Live count of the cached loot positions that still have a loot table, evaluated at display time.
     public static int countUnlooted(ServerWorld world, LandmarkRecord record) {
         int unlooted = 0;

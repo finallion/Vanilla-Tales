@@ -7,6 +7,7 @@ import com.lion.wayfarerslandmarks.hud.HudState;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
@@ -19,6 +20,7 @@ public final class WayfarersLandmarksHud {
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         HudConfig.load();
+        MinecraftForge.EVENT_BUS.addListener(WayfarersLandmarksHud::onLoggingOut);
     }
 
     @SubscribeEvent
@@ -27,8 +29,7 @@ public final class WayfarersLandmarksHud {
                 LandmarkHudRenderer.render(context));
     }
 
-    @SubscribeEvent
-    public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+    private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         HudState.reset();
     }
 }
