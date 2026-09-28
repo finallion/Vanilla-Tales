@@ -37,7 +37,7 @@ public final class SiegeManager extends PersistentState {
                     nbt -> SiegeManager.fromNbt(nbt, context.getWorldOrThrow().getRegistryManager()),
                     manager -> manager.writeNbt(new NbtCompound(), context.getWorldOrThrow().getRegistryManager())),
             null);
-    private static final int CENTER_SEARCH_RADIUS = 64;
+    private static final int[] CENTER_SEARCH_RADII = {128, 64};
     private static final int ORIGIN_DISTANCE = 32;
     private static final int ORIGIN_ATTEMPTS = 10;
 
@@ -113,11 +113,14 @@ public final class SiegeManager extends PersistentState {
     }
 
     public static BlockPos findCenter(ServerWorld overworld, BlockPos anchor) {
-        if (!allChunksLoaded(overworld, anchor, CENTER_SEARCH_RADIUS)) return anchor;
-        return overworld.getPointOfInterestStorage()
-                .getNearestPosition(entry -> entry.matchesKey(PointOfInterestTypes.MEETING), anchor,
-                        CENTER_SEARCH_RADIUS, PointOfInterestStorage.OccupationStatus.ANY)
-                .orElse(anchor);
+        for (int radius : CENTER_SEARCH_RADII) {
+            if (!allChunksLoaded(overworld, anchor, radius)) continue;
+            return overworld.getPointOfInterestStorage()
+                    .getNearestPosition(entry -> entry.matchesKey(PointOfInterestTypes.MEETING), anchor,
+                            radius, PointOfInterestStorage.OccupationStatus.ANY)
+                    .orElse(anchor);
+        }
+        return anchor;
     }
 
     /// Matches the chunk ring PointOfInterestStorage#getInSquare scans around the centre chunk.
