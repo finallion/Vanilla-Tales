@@ -63,9 +63,7 @@ final class Siege {
     private static final int FIREWORK_MAX_COUNT = 5;
     private static final int FIREWORK_INTERVAL_TICKS = 15;
     private static final byte[] FIREWORK_SHAPES = {0, 1, 2, 4};
-    private static final DyeColor[] VILLAGE_FIREWORK_COLORS =
-            {DyeColor.YELLOW, DyeColor.ORANGE, DyeColor.WHITE, DyeColor.BLUE, DyeColor.GREEN};
-
+    private static final DyeColor[] VILLAGE_FIREWORK_COLORS = {DyeColor.YELLOW, DyeColor.ORANGE, DyeColor.WHITE, DyeColor.BLUE, DyeColor.GREEN};
     private final BlockPos center;
     private final BlockPos origin;
     private final int wavesTotal;
