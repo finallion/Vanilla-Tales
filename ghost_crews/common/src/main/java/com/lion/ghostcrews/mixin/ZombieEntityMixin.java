@@ -20,6 +20,7 @@ public abstract class ZombieEntityMixin implements GhostCrewDrownedAccess {
     @Unique private boolean ghostCrews$hasWreck;
     @Unique private long ghostCrews$wreck;
     @Unique private int ghostCrews$crewIndex;
+    @Unique private boolean ghostCrews$hasWalkGoal;
 
     @Override
     public boolean ghostCrews$hasWreck() {
@@ -41,6 +42,15 @@ public abstract class ZombieEntityMixin implements GhostCrewDrownedAccess {
         this.ghostCrews$hasWreck = true;
         this.ghostCrews$wreck = wreck;
         this.ghostCrews$crewIndex = crewIndex;
+        this.ghostCrews$ensureWalkGoal();
+    }
+
+    @Override
+    public void ghostCrews$ensureWalkGoal() {
+        if (this.ghostCrews$hasWalkGoal) return;
+        this.ghostCrews$hasWalkGoal = true;
+        PathAwareEntity self = (PathAwareEntity) (Object) this;
+        ((MobEntityAccessor) self).ghostCrews$getGoalSelector().add(5, new GoToWalkTargetGoal(self, 1.0));
     }
 
     @Inject(method = "writeCustomData", at = @At("TAIL"))
@@ -58,12 +68,6 @@ public abstract class ZombieEntityMixin implements GhostCrewDrownedAccess {
             this.ghostCrews$wreck = wreck;
             this.ghostCrews$crewIndex = view.getInt("ghost_crews:crew_index", 0);
         });
-    }
-
-    @Inject(method = "initGoals", at = @At("TAIL"))
-    private void ghostCrews$addLeashGoal(CallbackInfo ci) {
-        PathAwareEntity self = (PathAwareEntity) (Object) this;
-        ((MobEntityAccessor) self).ghostCrews$getGoalSelector().add(5, new GoToWalkTargetGoal(self, 1.0));
     }
 
     @Inject(method = "tick", at = @At("HEAD"))
