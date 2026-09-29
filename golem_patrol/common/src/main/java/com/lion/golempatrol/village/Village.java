@@ -4,8 +4,10 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.DoorBlock;
 import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.entity.passive.IronGolemEntity;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.ChunkPos;
@@ -13,6 +15,7 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
 import net.minecraft.world.poi.PointOfInterest;
 import net.minecraft.world.poi.PointOfInterestStorage;
+import net.minecraft.world.poi.PointOfInterestType;
 import net.minecraft.world.poi.PointOfInterestTypes;
 import org.jetbrains.annotations.Nullable;
 
@@ -26,6 +29,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.function.Predicate;
 
 /// A natural village with a bell: its houses, the patrol route past their doors, and the night post of each golem.
 public final class Village {
@@ -33,10 +37,10 @@ public final class Village {
 
     public record House(BlockPos door, BlockPos guardSpot) {}
 
-    public static final int RANGE = 64;
     private static final int HOUSE_INTERVAL = 1200;
     private static final int POST_INTERVAL = 100;
     private static final int DOOR_SEARCH = 8;
+    private static final int GOLEM_SEARCH_MARGIN_Y = 8;
     private static final int[] GUARD_STEPS = {2, 3, 1};
     private static final long NEVER = Long.MIN_VALUE / 2;
 
@@ -112,11 +116,34 @@ public final class Village {
     @Nullable
     public static BlockPos findBell(ServerWorld world, BlockPos pos) {
         ChunkPos villageId = NaturalVillage.villageId(world, pos);
-        if (villageId == null) return null;
-        return world.getPointOfInterestStorage()
-            .getNearestPosition(entry -> entry.matchesKey(PointOfInterestTypes.MEETING),
-                bell -> villageId.equals(NaturalVillage.villageId(world, bell)), pos, RANGE, PointOfInterestStorage.OccupationStatus.ANY)
-            .orElse(null);
+        BlockBox box = NaturalVillage.villageBox(world, pos);
+        if (villageId == null || box == null) return null;
+        BlockPos nearest = null;
+        double nearestSq = Double.MAX_VALUE;
+        for (BlockPos bell : poisInBox(world, box, entry -> entry.matchesKey(PointOfInterestTypes.MEETING))) {
+            if (!villageId.equals(NaturalVillage.villageId(world, bell))) continue;
+            double distanceSq = bell.getSquaredDistance(pos);
+            if (distanceSq < nearestSq) {
+                nearest = bell;
+                nearestSq = distanceSq;
+            }
+        }
+        return nearest;
+    }
+
+    /// POIs of the given type over every loaded chunk of the village box, so no chunk loads from disk.
+    private static List<BlockPos> poisInBox(ServerWorld world, BlockBox box, Predicate<RegistryEntry<PointOfInterestType>> typePredicate) {
+        List<BlockPos> found = new ArrayList<>();
+        for (int chunkX = box.getMinX() >> 4; chunkX <= box.getMaxX() >> 4; chunkX++) {
+            for (int chunkZ = box.getMinZ() >> 4; chunkZ <= box.getMaxZ() >> 4; chunkZ++) {
+                if (!world.isChunkLoaded(chunkX, chunkZ)) continue;
+                world.getPointOfInterestStorage()
+                    .getInChunk(typePredicate, new ChunkPos(chunkX, chunkZ), PointOfInterestStorage.OccupationStatus.ANY)
+                    .map(PointOfInterest::getPos)
+                    .forEach(found::add);
+            }
+        }
+        return found;
     }
 
     private void refresh(ServerWorld world) {
@@ -133,11 +160,10 @@ public final class Village {
 
     private void buildHouses(ServerWorld world) {
         ChunkPos villageId = NaturalVillage.villageId(world, this.bell);
-        if (villageId == null) return;
+        BlockBox box = NaturalVillage.villageBox(world, this.bell);
+        if (villageId == null || box == null) return;
         Map<BlockPos, BlockPos> bedByDoor = new LinkedHashMap<>();
-        world.getPointOfInterestStorage()
-            .getInCircle(entry -> entry.matchesKey(PointOfInterestTypes.HOME), this.bell, RANGE, PointOfInterestStorage.OccupationStatus.ANY)
-            .map(PointOfInterest::getPos)
+        poisInBox(world, box, entry -> entry.matchesKey(PointOfInterestTypes.HOME)).stream()
             .filter(bed -> villageId.equals(NaturalVillage.villageId(world, bed)))
             .forEach(bed -> {
                 BlockPos door = nearestDoor(world, bed);
@@ -162,7 +188,10 @@ public final class Village {
     private void assignPosts(ServerWorld world) {
         long time = world.getTime();
         this.unreachableUntil.values().removeIf(until -> until <= time);
-        List<IronGolemEntity> golems = world.getEntitiesByClass(IronGolemEntity.class, new Box(this.bell).expand(RANGE),
+        BlockBox villageBox = NaturalVillage.villageBox(world, this.bell);
+        if (villageBox == null) return;
+        Box searchBox = Box.from(villageBox).expand(0, GOLEM_SEARCH_MARGIN_Y, 0);
+        List<IronGolemEntity> golems = world.getEntitiesByClass(IronGolemEntity.class, searchBox,
             golem -> golem.isAlive() && world.shouldTickEntityAt(golem.getBlockPos())
                 && !this.unreachableUntil.containsKey(golem.getUuid())
                 && this.bell.equals(bellOf(world, golem)));
@@ -205,7 +234,8 @@ public final class Village {
                     double distanceSq = cursor.getSquaredDistance(bed);
                     if (distanceSq >= nearestSq) continue;
                     BlockState state = world.getBlockState(cursor);
-                    if (state.isIn(BlockTags.WOODEN_DOORS) && state.get(DoorBlock.HALF) == DoubleBlockHalf.LOWER) {
+                    if (state.isIn(BlockTags.WOODEN_DOORS) && state.getBlock() instanceof DoorBlock
+                        && state.get(DoorBlock.HALF) == DoubleBlockHalf.LOWER) {
                         nearest = cursor.toImmutable();
                         nearestSq = distanceSq;
                     }
@@ -218,7 +248,9 @@ public final class Village {
     /// Two blocks in front of the door on the side away from the bed, so the doorway stays free.
     @Nullable
     private static BlockPos guardSpot(ServerWorld world, BlockPos door, BlockPos bed) {
-        Direction facing = world.getBlockState(door).get(DoorBlock.FACING);
+        BlockState doorState = world.getBlockState(door);
+        if (!(doorState.getBlock() instanceof DoorBlock)) return null;
+        Direction facing = doorState.get(DoorBlock.FACING);
         Direction out = door.offset(facing).getSquaredDistance(bed) >= door.offset(facing.getOpposite()).getSquaredDistance(bed)
             ? facing : facing.getOpposite();
         for (int step : GUARD_STEPS) {
