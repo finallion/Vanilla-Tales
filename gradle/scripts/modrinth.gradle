@@ -22,3 +22,26 @@ modrinth {
         }
     }
 }
+
+// Minotaur has no option for the version environment, so a PATCH to the v3 API sets it after the upload.
+def modrinthEnvironment = tasks.register("modrinthEnvironment") {
+    onlyIf { !modrinth.debugMode.get() }
+    doLast {
+        def token = modrinth.token.get()
+        def slug = modrinth.projectId.get()
+        def number = URLEncoder.encode(modrinth.versionNumber.get(), "UTF-8")
+        def client = java.net.http.HttpClient.newHttpClient()
+        def lookup = java.net.http.HttpRequest.newBuilder(URI.create("https://api.modrinth.com/v2/project/${slug}/version/${number}"))
+                .header("Authorization", token).GET().build()
+        def versionId = new groovy.json.JsonSlurper().parseText(client.send(lookup, java.net.http.HttpResponse.BodyHandlers.ofString()).body()).id
+        def patch = java.net.http.HttpRequest.newBuilder(URI.create("https://api.modrinth.com/v3/version/${versionId}"))
+                .header("Authorization", token).header("Content-Type", "application/json")
+                .method("PATCH", java.net.http.HttpRequest.BodyPublishers.ofString('{"environment":"server_only_client_optional"}')).build()
+        def status = client.send(patch, java.net.http.HttpResponse.BodyHandlers.ofString()).statusCode()
+        if (status >= 300) throw new GradleException("Modrinth environment update failed with HTTP ${status}")
+    }
+}
+
+tasks.named("modrinth") {
+    finalizedBy modrinthEnvironment
+}
