@@ -1,7 +1,7 @@
 # VanillaTales
 
-An Architectury multi-mod repository for Minecraft 1.20.1 (Fabric + Forge, Java 17, Yarn mappings).
-Nine independent mods share one build; each produces its own Fabric jar and its own Forge jar.
+An Architectury multi-mod repository for Minecraft 1.21.8 (Fabric + NeoForge, Java 21, Yarn mappings).
+Nine independent mods share one build; each produces its own Fabric jar and its own NeoForge jar.
 On Fabric every mod needs Fabric API. Eight mods are server-side only; Wayfarer's Landmarks has an optional
 client overlay. Texts are in English and German. License: GPL-3.0-only (see `LICENSE`).
 
@@ -23,7 +23,7 @@ client overlay. Texts are in English and German. License: GPL-3.0-only (see `LIC
 gradlew build                          # all nine mods, 18 jars
 gradlew build -Pmods=<id>[,<id>...]    # only the listed mods, e.g. -Pmods=sherd_stories,bonded_pairs
 gradlew :<id>:fabric:runClient         # dev client for one mod on Fabric
-gradlew :<id>:forge:runClient          # dev client for one mod on Forge
+gradlew :<id>:neoforge:runClient       # dev client for one mod on NeoForge
 ```
 
-Jars land in `<id>/fabric/build/libs` and `<id>/forge/build/libs`.
+Jars land in `<id>/fabric/build/libs` and `<id>/neoforge/build/libs`.
