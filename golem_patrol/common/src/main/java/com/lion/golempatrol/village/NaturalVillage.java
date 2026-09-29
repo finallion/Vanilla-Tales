@@ -25,6 +25,18 @@ public final class NaturalVillage {
     /// The start chunk of the village whose outer bounds hold the position's column, or null.
     @Nullable
     public static ChunkPos villageId(ServerWorld world, BlockPos pos) {
+        StructureStart start = findStart(world, pos);
+        return start == null ? null : start.getPos();
+    }
+
+    @Nullable
+    public static BlockBox villageBox(ServerWorld world, BlockPos pos) {
+        StructureStart start = findStart(world, pos);
+        return start == null ? null : start.getBoundingBox();
+    }
+
+    @Nullable
+    private static StructureStart findStart(ServerWorld world, BlockPos pos) {
         if (!world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) return null;
         Registry<Structure> registry = world.getRegistryManager().get(RegistryKeys.STRUCTURE);
         Map<Structure, LongSet> references = world.getStructureAccessor().getStructureReferences(pos);
@@ -37,7 +49,7 @@ public final class NaturalVillage {
         for (StructureStart start : world.getStructureAccessor().getStructureStarts(new ChunkPos(pos), structure -> isVillage(registry, structure))) {
             BlockBox box = start.getBoundingBox();
             if (pos.getX() >= box.getMinX() && pos.getX() <= box.getMaxX()
-                && pos.getZ() >= box.getMinZ() && pos.getZ() <= box.getMaxZ()) return start.getPos();
+                && pos.getZ() >= box.getMinZ() && pos.getZ() <= box.getMaxZ()) return start;
         }
         return null;
     }
