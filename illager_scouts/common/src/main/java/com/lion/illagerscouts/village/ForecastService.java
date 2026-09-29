@@ -110,9 +110,7 @@ public final class ForecastService {
             return Result.SPAWN_FAILED;
         }
         long due = world.getTime() + (long) IllagerScoutsConfig.get().leadDays * 24000L;
-        BlockPos mapTargetPos = world.locateStructure(SCOUT_MAP_TARGET, post, 50, false);
-        Long mapTarget = mapTargetPos != null ? mapTargetPos.asLong() : null;
-        state.put(bellKey, new ScoutForecastState.Forecast(due, scout.getUuid(), post.asLong(), mapTarget));
+        state.put(bellKey, new ScoutForecastState.Forecast(due, scout.getUuid(), post.asLong(), null));
         announceOmen(world, bell, post);
         return Result.CREATED;
     }
