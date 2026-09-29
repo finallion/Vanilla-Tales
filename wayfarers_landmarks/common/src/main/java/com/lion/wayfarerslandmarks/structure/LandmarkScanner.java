@@ -119,9 +119,13 @@ public final class LandmarkScanner {
 
     /// Mineshafts keep their loot in chest minecarts, which are entities, not block entities.
     private static void refreshLootCarts(ServerWorld world, BlockBox bounds, LandmarkRecord record) {
-        for (StorageMinecartEntity cart : world.getEntitiesByClass(StorageMinecartEntity.class, Box.from(bounds),
-                cart -> cart.getLootTableId() != null)) {
-            if (!record.lootedCarts.contains(cart.getUuid())) record.unlootedCarts.put(cart.getUuid(), cart.getBlockPos().asLong());
+        for (StorageMinecartEntity cart : world.getEntitiesByClass(StorageMinecartEntity.class, Box.from(bounds), cart -> true)) {
+            if (record.lootedCarts.contains(cart.getUuid()) || record.unlootedCarts.containsKey(cart.getUuid())) continue;
+            if (cart.getLootTableId() != null) {
+                record.unlootedCarts.put(cart.getUuid(), cart.getBlockPos().asLong());
+            } else {
+                record.lootedCarts.add(cart.getUuid());
+            }
         }
         Iterator<Map.Entry<UUID, Long>> it = record.unlootedCarts.entrySet().iterator();
         while (it.hasNext()) {
@@ -230,7 +234,9 @@ public final class LandmarkScanner {
 
         if (container instanceof DispenserBlockEntity) {
             if (hasLootTable || hasArrow(accessor)) record.trapPositions.add(pos.asLong());
-        } else if ((container instanceof ChestBlockEntity || container instanceof BarrelBlockEntity) && hasLootTable) {
+        } else if (container instanceof ChestBlockEntity) {
+            record.lootPositions.add(pos.asLong());
+        } else if (container instanceof BarrelBlockEntity && hasLootTable) {
             record.lootPositions.add(pos.asLong());
         }
 
