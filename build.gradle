@@ -2,6 +2,7 @@ plugins {
     id "architectury-plugin" version "${architectury_plugin_version}"
     id "dev.architectury.loom" version "${loom_version}" apply false
     id "com.gradleup.shadow" version "${shadow_version}" apply false
+    id "com.modrinth.minotaur" version "${minotaur_version}" apply false
 }
 
 architectury {
