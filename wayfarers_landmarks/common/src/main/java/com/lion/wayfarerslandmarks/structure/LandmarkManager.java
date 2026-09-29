@@ -16,6 +16,7 @@ import net.minecraft.network.packet.s2c.play.TitleS2CPacket;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.tag.StructureTags;
+import net.minecraft.server.network.ServerCommonNetworkHandler;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.structure.StructurePiece;
@@ -46,6 +47,7 @@ import java.util.stream.Collectors;
 /// While the player stays inside, changed hint counts go out as updates. Leaving sends one leave message.
 public final class LandmarkManager {
     private static final int CHECK_INTERVAL_TICKS = 10;
+    private static final int RECOUNT_INTERVAL_TICKS = 60;
     private static final int GROWTH_HORIZONTAL = 4;
     private static final int GROWTH_VERTICAL = 2;
     private static final Identifier DROWNED_ID = Identifier.of("minecraft", "drowned");
@@ -59,7 +61,7 @@ public final class LandmarkManager {
     /// Session-only. Blocks a site from re-pinning through the grown buffer alone after a leave.
     private static final Map<UUID, String> LAST_LEFT_KEY = new HashMap<>();
 
-    private record Pinned(String key, Identifier id, Text title, Text subtitle, List<Hint> hints) {}
+    private record Pinned(String key, Identifier id, Text title, Text subtitle, List<Hint> hints, long lastRecountTick) {}
 
     private LandmarkManager() {}
 
@@ -86,7 +88,7 @@ public final class LandmarkManager {
         }
         BlockPos pos = player.getBlockPos();
         List<LandmarkSite> sites = sitesAround(world, structures, chunk, pos);
-        LandmarkSite chosen = choose(world, player, sites, pos);
+        LandmarkSite chosen = choose(player, sites, pos);
         if (chosen == null) {
             leave(player);
             return;
@@ -139,22 +141,14 @@ public final class LandmarkManager {
                 box.getMaxX(), box.getMaxY(), box.getMaxZ());
     }
 
-    /// The pinned site wins while the player is still in it. Otherwise a site still owed its intro goes first.
-    private static LandmarkSite choose(ServerWorld world, ServerPlayerEntity player, List<LandmarkSite> sites, BlockPos pos) {
-        Pinned pinned = PINNED.get(player.getUuid());
-        if (pinned != null) {
-            for (LandmarkSite site : sites) {
-                if (site.key().equals(pinned.key())) return site;
-            }
-        }
+    /// The tightest site from the sort always wins. A site the player just left must be entered tight again.
+    private static LandmarkSite choose(ServerPlayerEntity player, List<LandmarkSite> sites, BlockPos pos) {
         String lastLeft = LAST_LEFT_KEY.get(player.getUuid());
-        LandmarkSite chosen = null;
         for (LandmarkSite site : sites) {
             if (site.key().equals(lastLeft) && !containsTight(site, pos)) continue;
-            if (chosen == null) chosen = site;
-            if (introDue(world, player, site)) return site;
+            return site;
         }
-        return chosen;
+        return null;
     }
 
     private static boolean introDue(ServerWorld world, ServerPlayerEntity player, LandmarkSite site) {
@@ -188,21 +182,24 @@ public final class LandmarkManager {
             }
         }
         List<Hint> hints = hintsFor(world, site);
-        PINNED.put(player.getUuid(), new Pinned(site.key(), site.id(), title, subtitle, hints));
+        PINNED.put(player.getUuid(), new Pinned(site.key(), site.id(), title, subtitle, hints, world.getTime()));
 
         if (NetworkSender.canSend(player)) {
             LandmarkPayload.Kind kind = intro ? LandmarkPayload.Kind.INTRO : LandmarkPayload.Kind.PINNED;
             NetworkSender.send(player, new LandmarkPayload(site.id(), title, subtitle, hints, kind));
         } else if (intro) {
-            player.networkHandler.sendPacket(new TitleS2CPacket(title));
-            player.networkHandler.sendPacket(new SubtitleS2CPacket(vanillaSubtitle(subtitle, hints)));
+            ServerCommonNetworkHandler handler = player.networkHandler;
+            handler.send(new TitleS2CPacket(title), null);
+            handler.send(new SubtitleS2CPacket(vanillaSubtitle(subtitle, hints)), null);
         }
     }
 
     private static void refresh(ServerWorld world, ServerPlayerEntity player, LandmarkSite site, Pinned pinned) {
+        if (world.getTime() - pinned.lastRecountTick() < RECOUNT_INTERVAL_TICKS) return;
         List<Hint> hints = hintsFor(world, site);
+        Pinned updated = new Pinned(pinned.key(), pinned.id(), pinned.title(), pinned.subtitle(), hints, world.getTime());
+        PINNED.put(player.getUuid(), updated);
         if (hints.equals(pinned.hints())) return;
-        PINNED.put(player.getUuid(), new Pinned(pinned.key(), pinned.id(), pinned.title(), pinned.subtitle(), hints));
         if (NetworkSender.canSend(player)) {
             NetworkSender.send(player, new LandmarkPayload(pinned.id(), pinned.title(), pinned.subtitle(), hints,
                     LandmarkPayload.Kind.UPDATE));
