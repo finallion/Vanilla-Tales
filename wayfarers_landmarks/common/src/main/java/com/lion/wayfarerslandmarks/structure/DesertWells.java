@@ -7,6 +7,7 @@ import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.util.math.Direction;
+import net.minecraft.registry.tag.BiomeTags;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
@@ -23,6 +24,7 @@ public final class DesertWells {
     @Nullable
     public static BlockPos find(ServerWorld world, BlockPos player) {
         if (world.getRegistryKey() != World.OVERWORLD) return null;
+        if (!world.getBiome(player).isIn(BiomeTags.DESERT_PYRAMID_HAS_STRUCTURE)) return null;
         int reach = SEARCH_HORIZONTAL + 2;
         for (int dx = -reach; dx <= reach; dx += reach) {
             for (int dz = -reach; dz <= reach; dz += reach) {
