@@ -28,7 +28,7 @@ public final class ScoutForecastState extends PersistentState {
 
     private final Map<Long, Forecast> forecasts = new HashMap<>();
 
-    /// A missing mapTarget means an older forecast; it is found again on scout death.
+    /// A missing mapTarget means no outpost search yet. The search runs when a player kills the scout.
     public record Forecast(long dueTick, UUID scoutUuid, long scoutPost, @Nullable Long mapTarget) {}
 
     public static ScoutForecastState get(ServerWorld world) {
