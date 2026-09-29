@@ -195,6 +195,10 @@ public final class WreckManager {
             member.lastKnownChunk = chunkKey;
             state.markDirty();
         }
+        // The goal selector is runtime state, not NBT, so a reloaded entity starts without the goal.
+        if (entity instanceof GhostCrewDrownedAccess access) {
+            access.ghostCrews$ensureWalkGoal();
+        }
         // The position target is runtime state, not NBT, so a reloaded entity starts without one.
         if (entity instanceof MobEntity mob && !mob.hasPositionTarget()) {
             applyLeash(world, mob, wreckKey);
