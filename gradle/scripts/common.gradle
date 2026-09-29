@@ -9,3 +9,7 @@ dependencies {
 architectury {
     common(rootProject.enabled_platforms.split(","))
 }
+
+processResources {
+    from(rootProject.file("LICENSE"))
+}
