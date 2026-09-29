@@ -54,3 +54,5 @@ components.java {
         skip()
     }
 }
+
+apply from: rootProject.file("gradle/scripts/modrinth.gradle")

@@ -1,0 +1,24 @@
+apply plugin: "com.modrinth.minotaur"
+
+def modId = project.parent.name
+def loaderNames = [fabric: "Fabric", forge: "Forge/Neoforge", neoforge: "Neoforge"]
+def changelogFile = rootProject.file("${modId}/CHANGELOG.md")
+
+modrinth {
+    token = providers.environmentVariable("MODRINTH_TOKEN").getOrElse("")
+    projectId = modId.replace("_", "-")
+    versionNumber = "${project.version}-${project.name}"
+    versionName = "${modMeta.mod_name} ${modMeta.version.split("\\+")[0]} (${loaderNames[project.name]}) ${rootProject.minecraft_version}"
+    versionType = "release"
+    uploadFile = remapJar
+    gameVersions = [rootProject.minecraft_version]
+    loaders = project.name == "forge" ? ["forge", "neoforge"] : [project.name]
+    detectLoaders = false
+    changelog = changelogFile.exists() ? changelogFile.text : ""
+    debugMode = providers.gradleProperty("modrinth_debug").isPresent()
+    if (project.name == "fabric") {
+        dependencies {
+            required.project "fabric-api"
+        }
+    }
+}
