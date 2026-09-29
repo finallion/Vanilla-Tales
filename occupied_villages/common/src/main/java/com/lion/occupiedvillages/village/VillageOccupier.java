@@ -21,9 +21,12 @@ import net.minecraft.entity.raid.RaiderEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.packet.s2c.play.PlaySoundS2CPacket;
 import net.minecraft.registry.Registries;
+import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.EntityTypeTags;
+import net.minecraft.registry.tag.StructureTags;
+import net.minecraft.server.network.ServerCommonNetworkHandler;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
@@ -36,16 +39,20 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.GlobalPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.village.raid.Raid;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.Heightmap;
+import net.minecraft.world.gen.structure.Structure;
 import net.minecraft.world.poi.PointOfInterest;
 import net.minecraft.world.poi.PointOfInterestStorage;
 import net.minecraft.world.poi.PointOfInterestTypes;
 import org.jetbrains.annotations.Nullable;
+
+import it.unimi.dsi.fastutil.longs.LongSet;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -138,13 +145,14 @@ public final class VillageOccupier {
         if (!(entity instanceof MobEntity captive) || !captive.isAlive()) return false;
         CaptiveHold.hold(captive);
         // A captive villager keeps its AI; only its walking speed is zero.
-        if (captive instanceof VillagerEntity && captive.isAiDisabled()) captive.setAiDisabled(false);        boolean changed = record.unplaced.contains(uuid) && placeInHouse(world, record, captive);
+        if (captive instanceof VillagerEntity && captive.isAiDisabled()) captive.setAiDisabled(false);
+        boolean changed = record.unplaced.contains(uuid) && placeInHouse(world, record, captive);
         BlockPos bed = ownBedPos(world, captive);
-        if (bed != null && record.contains(bed) && barDoorsNearBed(world, record, bed)) changed = true;
+        if (bed != null && record.contains(bed) && barNearestDoorNearBed(world, record, bed)) changed = true;
         return changed;
     }
 
-    /// Moves a new captive next to its bed once, then it stays there. Retries while the village is not loaded.
+    /// Moves a new captive next to its bed and bars the nearest door in the same step. Retries until both are ready.
     private static boolean placeInHouse(ServerWorld world, VillageRecord record, MobEntity captive) {
         BlockPos bed = ownBedPos(world, captive);
         if (bed == null || !record.contains(bed)) {
@@ -166,6 +174,7 @@ public final class VillageOccupier {
             return true;
         }
         if (!VillageState.areaLoaded(world, bed, 1)) return false;
+        if (!doorLookupReady(world, bed)) return false;
 
         BlockPos spot = bed;
         for (BlockPos candidate : new BlockPos[]{bed.north(), bed.south(), bed.east(), bed.west()}) {
@@ -181,6 +190,7 @@ public final class VillageOccupier {
         captive.getNavigation().stop();
         captive.getBrain().forget(MemoryModuleType.WALK_TARGET);
         captive.getBrain().forget(MemoryModuleType.PATH);
+        barNearestDoorNearBed(world, record, bed);
         record.unplaced.remove(captive.getUuid());
         return true;
     }
@@ -194,15 +204,84 @@ public final class VillageOccupier {
         return home.get().pos();
     }
 
-    private static boolean barDoorsNearBed(ServerWorld world, VillageRecord record, BlockPos bed) {
+    private static boolean barNearestDoorNearBed(ServerWorld world, VillageRecord record, BlockPos bed) {
         long bedKey = bed.asLong();
         if (record.barredBeds.contains(bedKey)) return false;
-        BlockBox box = new BlockBox(bed.getX() - BED_DOOR_RADIUS_XZ, bed.getY() - BED_DOOR_RADIUS_Y, bed.getZ() - BED_DOOR_RADIUS_XZ,
-            bed.getX() + BED_DOOR_RADIUS_XZ, bed.getY() + BED_DOOR_RADIUS_Y, bed.getZ() + BED_DOOR_RADIUS_XZ);
-        if (!VillageState.boxLoaded(world, box)) return false;
-        replaceDoorsInBox(world, box, record);
+        if (!doorLookupReady(world, bed)) return false;
+        BlockPos nearestDoor = nearestDoorInBox(world, doorBox(world, bed), bed);
         record.barredBeds.add(bedKey);
+        if (nearestDoor != null) barDoor(world, nearestDoor, record);
         return true;
+    }
+
+    private static boolean doorLookupReady(ServerWorld world, BlockPos bed) {
+        return villageStartsLoaded(world, bed) && VillageState.boxLoaded(world, doorBox(world, bed));
+    }
+
+    /// The house piece that holds the bed. Outside every village piece, the search box around the bed.
+    private static BlockBox doorBox(ServerWorld world, BlockPos bed) {
+        BlockBox pieceBox = pieceBoxContaining(world, bed);
+        return pieceBox != null ? pieceBox : doorSearchBox(bed);
+    }
+
+    private static BlockBox doorSearchBox(BlockPos bed) {
+        return new BlockBox(bed.getX() - BED_DOOR_RADIUS_XZ, bed.getY() - BED_DOOR_RADIUS_Y, bed.getZ() - BED_DOOR_RADIUS_XZ,
+            bed.getX() + BED_DOOR_RADIUS_XZ, bed.getY() + BED_DOOR_RADIUS_Y, bed.getZ() + BED_DOOR_RADIUS_XZ);
+    }
+
+    @Nullable
+    private static BlockPos nearestDoorInBox(ServerWorld world, BlockBox box, BlockPos from) {
+        BlockPos nearest = null;
+        double nearestDistance = Double.MAX_VALUE;
+        for (BlockPos pos : BlockPos.iterate(
+            new BlockPos(box.getMinX(), box.getMinY(), box.getMinZ()), new BlockPos(box.getMaxX(), box.getMaxY(), box.getMaxZ()))) {
+            BlockState state = world.getBlockState(pos);
+            if (!state.isIn(BlockTags.WOODEN_DOORS) || !state.contains(DoorBlock.HALF)
+                || state.get(DoorBlock.HALF) != DoubleBlockHalf.LOWER) continue;
+            double distance = pos.getSquaredDistance(from);
+            if (distance < nearestDistance) {
+                nearestDistance = distance;
+                nearest = pos.toImmutable();
+            }
+        }
+        return nearest;
+    }
+
+    private static boolean villageStartsLoaded(ServerWorld world, BlockPos pos) {
+        if (!world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) return false;
+        Registry<Structure> structures = world.getRegistryManager().get(RegistryKeys.STRUCTURE);
+        Map<Structure, LongSet> references = world.getStructureAccessor().getStructureReferences(pos);
+        for (Map.Entry<Structure, LongSet> entry : references.entrySet()) {
+            if (!structures.getEntry(entry.getKey()).isIn(StructureTags.VILLAGE)) continue;
+            for (long startChunk : entry.getValue()) {
+                if (!world.isChunkLoaded(ChunkPos.getPackedX(startChunk), ChunkPos.getPackedZ(startChunk))) return false;
+            }
+        }
+        return true;
+    }
+
+    @Nullable
+    private static BlockBox pieceBoxContaining(ServerWorld world, BlockPos pos) {
+        Registry<Structure> structures = world.getRegistryManager().get(RegistryKeys.STRUCTURE);
+        for (StructureStart start : world.getStructureAccessor().getStructureStarts(new ChunkPos(pos),
+                structure -> structures.getEntry(structure).isIn(StructureTags.VILLAGE))) {
+            for (StructurePiece piece : start.getChildren()) {
+                if (piece instanceof PoolStructurePiece && piece.getBoundingBox().contains(pos)) return piece.getBoundingBox();
+            }
+        }
+        return null;
+    }
+
+    private static void barDoor(ServerWorld world, BlockPos pos, VillageRecord record) {
+        BlockState state = world.getBlockState(pos);
+        BlockPos upperPos = pos.up();
+        BlockState upperState = world.getBlockState(upperPos);
+        record.replacedDoors.add(new VillageRecord.DoorRecord(pos.asLong(), state, upperState));
+
+        world.setBlockState(pos, Blocks.IRON_BARS.getDefaultState(), Block.NOTIFY_ALL);
+        world.setBlockState(upperPos, Blocks.IRON_BARS.getDefaultState(), Block.NOTIFY_ALL);
+        world.setBlockState(pos, Block.postProcessState(world.getBlockState(pos), world, pos), Block.NOTIFY_ALL);
+        world.setBlockState(upperPos, Block.postProcessState(world.getBlockState(upperPos), world, upperPos), Block.NOTIFY_ALL);
     }
 
     public static int reinforce(ServerWorld world, VillageRecord record, long key, OccupiedVillagesConfig config) {
@@ -294,8 +373,8 @@ public final class VillageOccupier {
             if (distance > range) continue;
             double soundX = distance > 1.0E-4 ? playerPos.x + 13.0 / distance * dx : playerPos.x;
             double soundZ = distance > 1.0E-4 ? playerPos.z + 13.0 / distance * dz : playerPos.z;
-            player.networkHandler.sendPacket(new PlaySoundS2CPacket(SoundEvents.EVENT_RAID_HORN, SoundCategory.NEUTRAL,
-                soundX, playerPos.y, soundZ, 64.0f, 1.0f, seed));
+            ((ServerCommonNetworkHandler) player.networkHandler).send(new PlaySoundS2CPacket(SoundEvents.EVENT_RAID_HORN, SoundCategory.NEUTRAL,
+                soundX, playerPos.y, soundZ, 64.0f, 1.0f, seed), null);
         }
     }
 
@@ -332,28 +411,6 @@ public final class VillageOccupier {
             }
         }
         return true;
-    }
-
-    private static int replaceDoorsInBox(ServerWorld world, BlockBox box, VillageRecord record) {
-        if (!VillageState.boxLoaded(world, box)) return 0;
-        int count = 0;
-        for (BlockPos pos : BlockPos.iterate(
-            new BlockPos(box.getMinX(), box.getMinY(), box.getMinZ()), new BlockPos(box.getMaxX(), box.getMaxY(), box.getMaxZ()))) {
-            BlockState state = world.getBlockState(pos);
-            if (!state.isIn(BlockTags.WOODEN_DOORS) || !state.contains(DoorBlock.HALF)
-                || state.get(DoorBlock.HALF) != DoubleBlockHalf.LOWER) continue;
-
-            BlockPos upperPos = pos.up();
-            BlockState upperState = world.getBlockState(upperPos);
-            record.replacedDoors.add(new VillageRecord.DoorRecord(pos.asLong(), state, upperState));
-
-            world.setBlockState(pos, Blocks.IRON_BARS.getDefaultState(), Block.NOTIFY_ALL);
-            world.setBlockState(upperPos, Blocks.IRON_BARS.getDefaultState(), Block.NOTIFY_ALL);
-            world.setBlockState(pos, Block.postProcessState(world.getBlockState(pos), world, pos), Block.NOTIFY_ALL);
-            world.setBlockState(upperPos, Block.postProcessState(world.getBlockState(upperPos), world, upperPos), Block.NOTIFY_ALL);
-            count++;
-        }
-        return count;
     }
 
     private static void removeGolems(ServerWorld world, BlockBox box) {
