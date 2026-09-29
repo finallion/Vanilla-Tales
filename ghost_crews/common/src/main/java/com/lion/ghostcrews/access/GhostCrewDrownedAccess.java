@@ -8,4 +8,6 @@ public interface GhostCrewDrownedAccess {
     int ghostCrews$getCrewIndex();
 
     void ghostCrews$setWreck(long wreck, int crewIndex);
+
+    void ghostCrews$ensureWalkGoal();
 }
