@@ -1,21 +1,21 @@
 package com.lion.sherdstories.story;
 
 import com.lion.sherdstories.config.SherdStoriesConfig;
-import net.minecraft.block.entity.Sherds;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.LoreComponent;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.math.BlockPos;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.level.block.entity.PotDecorations;
 
 /// Applies a decorated pot's title, lore and glint components from its sherds and finds.
 public final class StoryDisplay {
@@ -27,37 +27,54 @@ public final class StoryDisplay {
     private StoryDisplay() {}
 
     public static void apply(ItemStack pot) {
-        Sherds sherds = pot.getOrDefault(DataComponentTypes.POT_DECORATIONS, Sherds.DEFAULT);
-        NbtCompound blockEntityNbt = PotFinds.readBlockEntityNbt(pot);
-        NbtList finds = PotFinds.read(blockEntityNbt);
+        PotDecorations sherds = pot.getOrDefault(DataComponents.POT_DECORATIONS, PotDecorations.EMPTY);
+        CompoundTag blockEntityNbt = PotFinds.readBlockEntityNbt(pot);
+        ListTag finds = PotFinds.read(blockEntityNbt);
 
         applyName(pot, StoryTitle.build(sherds));
-        applyLore(pot, sherds.toList(), finds);
+        applyLore(pot, sherds.ordered(), finds);
         applyGlint(pot, finds);
     }
 
-    private static void applyName(ItemStack pot, @Nullable MutableText title) {
-        if (title == null) return;
-        pot.set(DataComponentTypes.CUSTOM_NAME, title.styled(style -> style.withItalic(false).withColor(Formatting.GOLD)));
-    }
-
-    private static void applyLore(ItemStack pot, List<Item> sides, NbtList finds) {
-        List<Text> lines = new ArrayList<>();
-        for (int i = 0; i < finds.size(); i++) {
-            NbtCompound find = finds.getCompoundOrEmpty(i);
-            if (!SherdFind.isValid(find)) continue;
-            BlockPos pos = SherdFind.pos(find);
-            Text structureName = StructureTitles.of(SherdFind.structureId(find));
-            Text sherdName = new ItemStack(sides.get(i)).getName();
-            lines.add(Text.translatableWithFallback(LORE_FIND_KEY, LORE_FIND_FALLBACK, sherdName, structureName, pos.getX(), pos.getZ()));
+    private static void applyName(ItemStack pot, @Nullable MutableComponent title) {
+        if (title == null) {
+            return;
         }
-        if (PotFinds.isComplete(finds)) lines.add(Text.translatableWithFallback(LORE_COMPLETE_KEY, LORE_COMPLETE_FALLBACK));
-        if (lines.isEmpty()) return;
-        pot.set(DataComponentTypes.LORE, new LoreComponent(lines));
+
+        pot.set(DataComponents.CUSTOM_NAME, title.withStyle(style -> style.withItalic(false).withColor(ChatFormatting.GOLD)));
     }
 
-    private static void applyGlint(ItemStack pot, NbtList finds) {
-        if (!SherdStoriesConfig.get().glint || !PotFinds.isComplete(finds) || pot.hasEnchantments()) return;
-        pot.set(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
+    private static void applyLore(ItemStack pot, List<Item> sides, ListTag finds) {
+        List<Component> lines = new ArrayList<>();
+        for (int i = 0; i < finds.size(); i++) {
+            CompoundTag find = finds.getCompoundOrEmpty(i);
+
+            if (!SherdFind.isValid(find)) {
+                continue;
+            }
+
+            BlockPos pos = SherdFind.pos(find);
+            Component structureName = StructureTitles.of(SherdFind.structureId(find));
+            Component sherdName = new ItemStack(sides.get(i)).getHoverName();
+            lines.add(Component.translatableWithFallback(LORE_FIND_KEY, LORE_FIND_FALLBACK, sherdName, structureName, pos.getX(), pos.getZ()));
+        }
+
+        if (PotFinds.isComplete(finds)) {
+            lines.add(Component.translatableWithFallback(LORE_COMPLETE_KEY, LORE_COMPLETE_FALLBACK));
+        }
+
+        if (lines.isEmpty()) {
+            return;
+        }
+
+        pot.set(DataComponents.LORE, new ItemLore(lines));
+    }
+
+    private static void applyGlint(ItemStack pot, ListTag finds) {
+        if (!SherdStoriesConfig.get().glint || !PotFinds.isComplete(finds) || pot.isEnchanted()) {
+            return;
+        }
+
+        pot.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
     }
 }

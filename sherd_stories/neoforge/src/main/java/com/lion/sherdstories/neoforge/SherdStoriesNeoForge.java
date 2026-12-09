@@ -2,8 +2,8 @@ package com.lion.sherdstories.neoforge;
 
 import com.lion.sherdstories.SherdStories;
 import com.lion.sherdstories.story.DecoratedPotInteraction;
-import net.minecraft.util.ActionResult;
 import net.minecraft.util.TriState;
+import net.minecraft.world.InteractionResult;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.fml.common.Mod;
@@ -16,13 +16,20 @@ public class SherdStoriesNeoForge {
     }
 
     private void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getUseBlock() == TriState.FALSE) return;
-        ActionResult result = DecoratedPotInteraction.onUse(
-            event.getEntity(), event.getLevel(), event.getHand(), event.getHitVec()
+        if (event.getUseBlock() == TriState.FALSE) {
+            return;
+        }
+
+        InteractionResult result = DecoratedPotInteraction.onUse(
+                event.getEntity(),
+                event.getLevel(),
+                event.getHand(),
+                event.getHitVec()
         );
-        if (result == ActionResult.SUCCESS) {
+
+        if (result == InteractionResult.SUCCESS) {
             event.setCanceled(true);
-            event.setCancellationResult(ActionResult.SUCCESS);
+            event.setCancellationResult(InteractionResult.SUCCESS);
         }
     }
 }
