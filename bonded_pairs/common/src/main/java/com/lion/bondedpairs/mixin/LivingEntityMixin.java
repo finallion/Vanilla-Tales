@@ -4,10 +4,10 @@ import com.lion.bondedpairs.BondAggro;
 import com.lion.bondedpairs.BondDamageShare;
 import com.lion.bondedpairs.BondLookup;
 import com.lion.bondedpairs.BondLoot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.server.world.ServerWorld;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -27,55 +27,69 @@ public abstract class LivingEntityMixin {
     private static final ThreadLocal<Boolean> bondedPairs$droppingExtraLoot = ThreadLocal.withInitial(() -> false);
     @Unique
     @Nullable
-    private MobEntity bondedPairs$pendingPartner;
+    private Mob bondedPairs$pendingPartner;
     @Unique
     private float bondedPairs$pendingShare;
 
     @Shadow
-    protected abstract void dropLoot(ServerWorld world, DamageSource damageSource, boolean causedByPlayer);
+    protected abstract void dropFromLootTable(ServerLevel world, DamageSource damageSource, boolean causedByPlayer);
 
-    @Inject(method = "damage", at = @At("HEAD"))
-    private void bondedPairs$notePartnerShare(ServerWorld world, DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+    @Inject(method = "hurtServer", at = @At("HEAD"))
+    private void bondedPairs$notePartnerShare(ServerLevel world, DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
         bondedPairs$pendingPartner = null;
         bondedPairs$pendingShare = 0F;
         LivingEntity self = (LivingEntity) (Object) this;
-        if (!(self instanceof MobEntity mob)) return;
+
+        if (!(self instanceof Mob mob)) {
+            return;
+        }
+
         BondDamageShare.Pending pending = BondDamageShare.note(mob, source, amount, bondedPairs$sharingDamage);
-        if (pending == null) return;
+
+        if (pending == null) {
+            return;
+        }
+
         bondedPairs$pendingPartner = pending.partner();
         bondedPairs$pendingShare = pending.share();
     }
 
-    @Inject(method = "damage", at = @At("RETURN"))
-    private void bondedPairs$applyPartnerShare(ServerWorld world, DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
-        MobEntity partner = bondedPairs$pendingPartner;
+    @Inject(method = "hurtServer", at = @At("RETURN"))
+    private void bondedPairs$applyPartnerShare(ServerLevel world, DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+        Mob partner = bondedPairs$pendingPartner;
         float share = bondedPairs$pendingShare;
         bondedPairs$pendingPartner = null;
         bondedPairs$pendingShare = 0F;
         BondDamageShare.apply(partner, share, cir.getReturnValueZ(), world, source, bondedPairs$sharingDamage);
     }
 
-    @Inject(method = "setAttacker", at = @At("TAIL"))
+    @Inject(method = "setLastHurtByMob", at = @At("TAIL"))
     private void bondedPairs$shareAttackerAsTarget(@Nullable LivingEntity attacker, CallbackInfo ci) {
         LivingEntity self = (LivingEntity) (Object) this;
-        if (self instanceof MobEntity mob) {
-            BondAggro.shareToPartner(mob, self.getAttacker(), bondedPairs$sharingAttacker);
+
+        if (self instanceof Mob mob) {
+            BondAggro.shareToPartner(mob, self.getLastHurtByMob(), bondedPairs$sharingAttacker);
         }
     }
 
-    @Inject(method = "getDamageBlockedAmount", at = @At("HEAD"), cancellable = true)
-    private void bondedPairs$ignoreShieldDuringVengeance(ServerWorld world, DamageSource source, float amount, CallbackInfoReturnable<Float> cir) {
-        if (source.getAttacker() instanceof MobEntity mob && BondLookup.inVengeance(mob)) {
+    @Inject(method = "applyItemBlocking", at = @At("HEAD"), cancellable = true)
+    private void bondedPairs$ignoreShieldDuringVengeance(ServerLevel world, DamageSource source, float amount, CallbackInfoReturnable<Float> cir) {
+        if (source.getEntity() instanceof Mob mob && BondLookup.inVengeance(mob)) {
             cir.setReturnValue(0.0F);
         }
     }
 
-    @Inject(method = "dropLoot", at = @At("TAIL"))
-    private void bondedPairs$doubleLoot(ServerWorld world, DamageSource damageSource, boolean causedByPlayer, CallbackInfo ci) {
+    @Inject(method = "dropFromLootTable", at = @At("TAIL"))
+    private void bondedPairs$doubleLoot(ServerLevel world, DamageSource damageSource, boolean causedByPlayer, CallbackInfo ci) {
         LivingEntity self = (LivingEntity) (Object) this;
-        if (self instanceof MobEntity mob) {
-            BondLoot.maybeDoubleLoot(mob, damageSource, bondedPairs$droppingExtraLoot,
-                    () -> this.dropLoot(world, damageSource, causedByPlayer));
+
+        if (self instanceof Mob mob) {
+            BondLoot.maybeDoubleLoot(
+                    mob,
+                    damageSource,
+                    bondedPairs$droppingExtraLoot,
+                    () -> this.dropFromLootTable(world, damageSource, causedByPlayer)
+            );
         }
     }
 }
