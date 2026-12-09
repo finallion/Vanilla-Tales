@@ -33,7 +33,9 @@ public final class StoryTitle {
         Text objectLinked = right != null ? right.objectLinked().text() : null;
         Text closing = back != null ? back.closing().text() : null;
 
-        if (figure == null && deed == null && object == null && closing == null) return null;
+        if (figure == null && deed == null && object == null && closing == null) {
+            return null;
+        }
 
         MutableText main = mainClause(figure, deed, object, objectLinked);
         return closing != null
@@ -43,16 +45,21 @@ public final class StoryTitle {
 
     /// Deed is a transitive verb needing an object, so it is dropped whenever there is no object to give it.
     private static MutableText mainClause(
-        @Nullable Text figure, @Nullable Text deed, @Nullable Text object, @Nullable Text objectLinked
+            @Nullable Text figure,
+            @Nullable Text deed,
+            @Nullable Text object,
+            @Nullable Text objectLinked
     ) {
         if (figure != null) {
             if (deed != null && object != null) {
                 return Text.translatableWithFallback(FIGURE_DEED_OBJECT_KEY, FIGURE_DEED_OBJECT_FALLBACK, figure, deed, object);
             }
+
             return object != null
                 ? Text.translatableWithFallback(FIGURE_OBJECT_KEY, FIGURE_OBJECT_FALLBACK, figure, objectLinked)
                 : figure.copy();
         }
+
         return object != null
             ? Text.translatableWithFallback(OBJECT_ONLY_KEY, OBJECT_ONLY_FALLBACK, objectLinked)
             : Text.translatableWithFallback(NONE_KEY, NONE_FALLBACK);

@@ -2,6 +2,7 @@ package com.lion.sherdstories.story;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.Items;
+import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
 import org.jetbrains.annotations.Nullable;
 
@@ -16,9 +17,15 @@ public final class SherdPhrases {
     }
 
     /// object is the deed's direct object; objectLinked already carries its own link word for the no-deed titles.
-    public record Phrases(RolePhrase figure, RolePhrase deed, RolePhrase object, RolePhrase objectLinked, RolePhrase closing) {}
+    public record Phrases(
+            RolePhrase figure,
+            RolePhrase deed,
+            RolePhrase object,
+            RolePhrase objectLinked,
+            RolePhrase closing
+    ) {}
 
-    private static final Map<Item, Phrases> TABLE = new HashMap<>();
+    private static final Map<String, Phrases> TABLE = new HashMap<>();
 
     static {
         add("angler", Items.ANGLER_POTTERY_SHERD, "The Angler", "who caught", "the Catch", "of the Catch", "beside the Water");
@@ -41,25 +48,66 @@ public final class SherdPhrases {
         add("shelter", Items.SHELTER_POTTERY_SHERD, "The Wanderer", "who sought", "Shelter", "of Shelter", "from the Storm");
         add("skull", Items.SKULL_POTTERY_SHERD, "The Fallen", "who braved", "the Ruins", "of the Ruins", "beneath the Skull");
         add("snort", Items.SNORT_POTTERY_SHERD, "The Beast", "who charged", "the Herd", "of the Herd", "amid the Dust");
+
+        // Sherds of other mods are keyed by item id, so this mod does not depend on them.
+        add("cobblemon_helix", "cobblemon:helix_sherd", "The Devotee", "who worshipped", "the Helix", "of the Helix", "before the Spiral Shrine");
+        add("cobblemon_dome", "cobblemon:dome_sherd", "The Heretic", "who revered", "the Dome", "of the Dome", "beneath the Shell");
+        add("cobblemon_capture", "cobblemon:capture_sherd", "The Trainer", "who threw", "the Ball", "of the Ball", "in the Tall Grass");
+        add("cobblemon_bygone", "cobblemon:bygone_sherd", "The Old One", "who swung", "the Stone Axe", "of the Stone Axe", "in Bygone Days");
+        add("cobblemon_nostalgic", "cobblemon:nostalgic_sherd", "The Elder", "who remembered", "the First Days", "of the First Days", "in Faded Colors");
+        add("cobblemon_suspicious", "cobblemon:suspicious_sherd", "The Mimic", "who took", "the Borrowed Shape", "of the Borrowed Shape", "hidden among the Pots");
+        add("alexscaves_dinosaur", "alexscaves:dinosaur_pottery_sherd", "The Caveman", "who tamed", "the Giant", "of the Giant", "in the Age of Beasts");
+        add("alexscaves_footprint", "alexscaves:footprint_pottery_sherd", "The Pathfinder", "who followed", "the Great Tracks", "of the Great Tracks", "through the Ferns");
+        add("alexscaves_guardian", "alexscaves:guardian_pottery_sherd", "The Guardian", "who sealed", "the Abyss", "of the Abyss", "in the Lightless Deep");
+        add("alexscaves_hero", "alexscaves:hero_pottery_sherd", "The Hero", "who challenged", "the Deep Ones", "of the Deep Ones", "beneath the Waves");
+        add("fishofthieves_stormfish", "fishofthieves:stormfish_pottery_sherd", "The Sailor", "who hooked", "the Stormfish", "of the Stormfish", "in the Thunderstorm");
+        add("fishofthieves_kraken", "fishofthieves:kraken_pottery_sherd", "The Captain", "who fought", "the Kraken", "of the Kraken", "beside the Sinking Ship");
+        add("fishofthieves_megalodon", "fishofthieves:megalodon_pottery_sherd", "The Castaway", "who survived", "the Megalodon", "of the Megalodon", "far from Shore");
+        add("fishofthieves_great_mouth", "fishofthieves:great_mouth_pottery_sherd", "The Lookout", "who sighted", "the Great Mouth", "of the Great Mouth", "on the Open Sea");
     }
 
     private SherdPhrases() {}
 
     private static void add(
-        String id, Item sherd, String figure, String deed, String object, String objectLinked, String closing
+            String id,
+            Item sherd,
+            String figure,
+            String deed,
+            String object,
+            String objectLinked,
+            String closing
+    ) {
+        add(id, itemId(sherd), figure, deed, object, objectLinked, closing);
+    }
+
+    private static void add(
+            String id,
+            String sherdItemId,
+            String figure,
+            String deed,
+            String object,
+            String objectLinked,
+            String closing
     ) {
         String base = "sherd_stories.phrase." + id + ".";
-        TABLE.put(sherd, new Phrases(
-            new RolePhrase(base + "figure", figure),
-            new RolePhrase(base + "deed", deed),
-            new RolePhrase(base + "object", object),
-            new RolePhrase(base + "object_linked", objectLinked),
-            new RolePhrase(base + "closing", closing)
-        ));
+        TABLE.put(
+                sherdItemId,
+                new Phrases(
+                        new RolePhrase(base + "figure", figure),
+                        new RolePhrase(base + "deed", deed),
+                        new RolePhrase(base + "object", object),
+                        new RolePhrase(base + "object_linked", objectLinked),
+                        new RolePhrase(base + "closing", closing)
+                )
+        );
     }
 
     @Nullable
     public static Phrases of(Item item) {
-        return TABLE.get(item);
+        return TABLE.get(itemId(item));
+    }
+
+    private static String itemId(Item item) {
+        return Registries.ITEM.getId(item).toString();
     }
 }

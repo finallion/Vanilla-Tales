@@ -37,7 +37,10 @@ public final class StoryDisplay {
     }
 
     private static void applyName(ItemStack pot, @Nullable MutableText title) {
-        if (title == null) return;
+        if (title == null) {
+            return;
+        }
+
         pot.setCustomName(title.styled(style -> style.withItalic(false).withColor(Formatting.GOLD)));
     }
 
@@ -45,22 +48,37 @@ public final class StoryDisplay {
         List<Text> lines = new ArrayList<>();
         for (int i = 0; i < finds.size(); i++) {
             NbtCompound find = finds.getCompound(i);
-            if (!SherdFind.isValid(find)) continue;
+
+            if (!SherdFind.isValid(find)) {
+                continue;
+            }
+
             BlockPos pos = SherdFind.pos(find);
             Text structureName = StructureTitles.of(SherdFind.structureId(find));
             Text sherdName = new ItemStack(sides.get(i)).getName();
             lines.add(Text.translatableWithFallback(LORE_FIND_KEY, LORE_FIND_FALLBACK, sherdName, structureName, pos.getX(), pos.getZ()));
         }
-        if (PotFinds.isComplete(finds)) lines.add(Text.translatableWithFallback(LORE_COMPLETE_KEY, LORE_COMPLETE_FALLBACK));
-        if (lines.isEmpty()) return;
+
+        if (PotFinds.isComplete(finds)) {
+            lines.add(Text.translatableWithFallback(LORE_COMPLETE_KEY, LORE_COMPLETE_FALLBACK));
+        }
+
+        if (lines.isEmpty()) {
+            return;
+        }
 
         NbtList lore = new NbtList();
-        for (Text line : lines) lore.add(NbtString.of(Text.Serializer.toJson(line)));
+        for (Text line : lines) {
+            lore.add(NbtString.of(Text.Serializer.toJson(line)));
+        }
         pot.getOrCreateSubNbt("display").put(ItemStack.LORE_KEY, lore);
     }
 
     private static void applyGlint(ItemStack pot, NbtList finds) {
-        if (!SherdStoriesConfig.get().glint || !PotFinds.isComplete(finds) || pot.hasEnchantments()) return;
+        if (!SherdStoriesConfig.get().glint || !PotFinds.isComplete(finds) || pot.hasEnchantments()) {
+            return;
+        }
+
         NbtList enchantments = new NbtList();
         enchantments.add(new NbtCompound());
         pot.getOrCreateNbt().put(ItemStack.ENCHANTMENTS_KEY, enchantments);

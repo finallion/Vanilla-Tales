@@ -16,10 +16,17 @@ public class SherdStoriesForge {
     }
 
     private void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getUseBlock() == Event.Result.DENY) return;
+        if (event.getUseBlock() == Event.Result.DENY) {
+            return;
+        }
+
         ActionResult result = DecoratedPotInteraction.onUse(
-            event.getEntity(), event.getLevel(), event.getHand(), event.getHitVec()
+                event.getEntity(),
+                event.getLevel(),
+                event.getHand(),
+                event.getHitVec()
         );
+
         if (result == ActionResult.SUCCESS) {
             event.setCanceled(true);
             event.setCancellationResult(ActionResult.SUCCESS);

@@ -13,7 +13,11 @@ public final class CompassDirection {
 
     public static Text bearing(double dx, double dz) {
         double degrees = Math.toDegrees(Math.atan2(dx, -dz));
-        if (degrees < 0) degrees += 360;
+
+        if (degrees < 0) {
+            degrees += 360;
+        }
+
         int index = (int) Math.round(degrees / 45.0) % DIRECTIONS.length;
         String id = DIRECTIONS[index];
         return Text.translatableWithFallback("sherd_stories.direction." + id, id);
@@ -21,7 +25,11 @@ public final class CompassDirection {
 
     public static String distance(double blocks) {
         long meters = Math.round(blocks);
-        if (meters < 1000) return meters + " m";
+
+        if (meters < 1000) {
+            return meters + " m";
+        }
+
         return String.format(Locale.ROOT, "%.1f km", meters / 1000.0);
     }
 }

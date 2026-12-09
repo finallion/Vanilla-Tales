@@ -19,7 +19,11 @@ public final class SherdFind {
 
     public static void tag(ItemStack sherd, ServerWorld world, BlockPos pos) {
         StructureLookup.Result result = StructureLookup.find(world, pos);
-        if (result == null) return;
+
+        if (result == null) {
+            return;
+        }
+
         NbtCompound find = new NbtCompound();
         find.putString(STRUCTURE, result.id().toString());
         find.putLong(START, result.start().asLong());
@@ -31,7 +35,11 @@ public final class SherdFind {
     @Nullable
     public static NbtCompound read(ItemStack sherd) {
         NbtCompound nbt = sherd.getNbt();
-        if (nbt == null || !nbt.contains(NBT_KEY, NbtElement.COMPOUND_TYPE)) return null;
+
+        if (nbt == null || !nbt.contains(NBT_KEY, NbtElement.COMPOUND_TYPE)) {
+            return null;
+        }
+
         NbtCompound find = nbt.getCompound(NBT_KEY);
         return isValid(find) ? find : null;
     }

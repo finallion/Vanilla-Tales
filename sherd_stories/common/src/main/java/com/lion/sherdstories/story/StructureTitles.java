@@ -27,8 +27,14 @@ public final class StructureTitles {
     private static String titleCase(String path) {
         StringBuilder name = new StringBuilder();
         for (String word : path.split("_")) {
-            if (word.isEmpty()) continue;
-            if (name.length() > 0) name.append(' ');
+            if (word.isEmpty()) {
+                continue;
+            }
+
+            if (name.length() > 0) {
+                name.append(' ');
+            }
+
             name.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
         }
         return name.toString();

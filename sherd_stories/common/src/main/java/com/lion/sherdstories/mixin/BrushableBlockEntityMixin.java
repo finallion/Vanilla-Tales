@@ -20,8 +20,13 @@ public abstract class BrushableBlockEntityMixin {
     private void sherdstories$tagFind(PlayerEntity player, CallbackInfo ci) {
         BrushableBlockEntity self = (BrushableBlockEntity) (Object) this;
         ItemStack item = self.getItem();
-        if (item.isEmpty() || !item.isIn(ItemTags.DECORATED_POT_SHERDS) || SherdFind.read(item) != null) return;
+
+        if (item.isEmpty() || !item.isIn(ItemTags.DECORATED_POT_SHERDS) || SherdFind.read(item) != null) {
+            return;
+        }
+
         World world = self.getWorld();
+
         if (world instanceof ServerWorld serverWorld) {
             SherdFind.tag(item, serverWorld, self.getPos());
         }
