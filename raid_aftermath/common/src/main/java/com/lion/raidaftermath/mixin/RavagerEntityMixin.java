@@ -1,23 +1,31 @@
 package com.lion.raidaftermath.mixin;
 
 import com.lion.raidaftermath.recording.DamageRecorder;
-import net.minecraft.entity.mob.RavagerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.monster.Ravager;
+import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-@Mixin(RavagerEntity.class)
+@Mixin(Ravager.class)
 public abstract class RavagerEntityMixin {
-    @ModifyVariable(method = "tickMovement", ordinal = 0, require = 0, at = @At(value = "INVOKE",
-        target = "Lnet/minecraft/server/world/ServerWorld;breakBlock(Lnet/minecraft/util/math/BlockPos;ZLnet/minecraft/entity/Entity;)Z"))
+    @ModifyVariable(
+            method = "aiStep",
+            ordinal = 0,
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/server/level/ServerLevel;destroyBlock(Lnet/minecraft/core/BlockPos;ZLnet/minecraft/world/entity/Entity;)Z"
+            )
+    )
     private BlockPos raidaftermath$recordRavagerBreak(BlockPos pos) {
-        World world = ((RavagerEntity) (Object) this).getWorld();
-        if (world instanceof ServerWorld serverWorld) {
+        Level world = ((Ravager) (Object) this).level();
+
+        if (world instanceof ServerLevel serverWorld) {
             DamageRecorder.recordRaidWindowBlock(serverWorld, pos);
         }
+
         return pos;
     }
 }
