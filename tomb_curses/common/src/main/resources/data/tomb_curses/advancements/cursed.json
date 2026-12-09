@@ -1,0 +1,25 @@
+{
+  "parent": "minecraft:adventure/root",
+  "display": {
+    "icon": {
+      "item": "minecraft:bone"
+    },
+    "title": {
+      "translate": "tomb_curses.advancement.cursed.title",
+      "fallback": "Should Not Have Touched That"
+    },
+    "description": {
+      "translate": "tomb_curses.advancement.cursed.description",
+      "fallback": "Loot a hidden chest in a desert temple and wake its mummy"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

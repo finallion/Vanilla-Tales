@@ -1,0 +1,10 @@
+{
+  "tomb_curses.advancement.cursed.title": "Should Not Have Touched That",
+  "tomb_curses.advancement.cursed.description": "Loot a hidden chest in a desert temple and wake its mummy",
+  "tomb_curses.advancement.curse_lifted.title": "The Curse Is Lifted",
+  "tomb_curses.advancement.curse_lifted.description": "Destroy the mummy that haunts you",
+
+  "tomb_curses.curse.title": "A curse settles on you.",
+  "tomb_curses.curse.subtitle": "%s rises",
+  "tomb_curses.lifted.title": "The curse is lifted."
+}

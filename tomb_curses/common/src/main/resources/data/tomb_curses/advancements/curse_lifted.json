@@ -1,0 +1,25 @@
+{
+  "parent": "tomb_curses:cursed",
+  "display": {
+    "icon": {
+      "item": "minecraft:golden_apple"
+    },
+    "title": {
+      "translate": "tomb_curses.advancement.curse_lifted.title",
+      "fallback": "The Curse Is Lifted"
+    },
+    "description": {
+      "translate": "tomb_curses.advancement.curse_lifted.description",
+      "fallback": "Destroy the mummy that haunts you"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}
