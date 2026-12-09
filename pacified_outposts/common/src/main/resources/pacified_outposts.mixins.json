@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "com.lion.pacifiedoutposts.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "minVersion": "0.8",
+  "mixins": [
+    "ListPoolElementAccessor",
+    "SinglePoolElementAccessor",
+    "SpawnHelperMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "pacified_outposts.advancement.outpost_claimed.title": "Outpost Claimed",
+  "pacified_outposts.advancement.outpost_claimed.description": "Raise your banner on a pillager outpost and beat its defenders",
+  "pacified_outposts.claimed": "%s claimed the outpost.",
+  "pacified_outposts.claimed_anonymous": "The outpost was claimed.",
+  "pacified_outposts.contested": "The illagers rally to defend the outpost!",
+  "pacified_outposts.retaken": "The illagers have retaken the outpost."
+}
