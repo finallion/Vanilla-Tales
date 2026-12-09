@@ -7,8 +7,8 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.passive.IronGolemEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.structure.StructureStart;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
 import net.minecraft.util.math.ChunkPos;
 import org.jetbrains.annotations.Nullable;
 
@@ -19,26 +19,31 @@ public record BellCall(@Nullable UUID ringerUuid, BlockPos bellPos, long expiryT
     /// Only a player's ring calls the golems, and only those of the bell's own village.
     public static void notifyGolems(@Nullable Entity ringer, ServerWorld world, BlockPos pos) {
         GolemPatrolConfig config = GolemPatrolConfig.get();
-        if (!config.bellCallEnabled || !(ringer instanceof ServerPlayerEntity)) return;
+
+        if (!config.bellCallEnabled || !(ringer instanceof ServerPlayerEntity)) {
+            return;
+        }
 
         BlockPos bellPos = pos.toImmutable();
-        ChunkPos village = NaturalVillage.villageId(world, bellPos);
+        StructureStart start = NaturalVillage.findStart(world, bellPos);
+
+        if (start == null) {
+            return;
+        }
+
+        ChunkPos village = start.getPos();
         long expiryTick = world.getTime() + 400;
-        double range = config.bellCallRange;
-        double rangeSq = range * range;
-        List<IronGolemEntity> golems = world.getEntitiesByClass(IronGolemEntity.class, new Box(bellPos).expand(range),
-            golem -> golem.getBlockPos().getSquaredDistance(bellPos) <= rangeSq
-                && sameVillage(world, golem.getBlockPos(), village));
+        List<IronGolemEntity> golems = world.getEntitiesByClass(
+                IronGolemEntity.class,
+                NaturalVillage.searchBox(start.getBoundingBox()),
+                golem -> village.equals(NaturalVillage.villageId(world, golem.getBlockPos()))
+        );
         for (IronGolemEntity golem : golems) {
             ((GolemBellCallAccess) golem).golempatrol$setBellCall(ringer, bellPos, expiryTick);
         }
+
         if (!golems.isEmpty() && ringer instanceof ServerPlayerEntity player) {
             Advancements.grant(player, "rally_the_guard");
         }
-    }
-
-    private static boolean sameVillage(ServerWorld world, BlockPos golemPos, @Nullable ChunkPos village) {
-        if (village == null) return NaturalVillage.isInside(world, golemPos);
-        return village.equals(NaturalVillage.villageId(world, golemPos));
     }
 }

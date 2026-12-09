@@ -38,6 +38,7 @@ public abstract class IronGolemEntityMixin implements GolemBellCallAccess {
         List<Goal> demoted = new ArrayList<>();
         for (PrioritizedGoal goal : goalSelector.getGoals()) {
             Goal wrapped = goal.getGoal();
+
             if (wrapped instanceof WanderAroundPointOfInterestGoal || wrapped instanceof IronGolemWanderAroundGoal) {
                 demoted.add(wrapped);
             }
@@ -48,10 +49,22 @@ public abstract class IronGolemEntityMixin implements GolemBellCallAccess {
         }
 
         GolemPatrolConfig config = GolemPatrolConfig.get();
-        if (config.bellCallEnabled) goalSelector.add(1, new BellCallGoal(self));
-        if (config.escortEnabled) goalSelector.add(3, new EscortVillagerGoal(self));
-        if (config.nightWatchEnabled) goalSelector.add(4, new NightWatchGoal(self));
-        if (config.patrolEnabled) goalSelector.add(5, new PatrolGoal(self));
+
+        if (config.bellCallEnabled) {
+            goalSelector.add(1, new BellCallGoal(self));
+        }
+
+        if (config.escortEnabled) {
+            goalSelector.add(3, new EscortVillagerGoal(self));
+        }
+
+        if (config.nightWatchEnabled) {
+            goalSelector.add(4, new NightWatchGoal(self));
+        }
+
+        if (config.patrolEnabled) {
+            goalSelector.add(5, new PatrolGoal(self));
+        }
     }
 
     @Override

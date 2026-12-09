@@ -26,20 +26,27 @@ public class BellCallGoal extends Goal {
     @Override
     public boolean canStart() {
         BellCall call = this.access().golempatrol$getBellCall();
-        if (call == null) return false;
+
+        if (call == null) {
+            return false;
+        }
+
         if (this.golem.getWorld().getTime() >= call.expiryTick()) {
             this.access().golempatrol$clearBellCall();
             return false;
         }
+
         return this.golem.getTarget() == null;
     }
 
     @Override
     public boolean shouldContinue() {
         BellCall call = this.access().golempatrol$getBellCall();
+
         if (call == null || this.golem.getTarget() != null || this.golem.getWorld().getTime() >= call.expiryTick()) {
             return false;
         }
+
         return this.golem.getBlockPos().getSquaredDistance(this.callTarget(call)) > ARRIVE_DISTANCE_SQ;
     }
 
@@ -53,8 +60,13 @@ public class BellCallGoal extends Goal {
     @Override
     public void tick() {
         BellCall call = this.access().golempatrol$getBellCall();
-        if (call == null) return;
+
+        if (call == null) {
+            return;
+        }
+
         double distance = Math.sqrt(this.golem.getBlockPos().getSquaredDistance(this.callTarget(call)));
+
         if (this.progress.isStuck(distance, this.golem.getWorld().getTime())) {
             this.access().golempatrol$clearBellCall();
         } else if (this.golem.getNavigation().isIdle()) {
@@ -71,7 +83,11 @@ public class BellCallGoal extends Goal {
 
     private void moveToTarget() {
         BellCall call = this.access().golempatrol$getBellCall();
-        if (call == null) return;
+
+        if (call == null) {
+            return;
+        }
+
         BlockPos pos = this.callTarget(call);
         this.golem.getNavigation().startMovingTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, SPEED);
     }
@@ -83,8 +99,14 @@ public class BellCallGoal extends Goal {
 
     @Nullable
     private Entity resolveRinger(BellCall call) {
-        if (call.ringerUuid() == null) return null;
-        if (!(this.golem.getWorld() instanceof ServerWorld world)) return null;
+        if (call.ringerUuid() == null) {
+            return null;
+        }
+
+        if (!(this.golem.getWorld() instanceof ServerWorld world)) {
+            return null;
+        }
+
         Entity ringer = world.getEntity(call.ringerUuid());
         return ringer != null && !ringer.isRemoved() ? ringer : null;
     }
