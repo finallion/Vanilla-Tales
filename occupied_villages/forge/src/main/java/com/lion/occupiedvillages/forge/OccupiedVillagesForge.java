@@ -52,12 +52,16 @@ public class OccupiedVillagesForge {
         if (event.getEntity() instanceof ServerPlayerEntity player) {
             PlayerDeathEvents.onDeath(player);
         }
+
         GarrisonDeathEvents.onDeath(event.getEntity(), event.getSource());
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
-        if (event.getLevel().isClient) return;
+        if (event.getLevel().isClient) {
+            return;
+        }
+
         if (CaptiveInteraction.blocks(event.getEntity(), event.getTarget())) {
             event.setCancellationResult(ActionResult.FAIL);
             event.setCanceled(true);
@@ -66,7 +70,10 @@ public class OccupiedVillagesForge {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void onEntityInteractSpecific(PlayerInteractEvent.EntityInteractSpecific event) {
-        if (event.getLevel().isClient) return;
+        if (event.getLevel().isClient) {
+            return;
+        }
+
         if (CaptiveInteraction.blocks(event.getEntity(), event.getTarget())) {
             event.setCancellationResult(ActionResult.FAIL);
             event.setCanceled(true);

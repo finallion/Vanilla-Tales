@@ -165,7 +165,9 @@ public final class VillageRecord {
         nbt.put("Houses", housesList);
 
         NbtList barredBedsList = new NbtList();
-        for (long pos : barredBeds) barredBedsList.add(NbtLong.of(pos));
+        for (long pos : barredBeds) {
+            barredBedsList.add(NbtLong.of(pos));
+        }
         nbt.put("BarredBeds", barredBedsList);
 
         NbtList unplacedList = new NbtList();
@@ -187,8 +189,15 @@ public final class VillageRecord {
             record.status = VillageStatus.OCCUPIED;
         }
         record.bellPos = BlockPos.fromLong(nbt.getLong("Bell"));
-        if (nbt.contains("PerimeterMin")) record.perimeterMin = BlockPos.fromLong(nbt.getLong("PerimeterMin"));
-        if (nbt.contains("PerimeterMax")) record.perimeterMax = BlockPos.fromLong(nbt.getLong("PerimeterMax"));
+
+        if (nbt.contains("PerimeterMin")) {
+            record.perimeterMin = BlockPos.fromLong(nbt.getLong("PerimeterMin"));
+        }
+
+        if (nbt.contains("PerimeterMax")) {
+            record.perimeterMax = BlockPos.fromLong(nbt.getLong("PerimeterMax"));
+        }
+
         record.initialGarrison = nbt.getInt("InitialGarrison");
         record.totalGarrisonSpawned = nbt.contains("TotalGarrisonSpawned") ? nbt.getInt("TotalGarrisonSpawned") : record.initialGarrison;
         record.reinforcementDone = nbt.getBoolean("ReinforcementDone");
@@ -242,7 +251,10 @@ public final class VillageRecord {
         for (NbtElement element : nbt.getList("Stash", NbtElement.COMPOUND_TYPE)) {
             try {
                 ItemStack stack = ItemStack.fromNbt((NbtCompound) element);
-                if (!stack.isEmpty()) record.stash.add(stack);
+
+                if (!stack.isEmpty()) {
+                    record.stash.add(stack);
+                }
             } catch (Exception e) {
                 OccupiedVillages.LOGGER.warn("Skipping malformed stash item in village {}", villageKey, e);
             }
@@ -266,7 +278,10 @@ public final class VillageRecord {
         }
         for (NbtElement element : nbt.getList("Unplaced", NbtElement.COMPOUND_TYPE)) {
             NbtCompound entry = (NbtCompound) element;
-            if (entry.containsUuid("Uuid")) record.unplaced.add(entry.getUuid("Uuid"));
+
+            if (entry.containsUuid("Uuid")) {
+                record.unplaced.add(entry.getUuid("Uuid"));
+            }
         }
 
         return record;

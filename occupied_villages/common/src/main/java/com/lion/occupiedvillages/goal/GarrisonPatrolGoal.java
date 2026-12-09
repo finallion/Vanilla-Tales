@@ -14,7 +14,11 @@ import java.util.EnumSet;
 public class GarrisonPatrolGoal extends Goal {
     private final MobEntity mob;
     private final GarrisonMark mark;
+    private static final double REACHED_DISTANCE = 3.0;
+    private static final double MIN_PROGRESS = 2.0;
+
     private int cornerIndex;
+    private double lastDistance = Double.MAX_VALUE;
 
     public GarrisonPatrolGoal(MobEntity mob) {
         this.mob = mob;
@@ -48,16 +52,51 @@ public class GarrisonPatrolGoal extends Goal {
     }
 
     private void moveToNextCorner() {
-        if (!(this.mob.getWorld() instanceof ServerWorld world)) return;
+        if (!(this.mob.getWorld() instanceof ServerWorld world)) {
+            return;
+        }
+
+        for (int tries = 0; tries < 4; tries++) {
+            BlockPos corner = cornerTarget(world);
+
+            if (corner != null && !isGivenUp(corner)) {
+                this.lastDistance = Math.sqrt(horizontalDistanceSq(corner));
+                this.mob.getNavigation().startMovingTo(corner.getX() + 0.5, corner.getY(), corner.getZ() + 0.5, 1.0);
+                return;
+            }
+
+            this.cornerIndex = (this.cornerIndex + 1) % 4;
+            this.lastDistance = Double.MAX_VALUE;
+        }
+    }
+
+    private boolean isGivenUp(BlockPos corner) {
+        double distance = Math.sqrt(horizontalDistanceSq(corner));
+        return distance <= REACHED_DISTANCE || distance > this.lastDistance - MIN_PROGRESS;
+    }
+
+    private double horizontalDistanceSq(BlockPos corner) {
+        double dx = corner.getX() + 0.5 - this.mob.getX();
+        double dz = corner.getZ() + 0.5 - this.mob.getZ();
+        return dx * dx + dz * dz;
+    }
+
+    private BlockPos cornerTarget(ServerWorld world) {
         BlockPos min = this.mark.occupiedVillages$getPerimeterMin();
         BlockPos max = this.mark.occupiedVillages$getPerimeterMax();
         int x = (this.cornerIndex & 1) == 0 ? min.getX() : max.getX();
         int z = (this.cornerIndex & 2) == 0 ? min.getZ() : max.getZ();
-        this.cornerIndex = (this.cornerIndex + 1) % 4;
-        int chunkX = x >> 4;
-        int chunkZ = z >> 4;
-        if (!world.getChunkManager().isChunkLoaded(chunkX, chunkZ)) return;
-        int y = world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z);
-        this.mob.getNavigation().startMovingTo(x + 0.5, y, z + 0.5, 1.0);
+
+        if (world.getChunkManager().getWorldChunk(x >> 4, z >> 4) == null) {
+            return null;
+        }
+
+        int y = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z);
+
+        if (!world.getFluidState(new BlockPos(x, y - 1, z)).isEmpty()) {
+            return null;
+        }
+
+        return new BlockPos(x, y, z);
     }
 }

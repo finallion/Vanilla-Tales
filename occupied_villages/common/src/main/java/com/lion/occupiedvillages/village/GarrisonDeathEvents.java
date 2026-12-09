@@ -12,15 +12,25 @@ public final class GarrisonDeathEvents {
     private GarrisonDeathEvents() {}
 
     public static void onDeath(LivingEntity entity, DamageSource source) {
-        if (!(entity instanceof RaiderEntity raider) || !(raider.getWorld() instanceof ServerWorld world)) return;
+        if (!(entity instanceof RaiderEntity raider) || !(raider.getWorld() instanceof ServerWorld world)) {
+            return;
+        }
+
         GarrisonMark mark = (GarrisonMark) raider;
-        if (!mark.occupiedVillages$isGarrison()) return;
+
+        if (!mark.occupiedVillages$isGarrison()) {
+            return;
+        }
 
         long villageKey = mark.occupiedVillages$getGarrisonVillage();
         VillageState.get(world).recordGarrisonDeath(villageKey, raider.getUuid());
 
-        if (mark.occupiedVillages$getRole() != GarrisonRole.LEADER) return;
+        if (mark.occupiedVillages$getRole() != GarrisonRole.LEADER) {
+            return;
+        }
+
         ServerPlayerEntity player = GarrisonCredit.resolve(raider, source);
+
         if (player != null) {
             Advancements.grant(player, "captain_down");
         }

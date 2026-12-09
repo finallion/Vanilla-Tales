@@ -15,14 +15,25 @@ public final class CaptiveHold {
 
     public static void hold(MobEntity captive) {
         EntityAttributeInstance speed = captive.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
-        if (speed == null || speed.getModifier(MODIFIER_ID) != null) return;
+
+        if (speed == null || speed.getModifier(MODIFIER_ID) != null) {
+            return;
+        }
+
         captive.getNavigation().stop();
-        speed.addPersistentModifier(new EntityAttributeModifier(MODIFIER_ID, "occupied_villages:captive",
-            -1.0, EntityAttributeModifier.Operation.MULTIPLY_TOTAL));
+        speed.addPersistentModifier(new EntityAttributeModifier(
+                MODIFIER_ID,
+                "occupied_villages:captive",
+                -1.0,
+                EntityAttributeModifier.Operation.MULTIPLY_TOTAL
+        ));
     }
 
     public static void release(MobEntity captive) {
         EntityAttributeInstance speed = captive.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
-        if (speed != null) speed.removeModifier(MODIFIER_ID);
+
+        if (speed != null) {
+            speed.removeModifier(MODIFIER_ID);
+        }
     }
 }

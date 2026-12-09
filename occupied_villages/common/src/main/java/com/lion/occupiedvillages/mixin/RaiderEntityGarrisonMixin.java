@@ -89,7 +89,10 @@ public abstract class RaiderEntityGarrisonMixin implements GarrisonMark {
 
     @Inject(method = "writeCustomDataToNbt", at = @At("TAIL"))
     private void occupiedVillages$write(NbtCompound nbt, CallbackInfo ci) {
-        if (!this.occupiedVillages$garrison) return;
+        if (!this.occupiedVillages$garrison) {
+            return;
+        }
+
         nbt.putLong(VILLAGE_KEY, this.occupiedVillages$village);
         nbt.putLong(POST_KEY, this.occupiedVillages$post.asLong());
         nbt.putString(ROLE_KEY, this.occupiedVillages$role.name());
@@ -99,14 +102,19 @@ public abstract class RaiderEntityGarrisonMixin implements GarrisonMark {
 
     @Inject(method = "readCustomDataFromNbt", at = @At("TAIL"))
     private void occupiedVillages$read(NbtCompound nbt, CallbackInfo ci) {
-        if (!nbt.contains(VILLAGE_KEY, NbtElement.LONG_TYPE)) return;
+        if (!nbt.contains(VILLAGE_KEY, NbtElement.LONG_TYPE)) {
+            return;
+        }
+
         this.occupiedVillages$garrison = true;
         this.occupiedVillages$village = nbt.getLong(VILLAGE_KEY);
         this.occupiedVillages$post = BlockPos.fromLong(nbt.getLong(POST_KEY));
         this.occupiedVillages$role = GarrisonRole.fromString(nbt.getString(ROLE_KEY));
+
         if (nbt.contains("occupied_villages:perimeter_min")) {
             this.occupiedVillages$perimeterMin = BlockPos.fromLong(nbt.getLong("occupied_villages:perimeter_min"));
         }
+
         if (nbt.contains("occupied_villages:perimeter_max")) {
             this.occupiedVillages$perimeterMax = BlockPos.fromLong(nbt.getLong("occupied_villages:perimeter_max"));
         }

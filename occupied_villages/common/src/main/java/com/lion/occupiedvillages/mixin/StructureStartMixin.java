@@ -30,6 +30,7 @@ public abstract class StructureStartMixin implements StructureStartMark {
     @Inject(method = "toNbt", at = @At("RETURN"))
     private void occupiedVillages$writeMark(StructureContext context, ChunkPos chunkPos, CallbackInfoReturnable<NbtCompound> cir) {
         StructureStart self = (StructureStart) (Object) this;
+
         if (self.hasChildren() && this.occupiedVillages$marked) {
             cir.getReturnValue().putBoolean("occupied_villages:marked", true);
         }
@@ -38,6 +39,7 @@ public abstract class StructureStartMixin implements StructureStartMark {
     @Inject(method = "fromNbt", at = @At("RETURN"))
     private static void occupiedVillages$readMark(StructureContext context, NbtCompound nbt, long seed, CallbackInfoReturnable<StructureStart> cir) {
         StructureStart result = cir.getReturnValue();
+
         if (result != null) {
             ((StructureStartMark) (Object) result).occupiedVillages$setMarked(nbt.getBoolean("occupied_villages:marked"));
         }

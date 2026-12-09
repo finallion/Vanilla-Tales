@@ -23,9 +23,11 @@ public final class SpoilsReward {
 
     public static List<ItemStack> build(ServerWorld world, VillageRecord record) {
         List<ItemStack> reward = new ArrayList<>();
+
         if (record.initialGarrison > 0) {
             reward.add(new ItemStack(Items.EMERALD, record.initialGarrison));
         }
+
         if (record.hadEvoker) {
             reward.add(new ItemStack(Items.TOTEM_OF_UNDYING));
         }
