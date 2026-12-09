@@ -10,10 +10,18 @@ public final class Advancements {
     private Advancements() {}
 
     public static void grant(ServerPlayerEntity player, String advancementId) {
-        MinecraftServer server = player.getServer();
-        if (server == null) return;
+        MinecraftServer server = player.getEntityWorld().getServer();
+
+        if (server == null) {
+            return;
+        }
+
         AdvancementEntry advancement = server.getAdvancementLoader().get(Identifier.of(GolemPatrol.MOD_ID, advancementId));
-        if (advancement == null) return;
+
+        if (advancement == null) {
+            return;
+        }
+
         player.getAdvancementTracker().grantCriterion(advancement, "trigger");
     }
 }

@@ -35,29 +35,62 @@ public class NightWatchGoal extends Goal {
 
     @Override
     public boolean canStart() {
-        if (!GolemPatrolConfig.get().nightWatchEnabled) return false;
-        if (!(this.golem.getWorld() instanceof ServerWorld world)) return false;
+        if (!GolemPatrolConfig.get().nightWatchEnabled) {
+            return false;
+        }
+
+        if (!(this.golem.getEntityWorld() instanceof ServerWorld world)) {
+            return false;
+        }
+
         long time = world.getTime();
-        if (time < this.nextCheckTick || time < this.retryAt) return false;
+
+        if (time < this.nextCheckTick || time < this.retryAt) {
+            return false;
+        }
+
         this.nextCheckTick = time + CHECK_INTERVAL;
-        if (Village.phase(world) != Village.Phase.NIGHT) return false;
+
+        if (Village.phase(world) != Village.Phase.NIGHT) {
+            return false;
+        }
+
         this.village = Village.of(world, this.golem);
-        if (this.village == null) return false;
+
+        if (this.village == null) {
+            return false;
+        }
+
         this.post = this.village.postOf(this.golem);
         return this.post != null;
     }
 
     @Override
     public boolean shouldContinue() {
-        if (!(this.golem.getWorld() instanceof ServerWorld world)) return false;
+        if (!(this.golem.getEntityWorld() instanceof ServerWorld world)) {
+            return false;
+        }
+
         long time = world.getTime();
-        if (time < this.retryAt) return false;
+
+        if (time < this.retryAt) {
+            return false;
+        }
+
         if (time >= this.nextCheckTick) {
             this.nextCheckTick = time + CHECK_INTERVAL;
-            if (Village.phase(world) != Village.Phase.NIGHT) return false;
+
+            if (Village.phase(world) != Village.Phase.NIGHT) {
+                return false;
+            }
+
             Village current = Village.of(world, this.golem);
-            if (current == null || !this.post.equals(current.postOf(this.golem))) return false;
+
+            if (current == null || !this.post.equals(current.postOf(this.golem))) {
+                return false;
+            }
         }
+
         return true;
     }
 
@@ -75,8 +108,9 @@ public class NightWatchGoal extends Goal {
 
     @Override
     public void tick() {
-        long time = this.golem.getWorld().getTime();
+        long time = this.golem.getEntityWorld().getTime();
         double distance = Math.sqrt(this.golem.getBlockPos().getSquaredDistance(this.post));
+
         if (this.moving) {
             if (distance <= ARRIVE) {
                 this.standStill();
@@ -103,7 +137,7 @@ public class NightWatchGoal extends Goal {
 
     private void startMoving() {
         this.moving = true;
-        this.progress.reset(this.golem.getWorld().getTime());
+        this.progress.reset(this.golem.getEntityWorld().getTime());
         this.golem.getNavigation().startMovingTo(this.post.getX() + 0.5, this.post.getY(), this.post.getZ() + 0.5, SPEED);
     }
 
