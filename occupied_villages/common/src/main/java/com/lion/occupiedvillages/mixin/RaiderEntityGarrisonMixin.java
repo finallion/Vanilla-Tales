@@ -4,11 +4,6 @@ import com.lion.occupiedvillages.access.GarrisonMark;
 import com.lion.occupiedvillages.goal.GarrisonGuardGoal;
 import com.lion.occupiedvillages.goal.GarrisonPatrolGoal;
 import com.lion.occupiedvillages.village.GarrisonRole;
-import net.minecraft.entity.ai.goal.GoalSelector;
-import net.minecraft.entity.raid.RaiderEntity;
-import net.minecraft.storage.ReadView;
-import net.minecraft.storage.WriteView;
-import net.minecraft.util.math.BlockPos;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -16,10 +11,15 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Optional;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.ai.goal.GoalSelector;
+import net.minecraft.world.entity.raid.Raider;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 /// Carries the garrison assignment on a raider. Its goals are always present and only ever
 /// active once the assignment is set, since it is set after this entity already exists.
-@Mixin(RaiderEntity.class)
+@Mixin(Raider.class)
 public abstract class RaiderEntityGarrisonMixin implements GarrisonMark {
     @Unique
     private static final String VILLAGE_KEY = "occupied_villages:garrison";
@@ -33,13 +33,13 @@ public abstract class RaiderEntityGarrisonMixin implements GarrisonMark {
     @Unique
     private long occupiedVillages$village;
     @Unique
-    private BlockPos occupiedVillages$post = BlockPos.ORIGIN;
+    private BlockPos occupiedVillages$post = BlockPos.ZERO;
     @Unique
     private GarrisonRole occupiedVillages$role = GarrisonRole.GUARD;
     @Unique
-    private BlockPos occupiedVillages$perimeterMin = BlockPos.ORIGIN;
+    private BlockPos occupiedVillages$perimeterMin = BlockPos.ZERO;
     @Unique
-    private BlockPos occupiedVillages$perimeterMax = BlockPos.ORIGIN;
+    private BlockPos occupiedVillages$perimeterMax = BlockPos.ZERO;
 
     @Override
     public boolean occupiedVillages$isGarrison() {
@@ -81,17 +81,20 @@ public abstract class RaiderEntityGarrisonMixin implements GarrisonMark {
         this.occupiedVillages$perimeterMax = perimeterMax;
     }
 
-    @Inject(method = "initGoals", at = @At("TAIL"))
+    @Inject(method = "registerGoals", at = @At("TAIL"))
     private void occupiedVillages$addGarrisonGoals(CallbackInfo ci) {
-        RaiderEntity self = (RaiderEntity) (Object) this;
+        Raider self = (Raider) (Object) this;
         GoalSelector goalSelector = ((MobEntityAccessor) self).occupiedVillages$getGoalSelector();
-        goalSelector.add(4, new GarrisonGuardGoal(self));
-        goalSelector.add(4, new GarrisonPatrolGoal(self));
+        goalSelector.addGoal(4, new GarrisonGuardGoal(self));
+        goalSelector.addGoal(4, new GarrisonPatrolGoal(self));
     }
 
-    @Inject(method = "writeCustomData", at = @At("TAIL"))
-    private void occupiedVillages$write(WriteView view, CallbackInfo ci) {
-        if (!this.occupiedVillages$garrison) return;
+    @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
+    private void occupiedVillages$write(ValueOutput view, CallbackInfo ci) {
+        if (!this.occupiedVillages$garrison) {
+            return;
+        }
+
         view.putLong(VILLAGE_KEY, this.occupiedVillages$village);
         view.putLong(POST_KEY, this.occupiedVillages$post.asLong());
         view.putString(ROLE_KEY, this.occupiedVillages$role.name());
@@ -99,15 +102,19 @@ public abstract class RaiderEntityGarrisonMixin implements GarrisonMark {
         view.putLong("occupied_villages:perimeter_max", this.occupiedVillages$perimeterMax.asLong());
     }
 
-    @Inject(method = "readCustomData", at = @At("TAIL"))
-    private void occupiedVillages$read(ReadView view, CallbackInfo ci) {
-        Optional<Long> village = view.getOptionalLong(VILLAGE_KEY);
-        if (village.isEmpty()) return;
+    @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
+    private void occupiedVillages$read(ValueInput view, CallbackInfo ci) {
+        Optional<Long> village = view.getLong(VILLAGE_KEY);
+
+        if (village.isEmpty()) {
+            return;
+        }
+
         this.occupiedVillages$garrison = true;
         this.occupiedVillages$village = village.get();
-        this.occupiedVillages$post = BlockPos.fromLong(view.getLong(POST_KEY, 0L));
-        this.occupiedVillages$role = GarrisonRole.fromString(view.getString(ROLE_KEY, ""));
-        view.getOptionalLong("occupied_villages:perimeter_min").ifPresent(v -> this.occupiedVillages$perimeterMin = BlockPos.fromLong(v));
-        view.getOptionalLong("occupied_villages:perimeter_max").ifPresent(v -> this.occupiedVillages$perimeterMax = BlockPos.fromLong(v));
+        this.occupiedVillages$post = BlockPos.of(view.getLongOr(POST_KEY, 0L));
+        this.occupiedVillages$role = GarrisonRole.fromString(view.getStringOr(ROLE_KEY, ""));
+        view.getLong("occupied_villages:perimeter_min").ifPresent(v -> this.occupiedVillages$perimeterMin = BlockPos.of(v));
+        view.getLong("occupied_villages:perimeter_max").ifPresent(v -> this.occupiedVillages$perimeterMax = BlockPos.of(v));
     }
 }

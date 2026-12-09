@@ -7,7 +7,9 @@ public enum GarrisonRole {
 
     public static GarrisonRole fromString(String name) {
         for (GarrisonRole role : values()) {
-            if (role.name().equalsIgnoreCase(name)) return role;
+            if (role.name().equalsIgnoreCase(name)) {
+                return role;
+            }
         }
         return GUARD;
     }

@@ -7,15 +7,15 @@ import com.lion.occupiedvillages.village.GarrisonDeathEvents;
 import com.lion.occupiedvillages.village.PlayerDeathEvents;
 import com.lion.occupiedvillages.village.VillageOccupier;
 import com.lion.occupiedvillages.village.VillageTicker;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.ActionResult;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
@@ -34,14 +34,14 @@ public class OccupiedVillagesNeoForge {
 
     @SubscribeEvent
     public void onWorldTick(LevelTickEvent.Post event) {
-        if (event.getLevel() instanceof ServerWorld world) {
+        if (event.getLevel() instanceof ServerLevel world) {
             VillageTicker.tick(world);
         }
     }
 
     @SubscribeEvent
     public void onEntityJoin(EntityJoinLevelEvent event) {
-        if (event.getLevel() instanceof ServerWorld world) {
+        if (event.getLevel() instanceof ServerLevel world) {
             VillageOccupier.onEntityLoad(world, event.getEntity());
         }
     }
@@ -49,26 +49,21 @@ public class OccupiedVillagesNeoForge {
     // LOWEST so a revive mod that cancels the death first keeps this handler from running.
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onLivingDeath(LivingDeathEvent event) {
-        if (event.getEntity() instanceof ServerPlayerEntity player) {
+        if (event.getEntity() instanceof ServerPlayer player) {
             PlayerDeathEvents.onDeath(player);
         }
+
         GarrisonDeathEvents.onDeath(event.getEntity(), event.getSource());
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
-        if (event.getLevel().isClient) return;
-        if (CaptiveInteraction.blocks(event.getEntity(), event.getTarget())) {
-            event.setCancellationResult(ActionResult.FAIL);
-            event.setCanceled(true);
+        if (event.getLevel().isClientSide()) {
+            return;
         }
-    }
 
-    @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public void onEntityInteractSpecific(PlayerInteractEvent.EntityInteractSpecific event) {
-        if (event.getLevel().isClient) return;
         if (CaptiveInteraction.blocks(event.getEntity(), event.getTarget())) {
-            event.setCancellationResult(ActionResult.FAIL);
+            event.setCancellationResult(InteractionResult.FAIL);
             event.setCanceled(true);
         }
     }

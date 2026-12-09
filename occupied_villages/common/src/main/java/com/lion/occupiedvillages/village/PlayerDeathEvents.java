@@ -1,14 +1,14 @@
 package com.lion.occupiedvillages.village;
 
 import com.lion.occupiedvillages.config.OccupiedVillagesConfig;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 
 public final class PlayerDeathEvents {
     private PlayerDeathEvents() {}
 
-    public static void onDeath(ServerPlayerEntity player) {
-        ServerWorld world = player.getWorld();
-        VillageState.get(world).healGarrisonNear(world, player.getBlockPos(), OccupiedVillagesConfig.get().activationRange);
+    public static void onDeath(ServerPlayer player) {
+        ServerLevel world = player.level();
+        VillageState.get(world).healGarrisonNear(world, player.blockPosition(), OccupiedVillagesConfig.get().activationRange);
     }
 }
