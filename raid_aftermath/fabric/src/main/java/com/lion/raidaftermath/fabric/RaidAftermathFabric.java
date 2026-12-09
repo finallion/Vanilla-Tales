@@ -13,6 +13,6 @@ public class RaidAftermathFabric implements ModInitializer {
         RaidAftermath.init();
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 RaidAftermathCommand.register(dispatcher));
-        ServerTickEvents.END_WORLD_TICK.register(RaidAftermathTicker::onWorldTick);
+        ServerTickEvents.END_LEVEL_TICK.register(RaidAftermathTicker::onWorldTick);
     }
 }
