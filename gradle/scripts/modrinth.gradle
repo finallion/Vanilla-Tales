@@ -10,7 +10,7 @@ modrinth {
     versionNumber = "${project.version}-${project.name}"
     versionName = "${modMeta.mod_name} ${modMeta.version.split("\\+")[0]} (${loaderNames[project.name]}) ${rootProject.minecraft_version}"
     versionType = "release"
-    uploadFile = remapJar
+    uploadFile = shadowJar
     gameVersions = [rootProject.minecraft_version]
     loaders = project.name == "forge" ? ["forge", "neoforge"] : [project.name]
     detectLoaders = false
