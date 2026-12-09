@@ -20,15 +20,27 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ExplosionMixin {
     @Shadow @Final private World world;
 
-    /// A hostile mob, never a player, and never TNT.
+    /// Records only mob blasts and only blocks of the blast_rebuildable tag. TNT blasts record nothing.
     @Inject(method = "affectWorld", at = @At("HEAD"))
     private void raidaftermath$recordBeforeDestroy(boolean particles, CallbackInfo ci) {
-        if (!(this.world instanceof ServerWorld serverWorld)) return;
+        if (!(this.world instanceof ServerWorld serverWorld)) {
+            return;
+        }
+
         Explosion self = (Explosion) (Object) this;
-        if (!self.shouldDestroy()) return;
+
+        if (!self.shouldDestroy()) {
+            return;
+        }
+
         Entity source = self.getEntity();
-        if (source instanceof TntEntity || source instanceof TntMinecartEntity) return;
+
+        if (source instanceof TntEntity || source instanceof TntMinecartEntity) {
+            return;
+        }
+
         LivingEntity causingEntity = self.getCausingEntity();
+
         if (causingEntity != null && !(causingEntity instanceof PlayerEntity)) {
             DamageRecorder.recordExplosion(serverWorld, self.getAffectedBlocks());
         }

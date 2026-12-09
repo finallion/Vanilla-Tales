@@ -9,8 +9,7 @@ import net.minecraft.nbt.NbtOps;
 
 /// Upgrades vanilla-shaped NBT frozen inside our own PersistentState, which vanilla never datafixes on its own.
 public final class DataFix {
-    private DataFix() {
-    }
+    private DataFix() {}
 
     public static int currentVersion() {
         return SharedConstants.getGameVersion().getSaveVersion().getId();
@@ -18,7 +17,11 @@ public final class DataFix {
 
     public static NbtCompound update(DSL.TypeReference type, NbtCompound nbt, int fromVersion) {
         int to = currentVersion();
-        if (fromVersion >= to) return nbt;
+
+        if (fromVersion >= to) {
+            return nbt;
+        }
+
         return (NbtCompound) Schemas.getFixer().update(type, new Dynamic<>(NbtOps.INSTANCE, nbt), fromVersion, to).getValue();
     }
 }

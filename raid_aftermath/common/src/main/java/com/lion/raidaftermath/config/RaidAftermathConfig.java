@@ -16,7 +16,7 @@ public class RaidAftermathConfig {
     private static RaidAftermathConfig instance = new RaidAftermathConfig();
 
     public boolean payFromChests = false;
-    public int maxWorkersPerVillage = 3;
+    public int maxWorkersPerVillage = 5;
     public int workTicks = 60;
     public int abandonAfterDays = 3;
 
@@ -34,17 +34,23 @@ public class RaidAftermathConfig {
         try {
             if (Files.exists(file)) {
                 RaidAftermathConfig loaded = GSON.fromJson(Files.readString(file), RaidAftermathConfig.class);
-                if (loaded != null) instance = loaded;
+
+                if (loaded != null) {
+                    instance = loaded;
+                }
             }
         } catch (IOException | JsonSyntaxException e) {
             RaidAftermath.LOGGER.error("Could not read {}, using defaults", file, e);
             parseFailed = true;
         }
         instance.clamp();
-        if (!parseFailed) save();
+
+        if (!parseFailed) {
+            save();
+        }
     }
 
-    public static void save() {
+    private static void save() {
         try {
             Files.writeString(file(), GSON.toJson(instance));
         } catch (IOException | RuntimeException e) {
