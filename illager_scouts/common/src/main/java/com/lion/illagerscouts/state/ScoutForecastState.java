@@ -75,9 +75,11 @@ public final class ScoutForecastState extends PersistentState {
         NbtList list = nbt.getList("Forecasts", NbtElement.COMPOUND_TYPE);
         for (int i = 0; i < list.size(); i++) {
             NbtCompound entry = list.getCompound(i);
+
             if (!entry.contains("Bell") || !entry.contains("Due") || !entry.contains("ScoutUuid") || !entry.contains("Post")) {
                 continue;
             }
+
             UUID scoutUuid;
             try {
                 scoutUuid = NbtHelper.toUuid(entry.get("ScoutUuid"));
@@ -99,9 +101,11 @@ public final class ScoutForecastState extends PersistentState {
             entryNbt.putLong("Due", entry.getValue().dueTick());
             entryNbt.put("ScoutUuid", NbtHelper.fromUuid(entry.getValue().scoutUuid()));
             entryNbt.putLong("Post", entry.getValue().scoutPost());
+
             if (entry.getValue().mapTarget() != null) {
                 entryNbt.putLong("MapTarget", entry.getValue().mapTarget());
             }
+
             list.add(entryNbt);
         }
         nbt.put("Forecasts", list);

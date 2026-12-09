@@ -13,6 +13,7 @@ public abstract class RaiderEntityMixin {
     @Inject(method = "hasNoRaid", at = @At("HEAD"), cancellable = true)
     private void illagerScouts$excludeScoutFromPatrols(CallbackInfoReturnable<Boolean> cir) {
         RaiderEntity self = (RaiderEntity) (Object) this;
+
         if (self instanceof PillagerEntity pillager && ((ScoutData) pillager).illagerScouts$getBell() != null) {
             cir.setReturnValue(false);
         }
