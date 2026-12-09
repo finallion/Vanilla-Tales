@@ -21,14 +21,22 @@ public class CrewMember {
 
     void writeNbt(NbtCompound nbt) {
         nbt.putInt("Index", index);
-        if (entityUuid != null) nbt.putUuid("Uuid", entityUuid);
+
+        if (entityUuid != null) {
+            nbt.putUuid("Uuid", entityUuid);
+        }
+
         nbt.putLong("LastDeath", lastDeathTick);
         nbt.putLong("LastChunk", lastKnownChunk);
     }
 
     static CrewMember fromNbt(NbtCompound nbt) {
         CrewMember member = new CrewMember(nbt.getInt("Index"));
-        if (nbt.containsUuid("Uuid")) member.entityUuid = nbt.getUuid("Uuid");
+
+        if (nbt.containsUuid("Uuid")) {
+            member.entityUuid = nbt.getUuid("Uuid");
+        }
+
         member.lastDeathTick = nbt.contains("LastDeath") ? nbt.getLong("LastDeath") : NEVER_DIED;
         member.lastKnownChunk = nbt.contains("LastChunk") ? nbt.getLong("LastChunk") : 0L;
         return member;

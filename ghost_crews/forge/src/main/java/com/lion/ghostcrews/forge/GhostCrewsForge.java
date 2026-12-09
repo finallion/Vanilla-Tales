@@ -23,7 +23,10 @@ public class GhostCrewsForge {
             }
         });
         // LOWEST: a cancelled death (a revive mod) must never reach the crew-death handler.
-        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, (LivingDeathEvent event) ->
-                WreckManager.onCrewDeath(event.getEntity(), event.getSource()));
+        MinecraftForge.EVENT_BUS.addListener(
+                EventPriority.LOWEST,
+                (LivingDeathEvent event) ->
+                WreckManager.onCrewDeath(event.getEntity(), event.getSource())
+        );
     }
 }
