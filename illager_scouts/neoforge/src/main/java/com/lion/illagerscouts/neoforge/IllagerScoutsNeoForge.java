@@ -3,11 +3,11 @@ package com.lion.illagerscouts.neoforge;
 import com.lion.illagerscouts.IllagerScouts;
 import com.lion.illagerscouts.command.IllagerScoutsCommand;
 import com.lion.illagerscouts.village.ForecastService;
-import net.minecraft.server.world.ServerWorld;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.minecraft.server.level.ServerLevel;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.fml.common.Mod;
 
@@ -25,7 +25,7 @@ public class IllagerScoutsNeoForge {
     }
 
     private void onWorldTick(LevelTickEvent.Post event) {
-        if (event.getLevel() instanceof ServerWorld world) {
+        if (event.getLevel() instanceof ServerLevel world) {
             ForecastService.onEndWorldTick(world);
         }
     }
