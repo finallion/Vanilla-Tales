@@ -157,7 +157,9 @@ public final class VillageRecord {
         NbtList stashList = new NbtList();
         RegistryOps<NbtElement> ops = registries.getOps(NbtOps.INSTANCE);
         for (ItemStack stack : stash) {
-            if (!stack.isEmpty()) stashList.add(ItemStack.CODEC.encodeStart(ops, stack).getOrThrow());
+            if (!stack.isEmpty()) {
+                stashList.add(ItemStack.CODEC.encodeStart(ops, stack).getOrThrow());
+            }
         }
         nbt.put("Stash", stashList);
 
@@ -173,7 +175,9 @@ public final class VillageRecord {
         nbt.put("Houses", housesList);
 
         NbtList barredBedsList = new NbtList();
-        for (long pos : barredBeds) barredBedsList.add(NbtLong.of(pos));
+        for (long pos : barredBeds) {
+            barredBedsList.add(NbtLong.of(pos));
+        }
         nbt.put("BarredBeds", barredBedsList);
 
         NbtList unplacedList = new NbtList();
@@ -187,7 +191,12 @@ public final class VillageRecord {
         return nbt;
     }
 
-    public static VillageRecord fromNbt(long villageKey, NbtCompound nbt, RegistryWrapper.WrapperLookup registries, int fromVersion) {
+    public static VillageRecord fromNbt(
+            long villageKey,
+            NbtCompound nbt,
+            RegistryWrapper.WrapperLookup registries,
+            int fromVersion
+    ) {
         VillageRecord record = new VillageRecord();
         try {
             record.status = VillageStatus.valueOf(nbt.getString("Status", ""));
@@ -195,8 +204,15 @@ public final class VillageRecord {
             record.status = VillageStatus.OCCUPIED;
         }
         record.bellPos = BlockPos.fromLong(nbt.getLong("Bell", 0L));
-        if (nbt.contains("PerimeterMin")) record.perimeterMin = BlockPos.fromLong(nbt.getLong("PerimeterMin", 0L));
-        if (nbt.contains("PerimeterMax")) record.perimeterMax = BlockPos.fromLong(nbt.getLong("PerimeterMax", 0L));
+
+        if (nbt.contains("PerimeterMin")) {
+            record.perimeterMin = BlockPos.fromLong(nbt.getLong("PerimeterMin", 0L));
+        }
+
+        if (nbt.contains("PerimeterMax")) {
+            record.perimeterMax = BlockPos.fromLong(nbt.getLong("PerimeterMax", 0L));
+        }
+
         record.initialGarrison = nbt.getInt("InitialGarrison", 0);
         record.totalGarrisonSpawned = nbt.getInt("TotalGarrisonSpawned", record.initialGarrison);
         record.reinforcementDone = nbt.getBoolean("ReinforcementDone", false);
@@ -245,7 +261,10 @@ public final class VillageRecord {
                 BlockState lower = NbtHelper.toBlockState(blockLookup, lowerNbt);
                 BlockState upper = NbtHelper.toBlockState(blockLookup, upperNbt);
                 // An unresolved block id decodes to air; a door is never air, so this entry is unrecoverable.
-                if (lower.isAir() || upper.isAir()) continue;
+                if (lower.isAir() || upper.isAir()) {
+                    continue;
+                }
+
                 record.replacedDoors.add(new DoorRecord(pos, lower, upper));
             } catch (Exception e) {
                 OccupiedVillages.LOGGER.warn("Skipping malformed door record in village {}", villageKey, e);
@@ -259,7 +278,10 @@ public final class VillageRecord {
                 ItemStack stack = ItemStack.CODEC.parse(ops, fixed)
                         .resultOrPartial(error -> OccupiedVillages.LOGGER.warn("Stash item in village {}: {}", villageKey, error))
                         .orElse(ItemStack.EMPTY);
-                if (!stack.isEmpty()) record.stash.add(stack);
+
+                if (!stack.isEmpty()) {
+                    record.stash.add(stack);
+                }
             } catch (Exception e) {
                 OccupiedVillages.LOGGER.warn("Skipping malformed stash item in village {}", villageKey, e);
             }
@@ -279,10 +301,15 @@ public final class VillageRecord {
         }
 
         for (NbtElement element : nbt.getListOrEmpty("BarredBeds")) {
-            if (element instanceof NbtLong value) record.barredBeds.add(value.longValue());
+            if (element instanceof NbtLong value) {
+                record.barredBeds.add(value.longValue());
+            }
         }
         for (NbtElement element : nbt.getListOrEmpty("Unplaced")) {
-            if (!(element instanceof NbtCompound entry)) continue;
+            if (!(element instanceof NbtCompound entry)) {
+                continue;
+            }
+
             entry.get("Uuid", Uuids.INT_STREAM_CODEC).ifPresent(record.unplaced::add);
         }
 

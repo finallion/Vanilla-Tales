@@ -91,7 +91,10 @@ public abstract class RaiderEntityGarrisonMixin implements GarrisonMark {
 
     @Inject(method = "writeCustomData", at = @At("TAIL"))
     private void occupiedVillages$write(WriteView view, CallbackInfo ci) {
-        if (!this.occupiedVillages$garrison) return;
+        if (!this.occupiedVillages$garrison) {
+            return;
+        }
+
         view.putLong(VILLAGE_KEY, this.occupiedVillages$village);
         view.putLong(POST_KEY, this.occupiedVillages$post.asLong());
         view.putString(ROLE_KEY, this.occupiedVillages$role.name());
@@ -102,7 +105,11 @@ public abstract class RaiderEntityGarrisonMixin implements GarrisonMark {
     @Inject(method = "readCustomData", at = @At("TAIL"))
     private void occupiedVillages$read(ReadView view, CallbackInfo ci) {
         Optional<Long> village = view.getOptionalLong(VILLAGE_KEY);
-        if (village.isEmpty()) return;
+
+        if (village.isEmpty()) {
+            return;
+        }
+
         this.occupiedVillages$garrison = true;
         this.occupiedVillages$village = village.get();
         this.occupiedVillages$post = BlockPos.fromLong(view.getLong(POST_KEY, 0L));

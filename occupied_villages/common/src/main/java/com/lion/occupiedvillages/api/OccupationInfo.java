@@ -24,10 +24,17 @@ public final class OccupationInfo {
     public static List<Identifier> garrisonTypes(ServerWorld world, long villageKey) {
         List<Identifier> types = new ArrayList<>();
         VillageRecord record = VillageState.get(world).get(villageKey);
-        if (record == null || record.status != VillageStatus.OCCUPIED) return types;
+
+        if (record == null || record.status != VillageStatus.OCCUPIED) {
+            return types;
+        }
+
         for (VillageRecord.GarrisonMember member : record.garrison) {
             Entity entity = world.getEntity(member.uuid);
-            if (entity != null && entity.isAlive()) types.add(Registries.ENTITY_TYPE.getId(entity.getType()));
+
+            if (entity != null && entity.isAlive()) {
+                types.add(Registries.ENTITY_TYPE.getId(entity.getType()));
+            }
         }
         return types;
     }

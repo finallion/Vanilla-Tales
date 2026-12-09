@@ -16,15 +16,26 @@ public final class CaptiveHold {
 
     public static void hold(MobEntity captive) {
         EntityAttributeInstance speed = captive.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED);
-        if (speed == null || speed.getModifier(MODIFIER_ID) != null || speed.getModifier(UPGRADED_MODIFIER_ID) != null) return;
+
+        if (speed == null || speed.getModifier(MODIFIER_ID) != null || speed.getModifier(UPGRADED_MODIFIER_ID) != null) {
+            return;
+        }
+
         captive.getNavigation().stop();
-        speed.addPersistentModifier(new EntityAttributeModifier(MODIFIER_ID,
-            -1.0, EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        speed.addPersistentModifier(new EntityAttributeModifier(
+                MODIFIER_ID,
+                -1.0,
+                EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL
+        ));
     }
 
     public static void release(MobEntity captive) {
         EntityAttributeInstance speed = captive.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED);
-        if (speed == null) return;
+
+        if (speed == null) {
+            return;
+        }
+
         speed.removeModifier(MODIFIER_ID);
         speed.removeModifier(UPGRADED_MODIFIER_ID);
     }

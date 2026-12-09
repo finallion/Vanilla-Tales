@@ -45,9 +45,16 @@ public abstract class MobEntityCaptiveMixin implements CaptiveMark {
 
     @Override
     public void occupiedVillages$tryRelease(ServerWorld world) {
-        if (!this.occupiedVillages$captive) return;
+        if (!this.occupiedVillages$captive) {
+            return;
+        }
+
         VillageRecord record = VillageState.get(world).get(this.occupiedVillages$village);
-        if (record != null && record.status != VillageStatus.LIBERATED) return;
+
+        if (record != null && record.status != VillageStatus.LIBERATED) {
+            return;
+        }
+
         this.occupiedVillages$captive = false;
         ((MobEntity) (Object) this).setAiDisabled(false);
         CaptiveHold.release((MobEntity) (Object) this);
@@ -55,11 +62,16 @@ public abstract class MobEntityCaptiveMixin implements CaptiveMark {
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void occupiedVillages$releaseOnTick(CallbackInfo ci) {
-        if (!this.occupiedVillages$captive) return;
+        if (!this.occupiedVillages$captive) {
+            return;
+        }
+
         MobEntity self = (MobEntity) (Object) this;
+
         if (self.getWorld() instanceof ServerWorld world) {
             this.occupiedVillages$tryRelease(world);
         }
+
         if (this.occupiedVillages$captive) {
             // A captive with an attack-profession brain never fights its own garrison.
             self.getBrain().forget(MemoryModuleType.ATTACK_TARGET);
