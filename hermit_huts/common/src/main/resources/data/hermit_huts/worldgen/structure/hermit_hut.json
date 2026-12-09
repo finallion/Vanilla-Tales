@@ -1,0 +1,7 @@
+{
+  "type": "hermit_huts:hermit_hut",
+  "biomes": "#hermit_huts:has_structure/hermit_hut",
+  "step": "surface_structures",
+  "spawn_overrides": {},
+  "terrain_adaptation": "none"
+}

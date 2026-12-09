@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "com.lion.hermithuts.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "minVersion": "0.8",
+  "mixins": [
+    "VillagerEntityInvoker"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
