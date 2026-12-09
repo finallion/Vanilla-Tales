@@ -12,8 +12,7 @@ import java.util.Map;
 
 public class WreckState extends PersistentState {
     public static final String ID = "ghost_crews_wrecks";
-    private static final Type<WreckState> TYPE = new Type<>(WreckState::new,
-            (nbt, registries) -> fromNbt(nbt), null);
+    private static final Type<WreckState> TYPE = new Type<>(WreckState::new, (nbt, registries) -> fromNbt(nbt), null);
 
     private final Map<Long, WreckRecord> wrecks = new LinkedHashMap<>();
 
