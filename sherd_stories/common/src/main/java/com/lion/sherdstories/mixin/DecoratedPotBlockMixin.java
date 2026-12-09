@@ -28,13 +28,20 @@ public abstract class DecoratedPotBlockMixin {
 
     @Inject(method = "getDroppedStacks", at = @At("RETURN"))
     private void sherdstories$carryFinds(
-        BlockState state, LootContextParameterSet.Builder builder, CallbackInfoReturnable<List<ItemStack>> cir
+            BlockState state,
+            LootContextParameterSet.Builder builder,
+            CallbackInfoReturnable<List<ItemStack>> cir
     ) {
         BlockEntity blockEntity = builder.getOptional(LootContextParameters.BLOCK_ENTITY);
-        if (!(blockEntity instanceof DecoratedPotBlockEntity pot)) return;
+
+        if (!(blockEntity instanceof DecoratedPotBlockEntity pot)) {
+            return;
+        }
+
         NbtList finds = ((SherdFindsAccess) pot).sherdstories$getFinds();
 
         List<ItemStack> drops = cir.getReturnValue();
+
         if (drops.size() == 4 && !PotFinds.isAllEmpty(finds)) {
             sherdstories$tagShatteredSherds(drops, finds);
         } else if (drops.size() == 1 && drops.get(0).isOf(Items.DECORATED_POT)) {
@@ -46,6 +53,7 @@ public abstract class DecoratedPotBlockMixin {
     private static void sherdstories$tagShatteredSherds(List<ItemStack> drops, NbtList finds) {
         for (int i = 0; i < 4; i++) {
             NbtCompound find = finds.getCompound(i);
+
             if (SherdFind.isValid(find)) {
                 SherdFind.apply(drops.get(i), find);
             }
@@ -55,7 +63,11 @@ public abstract class DecoratedPotBlockMixin {
     @Unique
     private static void sherdstories$tagWholePot(ItemStack pot, NbtList finds) {
         NbtCompound blockEntityNbt = PotFinds.readBlockEntityNbt(pot);
-        if (blockEntityNbt == null) blockEntityNbt = new NbtCompound();
+
+        if (blockEntityNbt == null) {
+            blockEntityNbt = new NbtCompound();
+        }
+
         PotFinds.write(blockEntityNbt, finds);
         PotFinds.writeBlockEntityNbt(pot, blockEntityNbt);
         StoryDisplay.apply(pot);

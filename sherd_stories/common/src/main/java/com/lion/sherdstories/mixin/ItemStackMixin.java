@@ -23,16 +23,26 @@ public abstract class ItemStackMixin {
     @Inject(method = "onCraftByPlayer", at = @At("TAIL"))
     private void sherdstories$grantCompleteStory(World world, PlayerEntity player, int amount, CallbackInfo ci) {
         ItemStack self = (ItemStack) (Object) this;
+
         if (world.isClient() || !self.isOf(Items.DECORATED_POT) || !(player instanceof ServerPlayerEntity serverPlayer)) {
             return;
         }
+
         NbtCompound blockEntityNbt = PotFinds.readBlockEntityNbt(self);
         NbtList finds = PotFinds.read(blockEntityNbt);
-        if (!PotFinds.isComplete(finds)) return;
+
+        if (!PotFinds.isComplete(finds)) {
+            return;
+        }
 
         MinecraftServer server = serverPlayer.getServer();
-        if (server == null) return;
+
+        if (server == null) {
+            return;
+        }
+
         AdvancementEntry advancement = server.getAdvancementLoader().get(SherdStories.COMPLETE_STORY_ADVANCEMENT);
+
         if (advancement != null) {
             serverPlayer.getAdvancementTracker().grantCriterion(advancement, "crafted");
         }

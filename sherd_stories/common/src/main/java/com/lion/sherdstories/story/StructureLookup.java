@@ -4,6 +4,7 @@ import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.structure.StructurePiece;
+import net.minecraft.structure.StructurePieceType;
 import net.minecraft.structure.StructureStart;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockBox;
@@ -18,8 +19,8 @@ import java.util.Comparator;
 import java.util.List;
 
 public final class StructureLookup {
-    // Lets a position below a piece, like a desert pyramid's sand basement, still match.
-    private static final int VERTICAL_MARGIN = 16;
+    /// Vanilla builds the desert temple basement below the piece box.
+    private static final int DESERT_BASEMENT_DEPTH = 4;
 
     private StructureLookup() {}
 
@@ -36,16 +37,27 @@ public final class StructureLookup {
         List<Candidate> candidates = new ArrayList<>();
         for (Structure structure : accessor.getStructureReferences(pos).keySet()) {
             Identifier id = registry.getId(structure);
-            if (id == null) continue;
+
+            if (id == null) {
+                continue;
+            }
+
             for (StructureStart start : accessor.getStructureStarts(sectionPos, structure)) {
-                if (!start.hasChildren()) continue;
+                if (!start.hasChildren()) {
+                    continue;
+                }
+
                 boolean pieceHit = accessor.structureContains(pos, start);
+
                 if (pieceHit || belowAPiece(start, pos)) {
                     candidates.add(new Candidate(id, start, pieceHit));
                 }
             }
         }
-        if (candidates.isEmpty()) return null;
+
+        if (candidates.isEmpty()) {
+            return null;
+        }
 
         candidates.sort(
             Comparator.comparing((Candidate c) -> !c.pieceHit()).thenComparing(c -> c.id().toString())
@@ -56,15 +68,27 @@ public final class StructureLookup {
 
     private static boolean belowAPiece(StructureStart start, BlockPos pos) {
         for (StructurePiece piece : start.getChildren()) {
-            if (expand(piece.getBoundingBox()).contains(pos)) return true;
+            if (pieceBox(piece).contains(pos)) {
+                return true;
+            }
         }
         return false;
     }
 
-    private static BlockBox expand(BlockBox box) {
+    private static BlockBox pieceBox(StructurePiece piece) {
+        BlockBox box = piece.getBoundingBox();
+
+        if (piece.getType() != StructurePieceType.DESERT_TEMPLE) {
+            return box;
+        }
+
         return new BlockBox(
-            box.getMinX(), box.getMinY() - VERTICAL_MARGIN, box.getMinZ(),
-            box.getMaxX(), box.getMaxY(), box.getMaxZ()
+                box.getMinX(),
+                box.getMinY() - DESERT_BASEMENT_DEPTH,
+                box.getMinZ(),
+                box.getMaxX(),
+                box.getMaxY(),
+                box.getMaxZ()
         );
     }
 }
