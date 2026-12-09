@@ -31,13 +31,19 @@ public class SherdStoriesConfig {
         try {
             if (Files.exists(file)) {
                 SherdStoriesConfig loaded = GSON.fromJson(Files.readString(file), SherdStoriesConfig.class);
-                if (loaded != null) instance = loaded;
+
+                if (loaded != null) {
+                    instance = loaded;
+                }
             }
         } catch (IOException | JsonSyntaxException e) {
             SherdStories.LOGGER.error("Could not read {}, keeping defaults", file, e);
             parseFailed = true;
         }
-        if (!parseFailed) save();
+
+        if (!parseFailed) {
+            save();
+        }
     }
 
     public static void save() {

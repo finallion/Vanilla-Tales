@@ -22,13 +22,23 @@ public abstract class CraftingDecoratedPotRecipeMixin {
         at = @At("RETURN")
     )
     private void sherdstories$applyStory(
-        CraftingRecipeInput input, RegistryWrapper.WrapperLookup wrapperLookup, CallbackInfoReturnable<ItemStack> cir
+            CraftingRecipeInput input,
+            RegistryWrapper.WrapperLookup wrapperLookup,
+            CallbackInfoReturnable<ItemStack> cir
     ) {
         ItemStack pot = cir.getReturnValue();
-        NbtList finds = PotFinds.fromIngredients(input.getStackInSlot(1), input.getStackInSlot(3),
-                input.getStackInSlot(5), input.getStackInSlot(7));
+        NbtList finds = PotFinds.fromIngredients(
+                input.getStackInSlot(1),
+                input.getStackInSlot(3),
+                input.getStackInSlot(5),
+                input.getStackInSlot(7)
+        );
         NbtCompound blockEntityNbt = PotFinds.readBlockEntityNbt(pot);
-        if (blockEntityNbt == null) blockEntityNbt = new NbtCompound();
+
+        if (blockEntityNbt == null) {
+            blockEntityNbt = new NbtCompound();
+        }
+
         PotFinds.write(blockEntityNbt, finds);
         PotFinds.writeBlockEntityNbt(pot, blockEntityNbt);
         StoryDisplay.apply(pot);

@@ -17,23 +17,32 @@ public final class DecoratedPotInteraction {
     private DecoratedPotInteraction() {}
 
     public static ActionResult onUse(PlayerEntity player, World world, Hand hand, BlockHitResult hitResult) {
-        if (world.isClient() || !SherdStoriesConfig.get().chatOnUse) return ActionResult.PASS;
+        if (world.isClient() || !SherdStoriesConfig.get().chatOnUse) {
+            return ActionResult.PASS;
+        }
+
         if (player.isSpectator() || hand != Hand.MAIN_HAND || !player.getMainHandStack().isEmpty()
                 || player.shouldCancelInteraction()) {
             return ActionResult.PASS;
         }
-        if (!(player instanceof ServerPlayerEntity serverPlayer)) return ActionResult.PASS;
+
+        if (!(player instanceof ServerPlayerEntity serverPlayer)) {
+            return ActionResult.PASS;
+        }
 
         BlockPos pos = hitResult.getBlockPos();
+
         if (!(world.getBlockState(pos).getBlock() instanceof DecoratedPotBlock) || !PotChatCooldown.ready(serverPlayer)) {
             return ActionResult.PASS;
         }
 
         BlockEntity blockEntity = world.getBlockEntity(pos);
+
         if (blockEntity instanceof DecoratedPotBlockEntity pot && PotChat.sendStory(serverPlayer, pot)) {
             PotChatCooldown.markUsed(serverPlayer);
             return ActionResult.SUCCESS;
         }
+
         return ActionResult.PASS;
     }
 }

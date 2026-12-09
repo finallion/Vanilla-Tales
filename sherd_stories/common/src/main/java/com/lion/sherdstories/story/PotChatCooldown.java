@@ -15,7 +15,11 @@ public final class PotChatCooldown {
 
     public static boolean ready(ServerPlayerEntity player) {
         Long last = lastUse.get(player.getUuid());
-        if (last == null) return true;
+
+        if (last == null) {
+            return true;
+        }
+
         long delta = player.getWorld().getTime() - last;
         return delta < 0 || delta >= COOLDOWN_TICKS;
     }

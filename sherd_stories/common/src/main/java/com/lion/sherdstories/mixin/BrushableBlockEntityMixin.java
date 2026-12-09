@@ -19,7 +19,11 @@ public abstract class BrushableBlockEntityMixin {
     private void sherdstories$tagFind(ServerWorld world, LivingEntity brusher, ItemStack brush, CallbackInfo ci) {
         BrushableBlockEntity self = (BrushableBlockEntity) (Object) this;
         ItemStack item = self.getItem();
-        if (item.isEmpty() || !item.isIn(ItemTags.DECORATED_POT_SHERDS) || SherdFind.read(item) != null) return;
+
+        if (item.isEmpty() || !item.isIn(ItemTags.DECORATED_POT_SHERDS) || SherdFind.read(item) != null) {
+            return;
+        }
+
         SherdFind.tag(item, world, self.getPos());
     }
 }

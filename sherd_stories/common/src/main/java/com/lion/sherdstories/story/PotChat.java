@@ -24,17 +24,29 @@ public final class PotChat {
         Text title = StoryTitle.build(pot.getSherds());
 
         List<Text> lines = new ArrayList<>();
-        if (title != null) lines.add(title);
+
+        if (title != null) {
+            lines.add(title);
+        }
 
         Identifier dimension = player.getWorld().getRegistryKey().getValue();
         for (int i = 0; i < finds.size(); i++) {
             NbtCompound find = finds.getCompoundOrEmpty(i);
-            if (!SherdFind.isValid(find) || !SherdFind.inDimension(find, dimension)) continue;
+
+            if (!SherdFind.isValid(find) || !SherdFind.inDimension(find, dimension)) {
+                continue;
+            }
+
             lines.add(findLine(player, find));
         }
 
-        if (lines.isEmpty()) return false;
-        for (Text line : lines) player.sendMessage(line, false);
+        if (lines.isEmpty()) {
+            return false;
+        }
+
+        for (Text line : lines) {
+            player.sendMessage(line, false);
+        }
         return true;
     }
 
