@@ -1,5 +1,7 @@
 package com.lion.zombiesieges.command;
 
+import net.minecraft.command.permission.Permission;
+import net.minecraft.command.permission.PermissionLevel;
 import com.lion.zombiesieges.siege.SiegeManager;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
@@ -16,7 +18,7 @@ public final class ZombieSiegesCommand {
 
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
         dispatcher.register(CommandManager.literal("zombiesieges")
-                .requires(source -> source.hasPermissionLevel(2))
+                .requires(source -> source.getPermissions().hasPermission(new Permission.Level(PermissionLevel.GAMEMASTERS)))
                 .then(CommandManager.literal("start").executes(ZombieSiegesCommand::start))
                 .then(CommandManager.literal("stop").executes(ZombieSiegesCommand::stop)));
     }
@@ -25,20 +27,25 @@ public final class ZombieSiegesCommand {
         ServerCommandSource source = context.getSource();
         ServerPlayerEntity player = source.getPlayerOrThrow();
         ServerWorld overworld = source.getServer().getOverworld();
-        if (player.getWorld() != overworld) {
+
+        if (player.getEntityWorld() != overworld) {
             source.sendError(Text.literal("Zombie sieges only happen in the Overworld."));
             return 0;
         }
+
         if (overworld.isDay()) {
             source.sendError(Text.literal("Zombie sieges only happen at night."));
             return 0;
         }
+
         BlockPos anchor = player.getBlockPos();
         BlockPos origin = SiegeManager.findOrigin(overworld, anchor);
+
         if (origin == null) {
             source.sendError(Text.literal("No spawn point found near this village."));
             return 0;
         }
+
         BlockPos center = SiegeManager.findCenter(overworld, anchor);
         SiegeManager.get(overworld).startSiege(overworld, center, origin);
         source.sendFeedback(() -> Text.literal("Zombie siege started."), true);
