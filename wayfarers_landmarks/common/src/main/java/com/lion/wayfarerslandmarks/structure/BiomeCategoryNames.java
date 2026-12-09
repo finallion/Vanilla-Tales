@@ -1,9 +1,8 @@
 package com.lion.wayfarerslandmarks.structure;
 
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-
 import java.util.Map;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 public final class BiomeCategoryNames {
     private static final Map<String, String> FALLBACKS = Map.ofEntries(
@@ -20,6 +19,11 @@ public final class BiomeCategoryNames {
             Map.entry("forest", "Forest"),
             Map.entry("mountains", "Mountains"),
             Map.entry("hills", "Hills"),
+            Map.entry("mushroom", "Mushroom Fields"),
+            Map.entry("snowy", "Snowy Lands"),
+            Map.entry("desert", "Desert"),
+            Map.entry("swamp", "Swamp"),
+            Map.entry("cherry", "Cherry Grove"),
             Map.entry("unknown", "Unknown")
     );
 
@@ -30,9 +34,13 @@ public final class BiomeCategoryNames {
         return FALLBACKS.getOrDefault(slug, slug);
     }
 
-    public static MutableText titleFor(String slug) {
+    public static MutableComponent titleFor(String slug) {
         String fallback = FALLBACKS.get(slug);
-        if (fallback == null) return Text.literal(slug);
-        return Text.translatableWithFallback("wayfarers_landmarks.biome_category." + slug, fallback);
+
+        if (fallback == null) {
+            return Component.literal(slug);
+        }
+
+        return Component.translatableWithFallback("wayfarers_landmarks.biome_category." + slug, fallback);
     }
 }

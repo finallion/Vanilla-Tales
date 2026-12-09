@@ -13,9 +13,9 @@ public class WayfarersLandmarksFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         WayfarersLandmarks.init();
-        PayloadTypeRegistry.playS2C().register(LandmarkPayload.ID, LandmarkPayload.CODEC);
-        ServerTickEvents.END_WORLD_TICK.register(LandmarkManager::tick);
+        PayloadTypeRegistry.clientboundPlay().register(LandmarkPayload.ID, LandmarkPayload.CODEC);
+        ServerTickEvents.END_LEVEL_TICK.register(LandmarkManager::tick);
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> LandmarkManager.clearPin(newPlayer));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> LandmarkManager.forgetPlayer(handler.player.getUuid()));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> LandmarkManager.forgetPlayer(handler.player.getUUID()));
     }
 }

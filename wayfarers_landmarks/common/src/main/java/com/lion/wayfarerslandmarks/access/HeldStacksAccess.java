@@ -1,8 +1,8 @@
 package com.lion.wayfarerslandmarks.access;
 
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.collection.DefaultedList;
+import net.minecraft.core.NonNullList;
+import net.minecraft.world.item.ItemStack;
 
 public interface HeldStacksAccess {
-    DefaultedList<ItemStack> wayfarersLandmarks$getInvStackList();
+    NonNullList<ItemStack> wayfarersLandmarks$getInvStackList();
 }

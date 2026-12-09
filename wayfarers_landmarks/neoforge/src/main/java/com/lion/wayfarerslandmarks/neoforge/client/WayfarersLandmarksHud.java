@@ -5,7 +5,7 @@ import com.lion.wayfarerslandmarks.client.FadingItemDrawer;
 import com.lion.wayfarerslandmarks.client.LandmarkHudRenderer;
 import com.lion.wayfarerslandmarks.config.HudConfig;
 import com.lion.wayfarerslandmarks.hud.HudState;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
@@ -24,8 +24,10 @@ public final class WayfarersLandmarksHud {
     }
 
     private static void onRegisterLayers(RegisterGuiLayersEvent event) {
-        event.registerAboveAll(Identifier.of(WayfarersLandmarks.MOD_ID, "title"),
-                (context, tickCounter) -> LandmarkHudRenderer.render(context));
+        event.registerAboveAll(
+                Identifier.fromNamespaceAndPath(WayfarersLandmarks.MOD_ID, "title"),
+                (context, tickCounter) -> LandmarkHudRenderer.render(context)
+        );
     }
 
     private static void onRegisterPictureInPictureRenderers(RegisterPictureInPictureRenderersEvent event) {
