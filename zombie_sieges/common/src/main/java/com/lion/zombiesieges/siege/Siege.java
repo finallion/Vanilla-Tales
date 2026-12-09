@@ -36,14 +36,17 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.structure.StructureStart;
 import net.minecraft.text.Text;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.Heightmap;
 
 import java.util.ArrayList;
@@ -68,7 +71,7 @@ final class Siege {
     private static final int FIREWORK_INTERVAL_TICKS = 15;
     private static final byte[] FIREWORK_SHAPES = {0, 1, 2, 4};
     private static final DyeColor[] VILLAGE_FIREWORK_COLORS =
-            {DyeColor.YELLOW, DyeColor.ORANGE, DyeColor.WHITE, DyeColor.BROWN, DyeColor.LIGHT_GRAY};
+            {DyeColor.YELLOW, DyeColor.ORANGE, DyeColor.WHITE, DyeColor.BLUE, DyeColor.GREEN};
 
     private final BlockPos center;
     private final BlockPos origin;
@@ -82,11 +85,14 @@ final class Siege {
     private long waveSpawnFinishedTick = -1;
     private int victoryFireworksRemaining = -1;
     private int victoryFireworksCooldown;
+    private boolean anyZombieSpawned;
     private final List<TrackedZombie> zombies = new ArrayList<>();
     private final Set<UUID> participants = new LinkedHashSet<>();
     private Set<UUID> strandedOnStop = Set.of();
 
     private ServerBossBar bossBar;
+    private BlockBox villageBox;
+    private boolean villageBoxResolved;
 
     private Siege(BlockPos center, BlockPos origin, int wavesTotal, int zombiesPerWaveTotal, long startTick) {
         this.center = center;
@@ -118,15 +124,23 @@ final class Siege {
         if (victoryFireworksRemaining >= 0) {
             return tickVictoryFireworks(world, config);
         }
+
         if (spawnedTotal >= totalZombies && alive == 0) {
+            if (!anyZombieSpawned) {
+                strandedOnStop = forceStop(world);
+                return true;
+            }
+
             victoryFireworksRemaining = FIREWORK_MIN_COUNT + world.random.nextInt(FIREWORK_MAX_COUNT - FIREWORK_MIN_COUNT + 1);
             victoryFireworksCooldown = 0;
             return false;
         }
+
         if (currentTick - startTick >= TIMEOUT_TICKS) {
             strandedOnStop = forceStop(world);
             return true;
         }
+
         return false;
     }
 
@@ -137,10 +151,12 @@ final class Siege {
             cleanupBossBar();
             return true;
         }
+
         if (victoryFireworksCooldown > 0) {
             victoryFireworksCooldown--;
             return false;
         }
+
         launchVictoryFirework(world);
         victoryFireworksRemaining--;
         victoryFireworksCooldown = FIREWORK_INTERVAL_TICKS;
@@ -151,8 +167,13 @@ final class Siege {
         BlockPos launchPos = center.up();
         ItemStack stack = new ItemStack(Items.FIREWORK_ROCKET);
         stack.set(DataComponentTypes.FIREWORKS, new FireworksComponent(1, List.of(randomExplosion(world))));
-        FireworkRocketEntity rocket = new FireworkRocketEntity(world,
-                launchPos.getX() + 0.5, launchPos.getY(), launchPos.getZ() + 0.5, stack);
+        FireworkRocketEntity rocket = new FireworkRocketEntity(
+                world,
+                launchPos.getX() + 0.5,
+                launchPos.getY(),
+                launchPos.getZ() + 0.5,
+                stack
+        );
         world.spawnEntity(rocket);
     }
 
@@ -189,9 +210,13 @@ final class Siege {
         while (iterator.hasNext()) {
             TrackedZombie zombie = iterator.next();
             Entity entity = world.getEntity(zombie.id);
+
             if (entity != null) {
                 zombie.lastPos = entity.getBlockPos();
-                if (!entity.isAlive()) iterator.remove();
+
+                if (!entity.isAlive()) {
+                    iterator.remove();
+                }
             } else if (world.isChunkLoaded(ChunkPos.toLong(zombie.lastPos))) {
                 iterator.remove();
             }
@@ -205,20 +230,34 @@ final class Siege {
     private int countAliveInWave(int wave) {
         int count = 0;
         for (TrackedZombie zombie : zombies) {
-            if (zombie.wave == wave) count++;
+            if (zombie.wave == wave) {
+                count++;
+            }
         }
         return count;
     }
 
     private void trySpawn(ServerWorld world, ZombieSiegesConfig config) {
-        if (spawnedInWave >= zombiesPerWaveTotal) return;
+        if (spawnedInWave >= zombiesPerWaveTotal) {
+            return;
+        }
+
         if (spawnCooldown > 0) {
             spawnCooldown--;
             return;
         }
+
         spawnCooldown = SPAWN_INTERVAL_TICKS;
         Vec3d spawnPos = findSpawnVector(world, origin);
-        if (spawnPos == null) return;
+
+        if (spawnPos == null) {
+            if (world.getDifficulty() != Difficulty.PEACEFUL && isChunkReady(world, origin.getX(), origin.getZ())) {
+                countSpawnAttempt(world);
+            }
+
+            return;
+        }
+
         BlockPos spawnBlockPos = BlockPos.ofFloored(spawnPos);
         ZombieEntity zombie = new ZombieEntity(world);
         zombie.refreshPositionAndAngles(spawnPos.x, spawnPos.y, spawnPos.z, world.random.nextFloat() * 360.0F, 0.0F);
@@ -227,7 +266,13 @@ final class Siege {
         zombie.setPersistent();
         world.spawnEntityAndPassengers(zombie);
         zombies.add(new TrackedZombie(zombie.getUuid(), waveIndex, zombie.getBlockPos()));
+        anyZombieSpawned = true;
+        countSpawnAttempt(world);
+    }
+
+    private void countSpawnAttempt(ServerWorld world) {
         spawnedInWave++;
+
         if (spawnedInWave >= zombiesPerWaveTotal) {
             waveSpawnFinishedTick = world.getTime();
         }
@@ -241,9 +286,14 @@ final class Siege {
         for (int i = 0; i < SPAWN_ATTEMPTS; i++) {
             int x = pos.getX() + world.random.nextInt(2 * SPAWN_SEARCH_RADIUS) - SPAWN_SEARCH_RADIUS;
             int z = pos.getZ() + world.random.nextInt(2 * SPAWN_SEARCH_RADIUS) - SPAWN_SEARCH_RADIUS;
-            if (!isChunkReady(world, x, z)) continue;
+
+            if (!isChunkReady(world, x, z)) {
+                continue;
+            }
+
             int y = world.getTopY(Heightmap.Type.WORLD_SURFACE, x, z);
             BlockPos candidate = new BlockPos(x, y, z);
+
             if (world.isNearOccupiedPointOfInterest(candidate)
                     && HostileEntity.canSpawnInDark(EntityType.ZOMBIE, world, SpawnReason.EVENT, candidate, world.random)) {
                 return Vec3d.ofBottomCenter(candidate);
@@ -254,14 +304,23 @@ final class Siege {
 
     private static boolean isChunkReady(ServerWorld world, int blockX, int blockZ) {
         return world.getChunkManager().getWorldChunk(
-                ChunkSectionPos.getSectionCoord(blockX), ChunkSectionPos.getSectionCoord(blockZ)) != null;
+                ChunkSectionPos.getSectionCoord(blockX),
+                ChunkSectionPos.getSectionCoord(blockZ)
+        ) != null;
     }
 
     private void marchIfDue(ServerWorld world, long currentTick) {
-        if (currentTick % MARCH_INTERVAL_TICKS != 0) return;
-        if (!isBellAtCenter(world)) return;
+        if (currentTick % MARCH_INTERVAL_TICKS != 0) {
+            return;
+        }
+
+        if (!isBellAtCenter(world)) {
+            return;
+        }
+
         for (TrackedZombie zombie : zombies) {
             Entity entity = world.getEntity(zombie.id);
+
             if (entity instanceof MobEntity mob && mob.getTarget() == null) {
                 mob.getNavigation().startMovingTo(center.getX() + 0.5, center.getY(), center.getZ() + 0.5, 1.0);
             }
@@ -269,13 +328,23 @@ final class Siege {
     }
 
     private void maybeAdvanceWave(ServerWorld world, ZombieSiegesConfig config, long currentTick) {
-        if (spawnedInWave < zombiesPerWaveTotal) return;
-        if (waveIndex + 1 >= wavesTotal) return;
+        if (spawnedInWave < zombiesPerWaveTotal) {
+            return;
+        }
+
+        if (waveIndex + 1 >= wavesTotal) {
+            return;
+        }
+
         int aliveInWave = countAliveInWave(waveIndex);
         boolean thinnedOut = aliveInWave <= zombiesPerWaveTotal * config.nextWaveThreshold;
         boolean timedOut = waveSpawnFinishedTick >= 0
                 && currentTick - waveSpawnFinishedTick >= config.nextWaveDelaySeconds * 20L;
-        if (!thinnedOut && !timedOut) return;
+
+        if (!thinnedOut && !timedOut) {
+            return;
+        }
+
         waveIndex++;
         spawnedInWave = 0;
         spawnCooldown = 0;
@@ -284,11 +353,15 @@ final class Siege {
     }
 
     private void ringBell(ServerWorld world, ZombieSiegesConfig config) {
-        if (!config.ringBell) return;
+        if (!config.ringBell) {
+            return;
+        }
+
         if (isBellAtCenter(world)) {
             ((BellBlock) world.getBlockState(center).getBlock()).ring(null, world, center, null);
             return;
         }
+
         world.playSound(null, center, SoundEvents.BLOCK_BELL_USE, SoundCategory.BLOCKS, 2.0F, 1.0F);
     }
 
@@ -298,26 +371,61 @@ final class Siege {
     }
 
     private void updateBossBarAudience(ServerWorld world, ZombieSiegesConfig config, long currentTick) {
-        if (currentTick % BOSS_BAR_REFRESH_TICKS != 0) return;
+        if (currentTick % BOSS_BAR_REFRESH_TICKS != 0) {
+            return;
+        }
+
         if (config.bossBar && bossBar == null) {
             bossBar = new ServerBossBar(waveTitle(), BossBar.Color.RED, BossBar.Style.NOTCHED_10);
         }
+
+        BlockBox area = findVillageBox(world);
         Set<UUID> inRange = new HashSet<>();
         for (ServerPlayerEntity player : world.getPlayers()) {
-            if (!player.isAlive() || !player.getBlockPos().isWithinDistance(center, BOSS_BAR_RADIUS)) continue;
+            if (!player.isAlive() || !isInSiegeArea(player.getBlockPos(), area)) {
+                continue;
+            }
+
             inRange.add(player.getUuid());
             participants.add(player.getUuid());
-            if (bossBar != null) bossBar.addPlayer(player);
+
+            if (bossBar != null) {
+                bossBar.addPlayer(player);
+            }
         }
+
         if (bossBar != null) {
             for (ServerPlayerEntity viewer : List.copyOf(bossBar.getPlayers())) {
-                if (!inRange.contains(viewer.getUuid())) bossBar.removePlayer(viewer);
+                if (!inRange.contains(viewer.getUuid())) {
+                    bossBar.removePlayer(viewer);
+                }
             }
         }
     }
 
+    private BlockBox findVillageBox(ServerWorld world) {
+        if (!villageBoxResolved && isChunkReady(world, center.getX(), center.getZ())) {
+            StructureStart village = SiegeManager.findVillage(world, center);
+            villageBox = village != null ? village.getBoundingBox() : null;
+            villageBoxResolved = true;
+        }
+        return villageBox;
+    }
+
+    private boolean isInSiegeArea(BlockPos pos, BlockBox box) {
+        if (box == null) {
+            return pos.isWithinDistance(center, BOSS_BAR_RADIUS);
+        }
+
+        return pos.getX() >= box.getMinX() && pos.getX() <= box.getMaxX()
+                && pos.getZ() >= box.getMinZ() && pos.getZ() <= box.getMaxZ();
+    }
+
     private void updateBossBarProgress(int alive, long spawnedTotal, long totalZombies) {
-        if (bossBar == null) return;
+        if (bossBar == null) {
+            return;
+        }
+
         bossBar.setName(waveTitle());
         long notYetSpawned = Math.max(0, totalZombies - spawnedTotal);
         float progress = totalZombies <= 0 ? 0.0F
@@ -327,8 +435,12 @@ final class Siege {
 
     private Text waveTitle() {
         int shown = Math.min(waveIndex + 1, wavesTotal);
-        return Text.translatableWithFallback("zombie_sieges.bossbar.siege",
-                "Zombie Siege: wave %s/%s", shown, wavesTotal);
+        return Text.translatableWithFallback(
+                "zombie_sieges.bossbar.siege",
+                "Zombie Siege: wave %s/%s",
+                shown,
+                wavesTotal
+        );
     }
 
     private void cleanupBossBar() {
@@ -346,15 +458,23 @@ final class Siege {
                 .build(LootContextTypes.CHEST);
         BlockPos dropPos = center.up();
         for (ServerPlayerEntity player : List.copyOf(world.getPlayers())) {
-            if (!participants.contains(player.getUuid())) continue;
+            if (!participants.contains(player.getUuid())) {
+                continue;
+            }
+
             for (int roll = 0; roll < wavesTotal; roll++) {
                 for (ItemStack stack : table.generateLoot(params)) {
                     Block.dropStack(world, dropPos, stack);
                 }
             }
             ExperienceOrbEntity.spawn(world, Vec3d.ofCenter(dropPos), config.xpPerPlayer);
-            player.sendMessage(Text.translatableWithFallback("zombie_sieges.message.siege_won",
-                    "The village held. The siege is over."), false);
+            player.sendMessage(
+                    Text.translatableWithFallback(
+                            "zombie_sieges.message.siege_won",
+                            "The village held. The siege is over."
+                    ),
+                    false
+            );
             Advancements.grant(player, "hold_the_line");
         }
     }
@@ -364,6 +484,7 @@ final class Siege {
         Set<UUID> unresolved = new LinkedHashSet<>();
         for (TrackedZombie zombie : zombies) {
             Entity entity = world.getEntity(zombie.id);
+
             if (entity instanceof MobEntity mob) {
                 ((MobEntityAccessor) mob).zombiesieges$setPersistent(false);
             } else {
@@ -385,6 +506,7 @@ final class Siege {
         nbt.putLong("WaveSpawnFinishedTick", waveSpawnFinishedTick);
         nbt.putInt("VictoryFireworksRemaining", victoryFireworksRemaining);
         nbt.putInt("VictoryFireworksCooldown", victoryFireworksCooldown);
+        nbt.putBoolean("AnyZombieSpawned", anyZombieSpawned);
         NbtList zombieList = new NbtList();
         for (TrackedZombie zombie : zombies) {
             NbtCompound entry = blockPosToNbt(zombie.lastPos);
@@ -419,13 +541,24 @@ final class Siege {
         NbtList zombieList = nbt.getList("Zombies", NbtElement.COMPOUND_TYPE);
         for (int i = 0; i < zombieList.size(); i++) {
             NbtCompound entry = zombieList.getCompound(i);
-            if (!entry.containsUuid("Id")) continue;
+
+            if (!entry.containsUuid("Id")) {
+                continue;
+            }
+
             siege.zombies.add(new TrackedZombie(entry.getUuid("Id"), entry.getInt("Wave"), blockPosFromNbt(entry)));
         }
+        siege.anyZombieSpawned = nbt.contains("AnyZombieSpawned")
+                ? nbt.getBoolean("AnyZombieSpawned")
+                : siege.waveIndex > 0 || siege.spawnedInWave > 0 || !siege.zombies.isEmpty();
         NbtList participantList = nbt.getList("Participants", NbtElement.COMPOUND_TYPE);
         for (int i = 0; i < participantList.size(); i++) {
             NbtCompound entry = participantList.getCompound(i);
-            if (!entry.containsUuid("Id")) continue;
+
+            if (!entry.containsUuid("Id")) {
+                continue;
+            }
+
             siege.participants.add(entry.getUuid("Id"));
         }
         return siege;

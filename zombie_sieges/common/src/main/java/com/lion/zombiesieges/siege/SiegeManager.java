@@ -7,13 +7,20 @@ import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
+import net.minecraft.registry.Registry;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.registry.tag.StructureTags;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.structure.StructureStart;
+import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkSectionPos;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.PersistentState;
 import net.minecraft.world.World;
+import net.minecraft.world.gen.structure.Structure;
+import net.minecraft.world.poi.PointOfInterest;
 import net.minecraft.world.poi.PointOfInterestStorage;
 import net.minecraft.world.poi.PointOfInterestTypes;
 
@@ -30,7 +37,6 @@ public final class SiegeManager extends PersistentState {
     public static final String ID = "zombie_sieges";
     private static final PersistentState.Type<SiegeManager> TYPE =
             new PersistentState.Type<>(SiegeManager::new, SiegeManager::fromNbt, null);
-    private static final int[] CENTER_SEARCH_RADII = {128, 64};
     private static final int ORIGIN_DISTANCE = 32;
     private static final int ORIGIN_ATTEMPTS = 10;
 
@@ -55,23 +61,41 @@ public final class SiegeManager extends PersistentState {
             strandedZombies.addAll(siege.forceStop(overworld));
         }
         sieges.clear();
-        if (stopped > 0) markDirty();
+
+        if (stopped > 0) {
+            markDirty();
+        }
+
         return stopped;
     }
 
     /// Runs only in the overworld and only when world time advanced.
     public static void onWorldTick(ServerWorld world) {
-        if (world.getRegistryKey() != World.OVERWORLD) return;
+        if (world.getRegistryKey() != World.OVERWORLD) {
+            return;
+        }
+
         long time = world.getTime();
         Long last = lastTickTime.put(world, time);
-        if (last != null && last == time) return;
+
+        if (last != null && last == time) {
+            return;
+        }
+
         tickOverworld(world);
     }
 
     private static void tickOverworld(ServerWorld overworld) {
         SiegeManager manager = overworld.getPersistentStateManager().get(TYPE, ID);
-        if (manager == null) return;
-        if (manager.sieges.isEmpty() && manager.strandedZombies.isEmpty()) return;
+
+        if (manager == null) {
+            return;
+        }
+
+        if (manager.sieges.isEmpty() && manager.strandedZombies.isEmpty()) {
+            return;
+        }
+
         manager.tick(overworld);
     }
 
@@ -81,52 +105,97 @@ public final class SiegeManager extends PersistentState {
             markDirty();
             List<Siege> finished = new ArrayList<>();
             for (Siege siege : List.copyOf(sieges)) {
-                if (siege.tick(overworld, config)) finished.add(siege);
+                if (siege.tick(overworld, config)) {
+                    finished.add(siege);
+                }
             }
-            for (Siege siege : finished) strandedZombies.addAll(siege.collectStranded());
+            for (Siege siege : finished) {
+                strandedZombies.addAll(siege.collectStranded());
+            }
             sieges.removeAll(finished);
         }
+
         clearStrandedPersistence(overworld);
     }
 
     /// A stranded zombie's siege is gone; drop its persistence once its chunk loads again.
     private void clearStrandedPersistence(ServerWorld overworld) {
-        if (strandedZombies.isEmpty()) return;
+        if (strandedZombies.isEmpty()) {
+            return;
+        }
+
         boolean changed = false;
         Iterator<UUID> iterator = strandedZombies.iterator();
         while (iterator.hasNext()) {
             Entity entity = overworld.getEntity(iterator.next());
+
             if (entity instanceof MobEntity mob) {
                 ((MobEntityAccessor) mob).zombiesieges$setPersistent(false);
                 iterator.remove();
                 changed = true;
             }
         }
-        if (changed) markDirty();
-    }
 
-    public static BlockPos findCenter(ServerWorld overworld, BlockPos anchor) {
-        for (int radius : CENTER_SEARCH_RADII) {
-            if (!allChunksLoaded(overworld, anchor, radius)) continue;
-            return overworld.getPointOfInterestStorage()
-                    .getNearestPosition(entry -> entry.matchesKey(PointOfInterestTypes.MEETING), anchor,
-                            radius, PointOfInterestStorage.OccupationStatus.ANY)
-                    .orElse(anchor);
+        if (changed) {
+            markDirty();
         }
-        return anchor;
     }
 
-    /// Matches the chunk ring PointOfInterestStorage#getInSquare scans around the centre chunk.
-    private static boolean allChunksLoaded(ServerWorld world, BlockPos center, int radius) {
-        int centerChunkX = ChunkSectionPos.getSectionCoord(center.getX());
-        int centerChunkZ = ChunkSectionPos.getSectionCoord(center.getZ());
-        int ringRadius = Math.floorDiv(radius, 16) + 1;
-        for (int x = centerChunkX - ringRadius; x <= centerChunkX + ringRadius; x++) {
-            for (int z = centerChunkZ - ringRadius; z <= centerChunkZ + ringRadius; z++) {
-                if (!world.isChunkLoaded(x, z)) return false;
+    /// Returns the nearest bell of the anchor's village, or the anchor when there is none.
+    public static BlockPos findCenter(ServerWorld overworld, BlockPos anchor) {
+        StructureStart village = findVillage(overworld, anchor);
+
+        if (village == null) {
+            return anchor;
+        }
+
+        BlockBox box = village.getBoundingBox();
+        BlockPos nearest = anchor;
+        double nearestSq = Double.MAX_VALUE;
+        for (int chunkX = box.getMinX() >> 4; chunkX <= box.getMaxX() >> 4; chunkX++) {
+            for (int chunkZ = box.getMinZ() >> 4; chunkZ <= box.getMaxZ() >> 4; chunkZ++) {
+                if (overworld.getChunkManager().getWorldChunk(chunkX, chunkZ) == null) {
+                    continue;
+                }
+
+                for (PointOfInterest poi : (Iterable<PointOfInterest>) overworld.getPointOfInterestStorage().getInChunk(
+                        entry -> entry.matchesKey(PointOfInterestTypes.MEETING),
+                        new ChunkPos(chunkX, chunkZ),
+                        PointOfInterestStorage.OccupationStatus.ANY
+                )::iterator) {
+                    double distanceSq = poi.getPos().getSquaredDistance(anchor);
+
+                    if (box.contains(poi.getPos()) && distanceSq < nearestSq) {
+                        nearest = poi.getPos();
+                        nearestSq = distanceSq;
+                    }
+                }
             }
         }
-        return true;
+        return nearest;
+    }
+
+    /// Ignores Y and loads no chunk.
+    static StructureStart findVillage(ServerWorld world, BlockPos pos) {
+        ChunkPos chunk = new ChunkPos(pos);
+
+        if (world.getChunkManager().getWorldChunk(chunk.x, chunk.z) == null) {
+            return null;
+        }
+
+        Registry<Structure> structures = world.getRegistryManager().get(RegistryKeys.STRUCTURE);
+        for (StructureStart start : world.getStructureAccessor().getStructureStarts(
+                chunk,
+                structure -> structures.getEntry(structure).isIn(StructureTags.VILLAGE)
+        )) {
+            BlockBox box = start.getBoundingBox();
+
+            if (pos.getX() >= box.getMinX() && pos.getX() <= box.getMaxX()
+                    && pos.getZ() >= box.getMinZ() && pos.getZ() <= box.getMaxZ()) {
+                return start;
+            }
+        }
+        return null;
     }
 
     public static BlockPos findOrigin(ServerWorld overworld, BlockPos anchor) {
@@ -135,7 +204,10 @@ public final class SiegeManager extends PersistentState {
             int x = anchor.getX() + MathHelper.floor(MathHelper.cos(angle) * ORIGIN_DISTANCE);
             int z = anchor.getZ() + MathHelper.floor(MathHelper.sin(angle) * ORIGIN_DISTANCE);
             BlockPos candidate = new BlockPos(x, anchor.getY(), z);
-            if (Siege.hasSpawnVector(overworld, candidate)) return candidate;
+
+            if (Siege.hasSpawnVector(overworld, candidate)) {
+                return candidate;
+            }
         }
         return null;
     }
@@ -143,7 +215,9 @@ public final class SiegeManager extends PersistentState {
     @Override
     public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         NbtList list = new NbtList();
-        for (Siege siege : sieges) list.add(siege.writeNbt(new NbtCompound()));
+        for (Siege siege : sieges) {
+            list.add(siege.writeNbt(new NbtCompound()));
+        }
         nbt.put("Sieges", list);
         NbtList strandedList = new NbtList();
         for (UUID uuid : strandedZombies) {
@@ -164,7 +238,10 @@ public final class SiegeManager extends PersistentState {
         NbtList strandedList = nbt.getList("StrandedZombies", NbtElement.COMPOUND_TYPE);
         for (int i = 0; i < strandedList.size(); i++) {
             NbtCompound entry = strandedList.getCompound(i);
-            if (entry.containsUuid("Id")) manager.strandedZombies.add(entry.getUuid("Id"));
+
+            if (entry.containsUuid("Id")) {
+                manager.strandedZombies.add(entry.getUuid("Id"));
+            }
         }
         return manager;
     }
