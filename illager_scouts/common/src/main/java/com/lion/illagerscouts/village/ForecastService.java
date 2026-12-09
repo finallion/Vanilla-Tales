@@ -35,6 +35,7 @@ import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
@@ -44,6 +45,7 @@ import net.minecraft.world.Heightmap;
 import net.minecraft.world.SpawnHelper;
 import net.minecraft.world.World;
 import net.minecraft.world.gen.structure.Structure;
+import net.minecraft.world.poi.PointOfInterest;
 import net.minecraft.world.poi.PointOfInterestStorage;
 import net.minecraft.world.poi.PointOfInterestTypes;
 import org.jetbrains.annotations.Nullable;
@@ -59,7 +61,6 @@ public final class ForecastService {
     private static final int RING_SAMPLES = 24;
     private static final int POST_MIN_RADIUS = 40;
     private static final int POST_MAX_RADIUS = 96;
-    private static final int VILLAGE_PIECE_MARGIN = 24;
     private static final int GOLEM_POST_CLEARANCE = 24;
     private static final int RETURN_POST_MAX_RADIUS = 24;
     private static final int LEADER_CANDIDATES = 10;
@@ -74,8 +75,6 @@ public final class ForecastService {
     private static final int MEMBER_SPOT_ATTEMPTS = 5;
     private static final int MEMBER_SPOT_SPREAD = 5;
     private static final double OMEN_RADIUS = 128.0;
-    // Villages start at least 128 blocks apart. Bells within 96 blocks belong to the same village.
-    private static final double SAME_VILLAGE_BELL_DISTANCE = 96.0;
     private static final String[] COMPASS_KEYS = {
             "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"
     };
@@ -92,23 +91,32 @@ public final class ForecastService {
         if (world.getRegistryKey() != World.OVERWORLD) {
             return Result.NO_VILLAGE;
         }
+
         BlockPos bell = findNearestBell(world, pos, IllagerScoutsConfig.get().villageSearchRadius);
+
         if (bell == null) {
             return Result.NO_VILLAGE;
         }
+
         ScoutForecastState state = ScoutForecastState.get(world);
         long bellKey = bell.asLong();
-        if (state.has(bellKey) || hasForecastNear(state, bell)) {
+
+        if (state.has(bellKey) || hasForecastInVillage(world, state, bell)) {
             return Result.ALREADY_FORECAST;
         }
+
         BlockPos post = findScoutPost(world, bell, random);
+
         if (post == null) {
             return Result.NO_LOOKOUT;
         }
+
         PillagerEntity scout = spawnScout(world, post, bell);
+
         if (scout == null) {
             return Result.SPAWN_FAILED;
         }
+
         long due = world.getTime() + (long) IllagerScoutsConfig.get().leadDays * 24000L;
         state.put(bellKey, new ScoutForecastState.Forecast(due, scout.getUuid(), post.asLong(), null));
         announceOmen(world, bell, post);
@@ -120,14 +128,18 @@ public final class ForecastService {
         if (world.getRegistryKey() != World.OVERWORLD) {
             return;
         }
+
         long now = world.getTime();
         Long last = LAST_WORLD_TICK_TIME.put(world, now);
+
         if (last != null && last == now) {
             return;
         }
+
         if (now % WORLD_TICK_INTERVAL != 0) {
             return;
         }
+
         tickForecasts(world);
     }
 
@@ -135,9 +147,11 @@ public final class ForecastService {
         if (!(entity instanceof PillagerEntity scout) || ((ScoutData) scout).illagerScouts$getBell() == null) {
             return;
         }
+
         if (!(entity.getWorld() instanceof ServerWorld world)) {
             return;
         }
+
         Entity attacker = damageSource.getAttacker();
         ServerPlayerEntity killer = attacker instanceof ServerPlayerEntity player && !player.isSpectator() ? player : null;
         handleScoutDeath(world, scout, killer);
@@ -148,24 +162,34 @@ public final class ForecastService {
         long now = world.getTime();
         for (Map.Entry<Long, ScoutForecastState.Forecast> entry : state.snapshot().entrySet()) {
             ScoutForecastState.Forecast forecast = entry.getValue();
+
             if (now < forecast.dueTick()) {
                 continue;
             }
+
             if (now - forecast.dueTick() > EXPIRE_AFTER_TICKS) {
                 state.remove(entry.getKey());
                 continue;
             }
+
             triggerPatrol(world, entry.getKey(), forecast, state);
         }
     }
 
-    public static boolean triggerPatrol(ServerWorld world, long bellKey, ScoutForecastState.Forecast forecast, ScoutForecastState state) {
+    public static boolean triggerPatrol(
+            ServerWorld world,
+            long bellKey,
+            ScoutForecastState.Forecast forecast,
+            ScoutForecastState state
+    ) {
         BlockPos bell = BlockPos.fromLong(bellKey);
         BlockPos post = BlockPos.fromLong(forecast.scoutPost());
         Entity scout = world.getEntity(forecast.scoutUuid());
+
         if (!spawnPatrolGroup(world, bell, post, scout)) {
             return false;
         }
+
         removeScoutEntity(world, forecast.scoutUuid());
         state.remove(bellKey);
         return true;
@@ -175,41 +199,67 @@ public final class ForecastService {
         ScoutForecastState state = ScoutForecastState.get(world);
         ScoutForecastState.Forecast forecast = state.findByScoutUuid(scout.getUuid());
         state.removeForScout(scout.getUuid());
+
         if (killer != null) {
             dropScoutMap(world, scout, killer, forecast != null ? forecast.mapTarget() : null);
         }
     }
 
-    private static boolean hasForecastNear(ScoutForecastState state, BlockPos bell) {
-        double maxSq = SAME_VILLAGE_BELL_DISTANCE * SAME_VILLAGE_BELL_DISTANCE;
+    private static boolean hasForecastInVillage(ServerWorld world, ScoutForecastState state, BlockPos bell) {
+        StructureStart village = villageAt(world, bell);
+
+        if (!village.hasChildren()) {
+            return false;
+        }
+
         for (Long key : state.snapshot().keySet()) {
-            if (BlockPos.fromLong(key).getSquaredDistance(bell) <= maxSq) return true;
+            if (hasPieceAt(world, village, BlockPos.fromLong(key))) {
+                return true;
+            }
         }
         return false;
     }
 
-    private static BlockPos findNearestBell(ServerWorld world, BlockPos pos, int radius) {
-        if (!allChunksLoaded(world, pos, radius)) {
-            return null;
+    private static StructureStart villageAt(ServerWorld world, BlockPos pos) {
+        if (!isReady(world, pos)) {
+            return StructureStart.DEFAULT;
         }
-        return world.getPointOfInterestStorage()
-                .getNearestPosition(entry -> entry.matchesKey(PointOfInterestTypes.MEETING), pos, radius, PointOfInterestStorage.OccupationStatus.ANY)
-                .orElse(null);
+
+        return world.getStructureAccessor().getStructureContaining(pos, StructureTags.VILLAGE);
     }
 
-    /// The POI search below scans this same chunk square; an unloaded chunk in it forces a disk read.
-    private static boolean allChunksLoaded(ServerWorld world, BlockPos pos, int radius) {
-        int chunkRadius = Math.floorDiv(radius, 16) + 1;
-        int centerX = pos.getX() >> 4;
-        int centerZ = pos.getZ() >> 4;
-        for (int x = centerX - chunkRadius; x <= centerX + chunkRadius; x++) {
-            for (int z = centerZ - chunkRadius; z <= centerZ + chunkRadius; z++) {
-                if (!world.isChunkLoaded(x, z)) {
-                    return false;
+    private static boolean hasPieceAt(ServerWorld world, StructureStart village, BlockPos pos) {
+        return village.hasChildren() && world.getStructureAccessor().structureContains(pos, village);
+    }
+
+    /// Reads bells from loaded chunks only. The search never waits for a chunk.
+    private static BlockPos findNearestBell(ServerWorld world, BlockPos pos, int radius) {
+        double maxSq = (double) radius * radius;
+        BlockPos nearest = null;
+        double nearestSq = Double.MAX_VALUE;
+        for (ChunkPos chunk : (Iterable<ChunkPos>) ChunkPos.stream(new ChunkPos(pos), Math.floorDiv(radius, 16) + 1)::iterator) {
+            if (world.getChunkManager().getWorldChunk(chunk.x, chunk.z) == null) {
+                continue;
+            }
+
+            for (PointOfInterest poi : (Iterable<PointOfInterest>) world.getPointOfInterestStorage().getInChunk(
+                    entry -> entry.matchesKey(PointOfInterestTypes.MEETING),
+                    chunk,
+                    PointOfInterestStorage.OccupationStatus.ANY
+            )::iterator) {
+                double distanceSq = poi.getPos().getSquaredDistance(pos);
+
+                if (distanceSq <= maxSq && distanceSq < nearestSq) {
+                    nearest = poi.getPos();
+                    nearestSq = distanceSq;
                 }
             }
         }
-        return true;
+        return nearest;
+    }
+
+    private static boolean isReady(ServerWorld world, BlockPos pos) {
+        return world.getChunkManager().getWorldChunk(pos.getX() >> 4, pos.getZ() >> 4) != null;
     }
 
     private static BlockPos findScoutPost(ServerWorld world, BlockPos bell, Random random) {
@@ -220,8 +270,15 @@ public final class ForecastService {
         return findPostAround(world, bell, oldPost, 0, RETURN_POST_MAX_RADIUS, random);
     }
 
-    private static BlockPos findPostAround(ServerWorld world, BlockPos bell, BlockPos center, int minRadius, int maxRadius, Random random) {
-        StructureStart village = world.getStructureAccessor().getStructureContaining(bell, StructureTags.VILLAGE);
+    private static BlockPos findPostAround(
+            ServerWorld world,
+            BlockPos bell,
+            BlockPos center,
+            int minRadius,
+            int maxRadius,
+            Random random
+    ) {
+        StructureStart village = villageAt(world, bell);
         BlockPos best = null;
         int bestHeight = Integer.MIN_VALUE;
         for (int i = 0; i < RING_SAMPLES; i++) {
@@ -230,15 +287,19 @@ public final class ForecastService {
             int x = center.getX() + (int) Math.round(Math.cos(angle) * radius);
             int z = center.getZ() + (int) Math.round(Math.sin(angle) * radius);
             BlockPos column = new BlockPos(x, center.getY(), z);
-            if (!world.isChunkLoaded(column)) {
+
+            if (!isReady(world, column)) {
                 continue;
             }
+
             BlockPos top = world.getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, column);
             double bellDistance = Math.sqrt(top.getSquaredDistance(bell.getX(), top.getY(), bell.getZ()));
+
             if (bellDistance < POST_MIN_RADIUS || bellDistance > POST_MAX_RADIUS) {
                 continue;
             }
-            if (top.getY() > bestHeight && isGoodLookout(world, top) && !isInsideVillage(village, top) && !hasNearbyGolem(world, top)) {
+
+            if (top.getY() > bestHeight && isGoodLookout(world, top) && !isInsideVillage(village, top) && !hasVillageGolemNear(world, village, top)) {
                 bestHeight = top.getY();
                 best = top;
             }
@@ -246,19 +307,23 @@ public final class ForecastService {
         return best;
     }
 
-    private static boolean hasNearbyGolem(ServerWorld world, BlockPos pos) {
+    private static boolean hasVillageGolemNear(ServerWorld world, StructureStart village, BlockPos pos) {
         Box box = new Box(pos).expand(GOLEM_POST_CLEARANCE);
-        return !world.getEntitiesByClass(IronGolemEntity.class, box, golem -> true).isEmpty();
+        boolean knownVillage = village.hasChildren();
+        return !world.getEntitiesByClass(IronGolemEntity.class, box, golem -> !knownVillage || hasPieceAt(world, village, golem.getBlockPos()))
+                .isEmpty();
     }
 
     private static boolean isInsideVillage(StructureStart village, BlockPos pos) {
         if (!village.hasChildren()) {
             return false;
         }
+
         for (StructurePiece piece : village.getChildren()) {
             BlockBox box = piece.getBoundingBox();
-            if (pos.getX() >= box.getMinX() - VILLAGE_PIECE_MARGIN && pos.getX() <= box.getMaxX() + VILLAGE_PIECE_MARGIN
-                    && pos.getZ() >= box.getMinZ() - VILLAGE_PIECE_MARGIN && pos.getZ() <= box.getMaxZ() + VILLAGE_PIECE_MARGIN) {
+
+            if (pos.getX() >= box.getMinX() && pos.getX() <= box.getMaxX()
+                    && pos.getZ() >= box.getMinZ() && pos.getZ() <= box.getMaxZ()) {
                 return true;
             }
         }
@@ -268,20 +333,25 @@ public final class ForecastService {
     private static boolean isGoodLookout(ServerWorld world, BlockPos top) {
         BlockPos ground = top.down();
         BlockState groundState = world.getBlockState(ground);
+
         if (!groundState.getFluidState().isEmpty()) {
             return false;
         }
+
         if (!groundState.isSideSolidFullSquare(world, ground, Direction.UP)) {
             return false;
         }
+
         return world.isSkyVisible(top);
     }
 
     private static PillagerEntity spawnScout(ServerWorld world, BlockPos post, BlockPos bell) {
         PillagerEntity scout = EntityType.PILLAGER.create(world, SpawnReason.PATROL);
+
         if (scout == null) {
             return null;
         }
+
         scout.refreshPositionAndAngles(post, 0.0F, 0.0F);
         scout.initialize(world, world.getLocalDifficulty(post), SpawnReason.PATROL, null);
         scout.setPatrolLeader(false);
@@ -305,10 +375,13 @@ public final class ForecastService {
             int x = bell.getX() + (int) Math.round(Math.cos(angle) * distance);
             int z = bell.getZ() + (int) Math.round(Math.sin(angle) * distance);
             BlockPos column = new BlockPos(x, bell.getY(), z);
-            if (!world.isChunkLoaded(column)) {
+
+            if (!isReady(world, column)) {
                 continue;
             }
+
             BlockPos candidate = world.getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, column);
+
             if (canSpawnPillagerAt(world, candidate, random)) {
                 return candidate;
             }
@@ -316,28 +389,40 @@ public final class ForecastService {
         return null;
     }
 
-    private static BlockPos findPatrolLeaderSpot(ServerWorld world, BlockPos bell, BlockPos post, @Nullable Entity scout, Random random) {
+    private static BlockPos findPatrolLeaderSpot(
+            ServerWorld world,
+            BlockPos bell,
+            BlockPos post,
+            @Nullable Entity scout,
+            Random random
+    ) {
         if (scout != null) {
             BlockPos scoutPos = scout.getBlockPos();
+
             if (canSpawnPillagerAt(world, scoutPos, random)) {
                 return scoutPos;
             }
         }
+
         if (canSpawnPillagerAt(world, post, random)) {
             return post;
         }
+
         return findLeaderSpot(world, bell, post, random);
     }
 
     private static boolean spawnPatrolGroup(ServerWorld world, BlockPos bell, BlockPos post, @Nullable Entity scout) {
         Random random = world.random;
         BlockPos leaderSpot = findPatrolLeaderSpot(world, bell, post, scout, random);
+
         if (leaderSpot == null) {
             return false;
         }
+
         if (!world.isPlayerInRange(bell.getX() + 0.5, bell.getY() + 0.5, bell.getZ() + 0.5, PATROL_PLAYER_RANGE)) {
             return false;
         }
+
         IllagerScoutsConfig config = IllagerScoutsConfig.get();
         int baseCount = (int) Math.ceil(world.getLocalDifficulty(leaderSpot).getLocalDifficulty()) + 1;
         int extraCount = config.extraPatrolMembersMin
@@ -348,15 +433,20 @@ public final class ForecastService {
         BlockPos cursor = leaderSpot;
         for (int i = 0; i < count; i++) {
             BlockPos spawnPos = leaderSpot;
+
             if (i > 0) {
                 BlockPos found = findMemberSpot(world, cursor, random);
+
                 if (found == null) {
                     continue;
                 }
+
                 cursor = found;
                 spawnPos = found;
             }
+
             EntityType<? extends PatrolEntity> type = EntityType.PILLAGER;
+
             if (i >= baseCount + extraCount) {
                 type = EntityType.VINDICATOR;
             } else if (i >= baseCount) {
@@ -366,13 +456,17 @@ public final class ForecastService {
                     type = EntityType.VINDICATOR;
                 }
             }
+
             PatrolEntity member = type.create(world, SpawnReason.PATROL);
+
             if (member == null) {
                 continue;
             }
+
             if (i == 0) {
                 member.setPatrolLeader(true);
             }
+
             member.refreshPositionAndAngles(spawnPos, 0.0F, 0.0F);
             member.initialize(world, world.getLocalDifficulty(spawnPos), SpawnReason.PATROL, null);
             member.setPatrolTarget(bell);
@@ -387,10 +481,13 @@ public final class ForecastService {
             int x = base.getX() + random.nextInt(MEMBER_SPOT_SPREAD) - random.nextInt(MEMBER_SPOT_SPREAD);
             int z = base.getZ() + random.nextInt(MEMBER_SPOT_SPREAD) - random.nextInt(MEMBER_SPOT_SPREAD);
             BlockPos column = new BlockPos(x, base.getY(), z);
-            if (!world.isChunkLoaded(column)) {
+
+            if (!isReady(world, column)) {
                 continue;
             }
+
             BlockPos candidate = world.getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, column);
+
             if (canSpawnPillagerAt(world, candidate, random)) {
                 return candidate;
             }
@@ -399,9 +496,10 @@ public final class ForecastService {
     }
 
     private static boolean canSpawnPillagerAt(ServerWorld world, BlockPos pos, Random random) {
-        if (!world.isChunkLoaded(pos)) {
+        if (!isReady(world, pos)) {
             return false;
         }
+
         BlockState state = world.getBlockState(pos);
         return SpawnHelper.isClearForSpawn(world, pos, state, state.getFluidState(), EntityType.PILLAGER)
                 && PatrolEntity.canSpawn(EntityType.PILLAGER, world, SpawnReason.PATROL, pos, random);
@@ -409,26 +507,33 @@ public final class ForecastService {
 
     public static void removeIfOrphaned(ServerWorld world, PillagerEntity scout, BlockPos bell) {
         ScoutForecastState.Forecast forecast = ScoutForecastState.get(world).get(bell.asLong());
+
         if (forecast != null && forecast.scoutUuid().equals(scout.getUuid())) {
             return;
         }
+
         discardScout(world, scout);
     }
 
     public static void handleFleeEnded(ServerWorld world, PillagerEntity scout) {
         ScoutData data = (ScoutData) scout;
         BlockPos bell = data.illagerScouts$getBell();
+
         if (bell == null) {
             return;
         }
+
         BlockPos post = data.illagerScouts$getPost();
-        if (post != null && !hasNearbyGolem(world, post)) {
+
+        if (post != null && !hasVillageGolemNear(world, villageAt(world, bell), post)) {
             data.illagerScouts$setReturnCooldownUntil(0L);
             return;
         }
+
         BlockPos newPost = post != null
                 ? findPostNearOldPost(world, bell, post, world.random)
                 : findScoutPost(world, bell, world.random);
+
         if (newPost != null) {
             data.illagerScouts$setPost(newPost);
             data.illagerScouts$setReturnCooldownUntil(0L);
@@ -439,6 +544,7 @@ public final class ForecastService {
 
     private static void removeScoutEntity(ServerWorld world, UUID scoutUuid) {
         Entity entity = world.getEntity(scoutUuid);
+
         if (entity != null) {
             discardScout(world, entity);
         }
@@ -449,12 +555,19 @@ public final class ForecastService {
         entity.discard();
     }
 
-    private static void dropScoutMap(ServerWorld world, PillagerEntity scout, ServerPlayerEntity killer, @Nullable Long mapTarget) {
+    private static void dropScoutMap(
+            ServerWorld world,
+            PillagerEntity scout,
+            ServerPlayerEntity killer,
+            @Nullable Long mapTarget
+    ) {
         BlockPos pos = scout.getBlockPos();
         BlockPos target = mapTarget != null ? BlockPos.fromLong(mapTarget) : world.locateStructure(SCOUT_MAP_TARGET, pos, 50, false);
+
         if (target == null) {
             return;
         }
+
         ItemStack map = FilledMapItem.createMap(world, target.getX(), target.getZ(), (byte) 2, true, true);
         FilledMapItem.fillExplorationMap(world, map);
         MapState.addDecorationsNbt(map, target, "+", MapDecorationTypes.RED_X);
@@ -468,6 +581,7 @@ public final class ForecastService {
         double nearestDistance = Double.MAX_VALUE;
         for (Long bellKey : ScoutForecastState.get(world).snapshot().keySet()) {
             double distance = BlockPos.fromLong(bellKey).getSquaredDistance(pos);
+
             if (distance < nearestDistance) {
                 nearestDistance = distance;
                 nearest = bellKey;
@@ -480,10 +594,16 @@ public final class ForecastService {
         String directionKey = compassDirectionKey(bell, post);
         Text direction = Text.translatableWithFallback("illager_scouts.direction." + directionKey, directionKey);
         Text message = Text.translatableWithFallback(
-                "illager_scouts.omen.message", "Something glints on the hill to the %s ...", direction
+                "illager_scouts.omen.message",
+                "Something glints on the hill to the %s ...",
+                direction
         ).formatted(Formatting.GRAY, Formatting.ITALIC);
+        StructureStart village = villageAt(world, bell);
         for (ServerPlayerEntity player : world.getPlayers()) {
-            if (player.squaredDistanceTo(bell.getX() + 0.5, bell.getY() + 0.5, bell.getZ() + 0.5) <= OMEN_RADIUS * OMEN_RADIUS) {
+            boolean inVillage = village.hasChildren() && village.getBoundingBox().contains(player.getBlockPos());
+
+            if (inVillage
+                    || player.squaredDistanceTo(bell.getX() + 0.5, bell.getY() + 0.5, bell.getZ() + 0.5) <= OMEN_RADIUS * OMEN_RADIUS) {
                 player.sendMessage(message);
             }
         }
@@ -493,9 +613,11 @@ public final class ForecastService {
         double dx = post.getX() - bell.getX();
         double dz = post.getZ() - bell.getZ();
         double bearing = Math.toDegrees(MathHelper.atan2(dx, -dz));
+
         if (bearing < 0.0) {
             bearing += 360.0;
         }
+
         int index = (int) Math.round(bearing / 45.0) % COMPASS_KEYS.length;
         return COMPASS_KEYS[index];
     }

@@ -39,10 +39,13 @@ public final class ScoutOrphanCheckGoal extends Goal {
         if (scout.age % ORPHAN_CHECK_INTERVAL != 0) {
             return;
         }
+
         BlockPos bell = ((ScoutData) scout).illagerScouts$getBell();
+
         if (bell == null || !(scout.getWorld() instanceof ServerWorld world)) {
             return;
         }
+
         ForecastService.removeIfOrphaned(world, scout, bell);
     }
 }

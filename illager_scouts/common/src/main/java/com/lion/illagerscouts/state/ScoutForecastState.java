@@ -23,8 +23,10 @@ public final class ScoutForecastState extends PersistentState {
             context -> new ScoutForecastState(),
             context -> NbtCompound.CODEC.xmap(
                     nbt -> ScoutForecastState.fromNbt(nbt, context.getWorldOrThrow().getRegistryManager()),
-                    state -> state.writeNbt(new NbtCompound(), context.getWorldOrThrow().getRegistryManager())),
-            null);
+                    state -> state.writeNbt(new NbtCompound(), context.getWorldOrThrow().getRegistryManager())
+            ),
+            null
+    );
 
     private final Map<Long, Forecast> forecasts = new HashMap<>();
 
@@ -84,13 +86,17 @@ public final class ScoutForecastState extends PersistentState {
         for (int i = 0; i < list.size(); i++) {
             NbtCompound entry = list.getCompoundOrEmpty(i);
             Optional<UUID> scoutUuid = entry.get("ScoutUuid", Uuids.INT_STREAM_CODEC);
+
             if (entry.getLong("Bell").isEmpty() || entry.getLong("Due").isEmpty()
                     || scoutUuid.isEmpty() || entry.getLong("Post").isEmpty()) {
                 continue;
             }
+
             Long mapTarget = entry.getLong("MapTarget").orElse(null);
-            state.forecasts.put(entry.getLong("Bell").get(),
-                    new Forecast(entry.getLong("Due").get(), scoutUuid.get(), entry.getLong("Post").get(), mapTarget));
+            state.forecasts.put(
+                    entry.getLong("Bell").get(),
+                    new Forecast(entry.getLong("Due").get(), scoutUuid.get(), entry.getLong("Post").get(), mapTarget)
+            );
         }
         return state;
     }
@@ -103,9 +109,11 @@ public final class ScoutForecastState extends PersistentState {
             entryNbt.putLong("Due", entry.getValue().dueTick());
             entryNbt.put("ScoutUuid", Uuids.INT_STREAM_CODEC, entry.getValue().scoutUuid());
             entryNbt.putLong("Post", entry.getValue().scoutPost());
+
             if (entry.getValue().mapTarget() != null) {
                 entryNbt.putLong("MapTarget", entry.getValue().mapTarget());
             }
+
             list.add(entryNbt);
         }
         nbt.put("Forecasts", list);

@@ -42,16 +42,20 @@ public final class IllagerScoutsCommand {
         ServerPlayerEntity player = source.getPlayerOrThrow();
         ServerWorld world = source.getWorld();
         Long bellKey = ForecastService.nearestForecastBell(world, player.getBlockPos());
+
         if (bellKey == null) {
             source.sendFeedback(() -> Text.literal("No forecast pending."), false);
             return 0;
         }
+
         ScoutForecastState state = ScoutForecastState.get(world);
         ScoutForecastState.Forecast forecast = state.get(bellKey);
+
         if (forecast == null || !ForecastService.triggerPatrol(world, bellKey, forecast, state)) {
             source.sendFeedback(() -> Text.literal("No valid spawn spot for the patrol."), false);
             return 0;
         }
+
         source.sendFeedback(() -> Text.literal("Patrol triggered."), false);
         return 1;
     }

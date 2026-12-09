@@ -15,6 +15,7 @@ public abstract class MobEntityMixin {
     @Inject(method = "setTarget", at = @At("HEAD"), cancellable = true)
     private void illagerScouts$blockScoutTarget(LivingEntity target, CallbackInfo ci) {
         MobEntity self = (MobEntity) (Object) this;
+
         if (self instanceof PillagerEntity pillager && ((ScoutData) pillager).illagerScouts$getBell() != null) {
             ci.cancel();
         }
@@ -23,6 +24,7 @@ public abstract class MobEntityMixin {
     @Inject(method = "setAttacking", at = @At("HEAD"), cancellable = true)
     private void illagerScouts$blockScoutAttacking(boolean attacking, CallbackInfo ci) {
         MobEntity self = (MobEntity) (Object) this;
+
         if (attacking && self instanceof PillagerEntity pillager && ((ScoutData) pillager).illagerScouts$getBell() != null) {
             ci.cancel();
         }
