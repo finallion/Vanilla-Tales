@@ -1,0 +1,25 @@
+{
+  "parent": "minecraft:adventure/root",
+  "display": {
+    "icon": {
+      "item": "minecraft:white_banner"
+    },
+    "title": {
+      "translate": "pacified_outposts.advancement.outpost_claimed.title",
+      "fallback": "Outpost Claimed"
+    },
+    "description": {
+      "translate": "pacified_outposts.advancement.outpost_claimed.description",
+      "fallback": "Raise your banner on a pillager outpost and beat its defenders"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}
