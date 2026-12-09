@@ -2,18 +2,18 @@ package com.lion.wayfarerslandmarks.platform;
 
 import com.lion.wayfarerslandmarks.network.LandmarkPayload;
 import dev.architectury.injectables.annotations.ExpectPlatform;
-import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.level.ServerPlayer;
 
 public final class NetworkSender {
     private NetworkSender() {}
 
     @ExpectPlatform
-    public static boolean canSend(ServerPlayerEntity player) {
+    public static boolean canSend(ServerPlayer player) {
         throw new AssertionError();
     }
 
     @ExpectPlatform
-    public static void send(ServerPlayerEntity player, LandmarkPayload payload) {
+    public static void send(ServerPlayer player, LandmarkPayload payload) {
         throw new AssertionError();
     }
 }

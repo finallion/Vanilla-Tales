@@ -5,11 +5,10 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonSyntaxException;
 import com.lion.wayfarerslandmarks.WayfarersLandmarks;
 import com.lion.wayfarerslandmarks.platform.ConfigDirectory;
-import net.minecraft.util.math.MathHelper;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import net.minecraft.util.Mth;
 
 public class HudConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -52,28 +51,40 @@ public class HudConfig {
         try {
             if (Files.exists(file)) {
                 HudConfig loaded = GSON.fromJson(Files.readString(file), HudConfig.class);
-                if (loaded != null) instance = loaded;
+
+                if (loaded != null) {
+                    instance = loaded;
+                }
             }
         } catch (IOException | JsonSyntaxException e) {
             WayfarersLandmarks.LOGGER.error("Could not read {}, using defaults", file, e);
             parseFailed = true;
         }
         sanitize();
-        if (!parseFailed) save();
+
+        if (!parseFailed) {
+            save();
+        }
     }
 
     /// Gson accepts NaN and Infinity for a float; a non-finite scale would break the HUD scale matrix.
     private static void sanitize() {
-        if (!Float.isFinite(instance.titleScale)) instance.titleScale = 1.5f;
-        if (!Float.isFinite(instance.subtitleScale)) instance.subtitleScale = 1.0f;
-        instance.titleScale = MathHelper.clamp(instance.titleScale, 0.1f, 10f);
-        instance.subtitleScale = MathHelper.clamp(instance.subtitleScale, 0.1f, 10f);
-        instance.offsetX = MathHelper.clamp(instance.offsetX, -2000, 2000);
-        instance.offsetY = MathHelper.clamp(instance.offsetY, -2000, 2000);
-        instance.fadeInTicks = MathHelper.clamp(instance.fadeInTicks, 0, 600);
-        instance.holdTicks = MathHelper.clamp(instance.holdTicks, 0, 1200);
-        instance.fadeOutTicks = MathHelper.clamp(instance.fadeOutTicks, 0, 600);
-        instance.iconSize = MathHelper.clamp(instance.iconSize, 4, 64);
+        if (!Float.isFinite(instance.titleScale)) {
+            instance.titleScale = 1.5f;
+        }
+
+        if (!Float.isFinite(instance.subtitleScale)) {
+            instance.subtitleScale = 1.0f;
+        }
+
+        instance.titleScale = Mth.clamp(instance.titleScale, 0.1f, 10f);
+        instance.subtitleScale = Mth.clamp(instance.subtitleScale, 0.1f, 10f);
+        instance.offsetX = Mth.clamp(instance.offsetX, -2000, 2000);
+        instance.offsetY = Mth.clamp(instance.offsetY, -2000, 2000);
+        instance.fadeInTicks = Mth.clamp(instance.fadeInTicks, 0, 600);
+        instance.holdTicks = Mth.clamp(instance.holdTicks, 0, 1200);
+        instance.fadeOutTicks = Mth.clamp(instance.fadeOutTicks, 0, 600);
+        instance.iconSize = Mth.clamp(instance.iconSize, 4, 64);
     }
 
     public static void save() {

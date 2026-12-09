@@ -51,6 +51,14 @@
   "wayfarers_landmarks.hint.count.redstone": "%s redstone",
   "wayfarers_landmarks.hint.count.hidden_containers": "%s hidden",
   "wayfarers_landmarks.hint.count.archaeology": "%s dig spots",
+  "wayfarers_landmarks.hint.count.loot.one": "%s loot",
+  "wayfarers_landmarks.hint.count.looted.one": "%s looted",
+  "wayfarers_landmarks.hint.count.traps.one": "%s trap",
+  "wayfarers_landmarks.hint.count.spawners.one": "%s spawner",
+  "wayfarers_landmarks.hint.count.monsters.one": "%s monster kind",
+  "wayfarers_landmarks.hint.count.redstone.one": "%s redstone",
+  "wayfarers_landmarks.hint.count.hidden_containers.one": "%s hidden",
+  "wayfarers_landmarks.hint.count.archaeology.one": "%s dig spot",
 
   "wayfarers_landmarks.biome_category.nether": "Nether",
   "wayfarers_landmarks.biome_category.the_end": "The End",
@@ -65,5 +73,10 @@
   "wayfarers_landmarks.biome_category.forest": "Forest",
   "wayfarers_landmarks.biome_category.mountains": "Mountains",
   "wayfarers_landmarks.biome_category.hills": "Hills",
+  "wayfarers_landmarks.biome_category.mushroom": "Mushroom Fields",
+  "wayfarers_landmarks.biome_category.snowy": "Snowy Lands",
+  "wayfarers_landmarks.biome_category.desert": "Desert",
+  "wayfarers_landmarks.biome_category.swamp": "Swamp",
+  "wayfarers_landmarks.biome_category.cherry": "Cherry Grove",
   "wayfarers_landmarks.biome_category.unknown": "Unknown"
 }
