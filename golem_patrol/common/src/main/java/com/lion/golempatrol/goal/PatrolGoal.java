@@ -34,12 +34,26 @@ public class PatrolGoal extends Goal {
 
     @Override
     public boolean canStart() {
-        if (!GolemPatrolConfig.get().patrolEnabled) return false;
-        if (!(this.golem.getWorld() instanceof ServerWorld world)) return false;
+        if (!GolemPatrolConfig.get().patrolEnabled) {
+            return false;
+        }
+
+        if (!(this.golem.getWorld() instanceof ServerWorld world)) {
+            return false;
+        }
+
         long time = world.getTime();
-        if (time < this.nextCheckTick || time < this.pausedUntil) return false;
+
+        if (time < this.nextCheckTick || time < this.pausedUntil) {
+            return false;
+        }
+
         this.nextCheckTick = time + CHECK_INTERVAL;
-        if (!this.mayPatrol(world)) return false;
+
+        if (!this.mayPatrol(world)) {
+            return false;
+        }
+
         this.index = this.nearestIndex();
         this.direction = (this.golem.getUuid().getLeastSignificantBits() & 1L) == 0 ? 1 : -1;
         return true;
@@ -47,13 +61,21 @@ public class PatrolGoal extends Goal {
 
     @Override
     public boolean shouldContinue() {
-        if (!(this.golem.getWorld() instanceof ServerWorld world)) return false;
+        if (!(this.golem.getWorld() instanceof ServerWorld world)) {
+            return false;
+        }
+
         long time = world.getTime();
-        if (time < this.pausedUntil) return false;
+
+        if (time < this.pausedUntil) {
+            return false;
+        }
+
         if (time >= this.nextCheckTick) {
             this.nextCheckTick = time + CHECK_INTERVAL;
             return this.mayPatrol(world);
         }
+
         return true;
     }
 
@@ -73,10 +95,15 @@ public class PatrolGoal extends Goal {
     @Override
     public void tick() {
         List<BlockPos> route = this.village.route();
-        if (route.size() < 2) return;
+
+        if (route.size() < 2) {
+            return;
+        }
+
         long time = this.golem.getWorld().getTime();
         BlockPos target = route.get(Math.floorMod(this.index, route.size()));
         double distance = Math.sqrt(this.golem.getBlockPos().getSquaredDistance(target));
+
         if (distance <= REACH) {
             this.stuckInRow = 0;
             this.advance();
@@ -88,6 +115,7 @@ public class PatrolGoal extends Goal {
                 this.stuckInRow = 0;
                 return;
             }
+
             this.advance();
         } else if (this.golem.getNavigation().isIdle()) {
             this.golem.getNavigation().startMovingTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, SPEED);
@@ -96,9 +124,17 @@ public class PatrolGoal extends Goal {
 
     private boolean mayPatrol(ServerWorld world) {
         Village.Phase phase = Village.phase(world);
-        if (phase == null) return false;
+
+        if (phase == null) {
+            return false;
+        }
+
         this.village = Village.of(world, this.golem);
-        if (this.village == null || this.village.route().size() < 2) return false;
+
+        if (this.village == null || this.village.route().size() < 2) {
+            return false;
+        }
+
         return phase != Village.Phase.NIGHT || !GolemPatrolConfig.get().nightWatchEnabled || this.village.postOf(this.golem) == null;
     }
 
@@ -109,7 +145,11 @@ public class PatrolGoal extends Goal {
 
     private void moveToTarget() {
         List<BlockPos> route = this.village.route();
-        if (route.isEmpty()) return;
+
+        if (route.isEmpty()) {
+            return;
+        }
+
         BlockPos target = route.get(Math.floorMod(this.index, route.size()));
         this.progress.reset(this.golem.getWorld().getTime());
         this.golem.getNavigation().startMovingTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, SPEED);
@@ -121,6 +161,7 @@ public class PatrolGoal extends Goal {
         double bestSq = Double.MAX_VALUE;
         for (int i = 0; i < route.size(); i++) {
             double distanceSq = this.golem.getBlockPos().getSquaredDistance(route.get(i));
+
             if (distanceSq < bestSq) {
                 bestSq = distanceSq;
                 best = i;
