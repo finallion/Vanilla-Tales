@@ -1,45 +1,66 @@
 package com.lion.bondedpairs;
 
 import com.lion.bondedpairs.config.BondedPairsConfig;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.particle.DustParticleEffect;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.ColorHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ARGB;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.phys.Vec3;
 
 /// Only the partner with the smaller UUID draws the thread, so each pair draws it once.
 public final class BondThread {
-    private static final int COLOR = ColorHelper.channelFromFloat(0.35F) << 16
-            | ColorHelper.channelFromFloat(0.0F) << 8
-            | ColorHelper.channelFromFloat(0.0F);
-    private static final DustParticleEffect EFFECT = new DustParticleEffect(COLOR, 0.8F);
+    private static final int COLOR = ARGB.as8BitChannel(0.35F) << 16
+            | ARGB.as8BitChannel(0.0F) << 8
+            | ARGB.as8BitChannel(0.0F);
+    private static final DustParticleOptions EFFECT = new DustParticleOptions(COLOR, 0.8F);
     private static final double STEP = 1.0;
 
     private BondThread() {}
 
-    public static void tick(MobEntity self) {
-        if (self.getWorld().isClient || !BondedPairsConfig.get().threadParticles) return;
-        if (self.age % 10 != 0 || !(self.getWorld() instanceof ServerWorld serverWorld)) return;
-        MobEntity partner = BondLookup.partner(self);
-        if (partner == null || self.getUuid().compareTo(partner.getUuid()) >= 0) return;
-        if (self.distanceTo(partner) > 16.0) return;
+    public static void tick(Mob self) {
+        if (self.level().isClientSide() || !BondedPairsConfig.get().threadParticles) {
+            return;
+        }
+
+        if (self.tickCount % 10 != 0 || !(self.level() instanceof ServerLevel serverWorld)) {
+            return;
+        }
+
+        Mob partner = BondLookup.partner(self);
+
+        if (partner == null || self.getUUID().compareTo(partner.getUUID()) >= 0) {
+            return;
+        }
+
+        if (self.distanceTo(partner) > 16.0) {
+            return;
+        }
+
         double midX = (self.getX() + partner.getX()) / 2.0;
         double midY = (self.getY() + partner.getY()) / 2.0;
         double midZ = (self.getZ() + partner.getZ()) / 2.0;
-        if (!serverWorld.isPlayerInRange(midX, midY, midZ, 32.0)) return;
+
+        if (!serverWorld.hasNearbyAlivePlayer(midX, midY, midZ, 32.0)) {
+            return;
+        }
+
         draw(serverWorld, self, partner);
     }
 
-    private static void draw(ServerWorld world, MobEntity a, MobEntity b) {
-        Vec3d start = a.getPos().add(0, a.getHeight() * 0.6, 0);
-        Vec3d end = b.getPos().add(0, b.getHeight() * 0.6, 0);
+    private static void draw(ServerLevel world, Mob a, Mob b) {
+        Vec3 start = a.position().add(0, a.getBbHeight() * 0.6, 0);
+        Vec3 end = b.position().add(0, b.getBbHeight() * 0.6, 0);
         double length = start.distanceTo(end);
-        if (length < STEP) return;
-        Vec3d step = end.subtract(start).multiply(STEP / length);
+
+        if (length < STEP) {
+            return;
+        }
+
+        Vec3 step = end.subtract(start).scale(STEP / length);
         int steps = (int) (length / STEP);
-        Vec3d point = start;
+        Vec3 point = start;
         for (int i = 0; i <= steps; i++) {
-            world.spawnParticles(EFFECT, point.x, point.y, point.z, 1, 0.0, 0.0, 0.0, 0.0);
+            world.sendParticles(EFFECT, point.x, point.y, point.z, 1, 0.0, 0.0, 0.0, 0.0);
             point = point.add(step);
         }
     }

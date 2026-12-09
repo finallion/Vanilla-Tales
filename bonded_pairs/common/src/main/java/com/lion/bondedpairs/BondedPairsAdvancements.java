@@ -1,18 +1,26 @@
 package com.lion.bondedpairs;
 
-import net.minecraft.advancement.AdvancementEntry;
+import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.util.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 
 public final class BondedPairsAdvancements {
     private BondedPairsAdvancements() {}
 
-    public static void grant(ServerPlayerEntity player, String advancementId) {
-        MinecraftServer server = player.getServer();
-        if (server == null) return;
-        AdvancementEntry advancement = server.getAdvancementLoader().get(Identifier.of(BondedPairs.MOD_ID, advancementId));
-        if (advancement == null) return;
-        player.getAdvancementTracker().grantCriterion(advancement, "trigger");
+    public static void grant(ServerPlayer player, String advancementId) {
+        MinecraftServer server = player.level().getServer();
+
+        if (server == null) {
+            return;
+        }
+
+        AdvancementHolder advancement = server.getAdvancements().get(Identifier.fromNamespaceAndPath(BondedPairs.MOD_ID, advancementId));
+
+        if (advancement == null) {
+            return;
+        }
+
+        player.getAdvancements().award(advancement, "trigger");
     }
 }

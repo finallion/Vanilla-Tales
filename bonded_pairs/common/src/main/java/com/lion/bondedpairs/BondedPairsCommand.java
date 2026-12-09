@@ -3,53 +3,63 @@ package com.lion.bondedpairs;
 import com.lion.bondedpairs.access.BondedPairAccess;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.server.command.CommandManager;
-import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.permissions.Permission;
+import net.minecraft.server.permissions.PermissionLevel;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public final class BondedPairsCommand {
     private BondedPairsCommand() {}
 
-    public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
-        dispatcher.register(CommandManager.literal("bondedpairs")
-                .requires(source -> source.hasPermissionLevel(2))
-                .then(CommandManager.literal("bond").executes(BondedPairsCommand::bond)));
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal("bondedpairs")
+                .requires(source -> source.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.GAMEMASTERS)))
+                .then(Commands.literal("bond").executes(BondedPairsCommand::bond)));
     }
 
-    private static int bond(CommandContext<ServerCommandSource> context) {
-        ServerCommandSource source = context.getSource();
-        ServerWorld world = source.getWorld();
-        Vec3d origin = source.getPosition();
-        Box box = new Box(origin.x - 16, origin.y - 16, origin.z - 16, origin.x + 16, origin.y + 16, origin.z + 16);
-        List<MobEntity> candidates = world.getEntitiesByClass(MobEntity.class, box, mob ->
+    private static int bond(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        ServerLevel world = source.getLevel();
+        Vec3 origin = source.getPosition();
+        AABB box = new AABB(origin.x - 16, origin.y - 16, origin.z - 16, origin.x + 16, origin.y + 16, origin.z + 16);
+        List<Mob> candidates = world.getEntitiesOfClass(
+                Mob.class,
+                box,
+                mob ->
                 !mob.hasCustomName()
-                        && mob.getType().isIn(NaturalBonding.CAN_BOND)
+                        && mob.getType().builtInRegistryHolder().is(NaturalBonding.CAN_BOND)
                         && ((BondedPairAccess) mob).bondedPairs$getPartner() == null
-                        && mob.squaredDistanceTo(origin.x, origin.y, origin.z) <= 256.0);
-        candidates.sort(Comparator.comparingDouble(mob -> mob.squaredDistanceTo(origin.x, origin.y, origin.z)));
+                        && mob.distanceToSqr(origin.x, origin.y, origin.z) <= 256.0
+        );
+        candidates.sort(Comparator.comparingDouble(mob -> mob.distanceToSqr(origin.x, origin.y, origin.z)));
 
-        Map<EntityType<?>, MobEntity> seen = new HashMap<>();
-        for (MobEntity mob : candidates) {
-            MobEntity first = seen.get(mob.getType());
+        Map<EntityType<?>, Mob> seen = new HashMap<>();
+        for (Mob mob : candidates) {
+            Mob first = seen.get(mob.getType());
+
             if (first != null) {
                 String name = BondPairing.bond(world, first, mob);
-                source.sendFeedback(() -> Text.literal("Bonded two ").append(mob.getType().getName())
-                        .append(Text.literal(" as " + name)), true);
+                source.sendSuccess(
+                        () -> Component.literal("Bonded two ").append(mob.getType().getDescription())
+                        .append(Component.literal(" as " + name)),
+                        true
+                );
                 return 1;
             }
+
             seen.put(mob.getType(), mob);
         }
-        source.sendError(Text.literal("No two unbonded mobs of the same kind within 16 blocks."));
+        source.sendFailure(Component.literal("No two unbonded mobs of the same kind within 16 blocks."));
         return 0;
     }
 }

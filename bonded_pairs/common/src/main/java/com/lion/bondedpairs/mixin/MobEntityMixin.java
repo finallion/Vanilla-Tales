@@ -3,11 +3,6 @@ package com.lion.bondedpairs.mixin;
 import com.lion.bondedpairs.BondAggro;
 import com.lion.bondedpairs.BondThread;
 import com.lion.bondedpairs.access.BondedPairAccess;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.storage.ReadView;
-import net.minecraft.storage.WriteView;
-import net.minecraft.util.Uuids;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -16,8 +11,13 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.UUID;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
-@Mixin(MobEntity.class)
+@Mixin(Mob.class)
 public abstract class MobEntityMixin implements BondedPairAccess {
     @Unique
     private static final String PARTNER_KEY = "bonded_pairs:partner";
@@ -69,28 +69,36 @@ public abstract class MobEntityMixin implements BondedPairAccess {
         this.bondedPairs$firstKiller = killer;
     }
 
-    @Inject(method = "writeCustomData", at = @At("TAIL"))
-    private void bondedPairs$write(WriteView view, CallbackInfo ci) {
-        if (this.bondedPairs$partner != null) view.put(PARTNER_KEY, Uuids.INT_STREAM_CODEC, this.bondedPairs$partner);
-        if (this.bondedPairs$vengeanceUntil != 0) view.putLong(VENGEANCE_KEY, this.bondedPairs$vengeanceUntil);
-        if (this.bondedPairs$firstKiller != null) view.put(FIRST_KILLER_KEY, Uuids.INT_STREAM_CODEC, this.bondedPairs$firstKiller);
+    @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
+    private void bondedPairs$write(ValueOutput view, CallbackInfo ci) {
+        if (this.bondedPairs$partner != null) {
+            view.store(PARTNER_KEY, UUIDUtil.CODEC, this.bondedPairs$partner);
+        }
+
+        if (this.bondedPairs$vengeanceUntil != 0) {
+            view.putLong(VENGEANCE_KEY, this.bondedPairs$vengeanceUntil);
+        }
+
+        if (this.bondedPairs$firstKiller != null) {
+            view.store(FIRST_KILLER_KEY, UUIDUtil.CODEC, this.bondedPairs$firstKiller);
+        }
     }
 
-    @Inject(method = "readCustomData", at = @At("TAIL"))
-    private void bondedPairs$read(ReadView view, CallbackInfo ci) {
-        this.bondedPairs$partner = view.read(PARTNER_KEY, Uuids.INT_STREAM_CODEC).orElse(null);
-        this.bondedPairs$vengeanceUntil = view.getLong(VENGEANCE_KEY, 0);
-        this.bondedPairs$firstKiller = view.read(FIRST_KILLER_KEY, Uuids.INT_STREAM_CODEC).orElse(null);
+    @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
+    private void bondedPairs$read(ValueInput view, CallbackInfo ci) {
+        this.bondedPairs$partner = view.read(PARTNER_KEY, UUIDUtil.CODEC).orElse(null);
+        this.bondedPairs$vengeanceUntil = view.getLongOr(VENGEANCE_KEY, 0);
+        this.bondedPairs$firstKiller = view.read(FIRST_KILLER_KEY, UUIDUtil.CODEC).orElse(null);
     }
 
     @Inject(method = "setTarget", at = @At("TAIL"))
     private void bondedPairs$shareTarget(@Nullable LivingEntity target, CallbackInfo ci) {
-        MobEntity self = (MobEntity) (Object) this;
+        Mob self = (Mob) (Object) this;
         BondAggro.shareToPartner(self, self.getTarget(), bondedPairs$sharingTarget);
     }
 
-    @Inject(method = "mobTick", at = @At("TAIL"))
+    @Inject(method = "customServerAiStep", at = @At("TAIL"))
     private void bondedPairs$threadTick(CallbackInfo ci) {
-        BondThread.tick((MobEntity) (Object) this);
+        BondThread.tick((Mob) (Object) this);
     }
 }
