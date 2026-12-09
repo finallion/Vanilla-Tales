@@ -16,12 +16,16 @@ public final class WreckNaming {
         int crewSize = config.crewSizeMin + random.nextInt(config.crewSizeMax - config.crewSizeMin + 1);
         String surname = pick(random, config.surnames);
         List<String> crewNames = new ArrayList<>(crewSize);
-        for (int i = 0; i < crewSize; i++) crewNames.add(pick(random, config.crewFirstNames));
+        for (int i = 0; i < crewSize; i++) {
+            crewNames.add(pick(random, config.crewFirstNames));
+        }
         int capColor = GhostCrewsConfig.parseColorOrDefault(pick(random, config.capColors));
         String origin = pick(random, config.ports);
         String destination = pick(random, config.ports);
         List<String> cargo = new ArrayList<>(3);
-        for (int i = 0; i < 3; i++) cargo.add(pick(random, config.cargo));
+        for (int i = 0; i < 3; i++) {
+            cargo.add(pick(random, config.cargo));
+        }
         String lastEntry = pick(random, config.lastLogEntries);
         lastEntry = lastEntry.replace("%s", shipName);
         return new WreckIdentity(shipName, crewSize, surname, crewNames, capColor, origin, destination, cargo, lastEntry);

@@ -47,29 +47,61 @@ public final class WreckItems {
         ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
         String title = "Log of " + identity.shipName();
         List<RawFilteredPair<Text>> pages = List.of(
-                RawFilteredPair.of(Text.translatableWithFallback("ghost_crews.book.route", "Out of %s, bound for %s.",
-                        identity.originPort(), identity.destinationPort())),
-                RawFilteredPair.of(Text.translatableWithFallback("ghost_crews.book.cargo", "Cargo: %s.",
-                        String.join(", ", identity.cargo()))),
-                RawFilteredPair.of(Text.literal(identity.lastEntry())));
-        book.set(DataComponentTypes.WRITTEN_BOOK_CONTENT, new WrittenBookContentComponent(
-                RawFilteredPair.of(title.substring(0, Math.min(title.length(), WrittenBookContentComponent.MAX_TITLE_LENGTH))), "Captain " + identity.captainSurname(),
-                0, pages, true));
-        book.set(DataComponentTypes.CUSTOM_NAME, Text.translatableWithFallback("ghost_crews.item.captains_log.name",
-                "Log of %s", identity.shipName()).styled(style -> style.withItalic(false)));
+                RawFilteredPair.of(Text.translatableWithFallback(
+                        "ghost_crews.book.route",
+                        "Out of %s, bound for %s.",
+                        identity.originPort(),
+                        identity.destinationPort()
+                )),
+                RawFilteredPair.of(Text.translatableWithFallback(
+                        "ghost_crews.book.cargo",
+                        "Cargo: %s.",
+                        String.join(", ", identity.cargo())
+                )),
+                RawFilteredPair.of(Text.literal(identity.lastEntry()))
+        );
+        book.set(
+                DataComponentTypes.WRITTEN_BOOK_CONTENT,
+                new WrittenBookContentComponent(
+                        RawFilteredPair.of(title.substring(0, Math.min(title.length(), WrittenBookContentComponent.MAX_TITLE_LENGTH))),
+                        "Captain " + identity.captainSurname(),
+                        0,
+                        pages,
+                        true
+                )
+        );
+        book.set(
+                DataComponentTypes.CUSTOM_NAME,
+                Text.translatableWithFallback(
+                        "ghost_crews.item.captains_log.name",
+                        "Log of %s",
+                        identity.shipName()
+                ).styled(style -> style.withItalic(false))
+        );
         return book;
     }
 
     public static ItemStack captainsHat(WreckIdentity identity) {
         ItemStack hat = dyedHelmet(CAPTAIN_COLOR);
-        hat.set(DataComponentTypes.CUSTOM_NAME, Text.translatableWithFallback("ghost_crews.item.captains_hat.name", "Captain's Hat")
-                .styled(style -> style.withColor(Formatting.GOLD).withItalic(false)));
-        hat.set(DataComponentTypes.LORE, new LoreComponent(List.of(Text.translatableWithFallback(
-                "ghost_crews.item.captains_hat.lore", "Worn by Captain %s of %s",
-                identity.captainSurname(), identity.shipName()))));
+        hat.set(
+                DataComponentTypes.CUSTOM_NAME,
+                Text.translatableWithFallback("ghost_crews.item.captains_hat.name", "Captain's Hat")
+                .styled(style -> style.withColor(Formatting.GOLD).withItalic(false))
+        );
+        hat.set(
+                DataComponentTypes.LORE,
+                new LoreComponent(List.of(Text.translatableWithFallback(
+                        "ghost_crews.item.captains_hat.lore",
+                        "Worn by Captain %s of %s",
+                        identity.captainSurname(),
+                        identity.shipName()
+                )))
+        );
         hat.set(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
-        hat.set(DataComponentTypes.CUSTOM_MODEL_DATA, new CustomModelDataComponent(
-                List.of((float) HAT_CUSTOM_MODEL_DATA), List.of(), List.of(), List.of()));
+        hat.set(
+                DataComponentTypes.CUSTOM_MODEL_DATA,
+                new CustomModelDataComponent(List.of((float) HAT_CUSTOM_MODEL_DATA), List.of(), List.of(), List.of())
+        );
         return hat;
     }
 }

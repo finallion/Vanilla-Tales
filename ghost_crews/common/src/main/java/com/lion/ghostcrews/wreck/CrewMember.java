@@ -22,7 +22,11 @@ public class CrewMember {
 
     void writeNbt(NbtCompound nbt) {
         nbt.putInt("Index", index);
-        if (entityUuid != null) nbt.put("Uuid", Uuids.INT_STREAM_CODEC, entityUuid);
+
+        if (entityUuid != null) {
+            nbt.put("Uuid", Uuids.INT_STREAM_CODEC, entityUuid);
+        }
+
         nbt.putLong("LastDeath", lastDeathTick);
         nbt.putLong("LastChunk", lastKnownChunk);
     }

@@ -22,7 +22,9 @@ public class WreckRecord {
         nbt.putBoolean("ChestsScanned", chestsScanned);
         nbt.putBoolean("HasLootr", hasLootr);
         long[] positions = new long[chestPositions.size()];
-        for (int i = 0; i < positions.length; i++) positions[i] = chestPositions.get(i);
+        for (int i = 0; i < positions.length; i++) {
+            positions[i] = chestPositions.get(i);
+        }
         nbt.putLongArray("Chests", positions);
         NbtList crewList = new NbtList();
         for (CrewMember member : crew) {
@@ -31,7 +33,10 @@ public class WreckRecord {
             crewList.add(memberNbt);
         }
         nbt.put("Crew", crewList);
-        if (identity != null) writeIdentity(nbt, identity);
+
+        if (identity != null) {
+            writeIdentity(nbt, identity);
+        }
     }
 
     private static void writeIdentity(NbtCompound nbt, WreckIdentity identity) {
@@ -48,13 +53,17 @@ public class WreckRecord {
 
     private static NbtList stringList(List<String> values) {
         NbtList list = new NbtList();
-        for (String value : values) list.add(NbtString.of(value));
+        for (String value : values) {
+            list.add(NbtString.of(value));
+        }
         return list;
     }
 
     private static List<String> readStringList(NbtList list) {
         List<String> values = new ArrayList<>(list.size());
-        for (int i = 0; i < list.size(); i++) values.add(list.getString(i, ""));
+        for (int i = 0; i < list.size(); i++) {
+            values.add(list.getString(i, ""));
+        }
         return values;
     }
 
@@ -64,15 +73,28 @@ public class WreckRecord {
         record.logDropped = nbt.getBoolean("LogDropped", false);
         record.chestsScanned = nbt.getBoolean("ChestsScanned", false);
         record.hasLootr = nbt.getBoolean("HasLootr", false);
-        for (long pos : nbt.getLongArray("Chests").orElse(new long[0])) record.chestPositions.add(pos);
-        NbtList crewList = nbt.getListOrEmpty("Crew");
-        for (int i = 0; i < crewList.size(); i++) record.crew.add(CrewMember.fromNbt(crewList.getCompoundOrEmpty(i)));
-        if (nbt.contains("ShipName")) {
-            record.identity = new WreckIdentity(nbt.getString("ShipName", ""), nbt.getInt("CrewSize", 0),
-                    nbt.getString("Surname", ""), readStringList(nbt.getListOrEmpty("CrewNames")),
-                    nbt.getInt("CapColor", 0), nbt.getString("Origin", ""), nbt.getString("Destination", ""),
-                    readStringList(nbt.getListOrEmpty("Cargo")), nbt.getString("LastEntry", ""));
+        for (long pos : nbt.getLongArray("Chests").orElse(new long[0])) {
+            record.chestPositions.add(pos);
         }
+        NbtList crewList = nbt.getListOrEmpty("Crew");
+        for (int i = 0; i < crewList.size(); i++) {
+            record.crew.add(CrewMember.fromNbt(crewList.getCompoundOrEmpty(i)));
+        }
+
+        if (nbt.contains("ShipName")) {
+            record.identity = new WreckIdentity(
+                    nbt.getString("ShipName", ""),
+                    nbt.getInt("CrewSize", 0),
+                    nbt.getString("Surname", ""),
+                    readStringList(nbt.getListOrEmpty("CrewNames")),
+                    nbt.getInt("CapColor", 0),
+                    nbt.getString("Origin", ""),
+                    nbt.getString("Destination", ""),
+                    readStringList(nbt.getListOrEmpty("Cargo")),
+                    nbt.getString("LastEntry", "")
+            );
+        }
+
         return record;
     }
 }

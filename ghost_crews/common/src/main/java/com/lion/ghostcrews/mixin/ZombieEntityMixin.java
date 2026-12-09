@@ -47,7 +47,10 @@ public abstract class ZombieEntityMixin implements GhostCrewDrownedAccess {
 
     @Override
     public void ghostCrews$ensureWalkGoal() {
-        if (this.ghostCrews$hasWalkGoal) return;
+        if (this.ghostCrews$hasWalkGoal) {
+            return;
+        }
+
         this.ghostCrews$hasWalkGoal = true;
         PathAwareEntity self = (PathAwareEntity) (Object) this;
         ((MobEntityAccessor) self).ghostCrews$getGoalSelector().add(5, new GoToWalkTargetGoal(self, 1.0));
@@ -72,9 +75,16 @@ public abstract class ZombieEntityMixin implements GhostCrewDrownedAccess {
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void ghostCrews$validateCrew(CallbackInfo ci) {
-        if (!this.ghostCrews$hasWreck) return;
+        if (!this.ghostCrews$hasWreck) {
+            return;
+        }
+
         Entity self = (Entity) (Object) this;
-        if (self.age % 100 != 0) return;
+
+        if (self.age % 100 != 0) {
+            return;
+        }
+
         if (self.getWorld() instanceof ServerWorld serverWorld) {
             WreckManager.validateCrewMember(serverWorld, self, this.ghostCrews$wreck, this.ghostCrews$crewIndex);
         }

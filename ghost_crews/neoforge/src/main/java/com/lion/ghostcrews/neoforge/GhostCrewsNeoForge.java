@@ -23,7 +23,10 @@ public class GhostCrewsNeoForge {
             }
         });
         // LOWEST: a cancelled death (a revive mod) must never reach the crew-death handler.
-        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (LivingDeathEvent event) ->
-                WreckManager.onCrewDeath(event.getEntity(), event.getSource()));
+        NeoForge.EVENT_BUS.addListener(
+                EventPriority.LOWEST,
+                (LivingDeathEvent event) ->
+                WreckManager.onCrewDeath(event.getEntity(), event.getSource())
+        );
     }
 }
