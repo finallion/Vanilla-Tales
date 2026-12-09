@@ -22,7 +22,14 @@ public abstract class FireBlockMixin {
         @At(value = "INVOKE", target = "Lnet/minecraft/world/World;setBlockState(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/BlockState;I)Z"),
         @At(value = "INVOKE", target = "Lnet/minecraft/world/World;removeBlock(Lnet/minecraft/util/math/BlockPos;Z)Z")
     })
-    private void raidaftermath$recordVanillaFire(World world, BlockPos pos, int spreadFactor, Random random, int currentAge, CallbackInfo ci) {
+    private void raidaftermath$recordVanillaFire(
+            World world,
+            BlockPos pos,
+            int spreadFactor,
+            Random random,
+            int currentAge,
+            CallbackInfo ci
+    ) {
         raidaftermath$record(world, pos);
     }
 
@@ -31,12 +38,22 @@ public abstract class FireBlockMixin {
         @At(value = "INVOKE", target = "Lnet/minecraft/world/World;setBlockState(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/BlockState;I)Z"),
         @At(value = "INVOKE", target = "Lnet/minecraft/world/World;removeBlock(Lnet/minecraft/util/math/BlockPos;Z)Z")
     })
-    private void raidaftermath$recordNeoForgeFire(World world, BlockPos pos, int spreadFactor, Random random, int currentAge, Direction face, CallbackInfo ci) {
+    private void raidaftermath$recordNeoForgeFire(
+            World world,
+            BlockPos pos,
+            int spreadFactor,
+            Random random,
+            int currentAge,
+            Direction face,
+            CallbackInfo ci
+    ) {
         raidaftermath$record(world, pos);
     }
 
     @Unique
     private static void raidaftermath$record(World world, BlockPos pos) {
-        if (world instanceof ServerWorld serverWorld) DamageRecorder.recordFireBlock(serverWorld, pos);
+        if (world instanceof ServerWorld serverWorld) {
+            DamageRecorder.recordFireBlock(serverWorld, pos);
+        }
     }
 }
