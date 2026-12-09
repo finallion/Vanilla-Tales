@@ -4,52 +4,59 @@ import com.lion.zombiesieges.siege.SiegeManager;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import net.minecraft.server.command.CommandManager;
-import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permission;
+import net.minecraft.server.permissions.PermissionLevel;
 
 public final class ZombieSiegesCommand {
     private ZombieSiegesCommand() {}
 
-    public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
-        dispatcher.register(CommandManager.literal("zombiesieges")
-                .requires(source -> source.hasPermissionLevel(2))
-                .then(CommandManager.literal("start").executes(ZombieSiegesCommand::start))
-                .then(CommandManager.literal("stop").executes(ZombieSiegesCommand::stop)));
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal("zombiesieges")
+                .requires(source -> source.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.GAMEMASTERS)))
+                .then(Commands.literal("start").executes(ZombieSiegesCommand::start))
+                .then(Commands.literal("stop").executes(ZombieSiegesCommand::stop)));
     }
 
-    private static int start(CommandContext<ServerCommandSource> context) throws CommandSyntaxException {
-        ServerCommandSource source = context.getSource();
-        ServerPlayerEntity player = source.getPlayerOrThrow();
-        ServerWorld overworld = source.getServer().getOverworld();
-        if (player.getWorld() != overworld) {
-            source.sendError(Text.literal("Zombie sieges only happen in the Overworld."));
+    private static int start(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        ServerPlayer player = source.getPlayerOrException();
+        ServerLevel overworld = source.getServer().overworld();
+
+        if (player.level() != overworld) {
+            source.sendFailure(Component.literal("Zombie sieges only happen in the Overworld."));
             return 0;
         }
-        if (overworld.isDay()) {
-            source.sendError(Text.literal("Zombie sieges only happen at night."));
+
+        if (overworld.isBrightOutside()) {
+            source.sendFailure(Component.literal("Zombie sieges only happen at night."));
             return 0;
         }
-        BlockPos anchor = player.getBlockPos();
+
+        BlockPos anchor = player.blockPosition();
         BlockPos origin = SiegeManager.findOrigin(overworld, anchor);
+
         if (origin == null) {
-            source.sendError(Text.literal("No spawn point found near this village."));
+            source.sendFailure(Component.literal("No spawn point found near this village."));
             return 0;
         }
+
         BlockPos center = SiegeManager.findCenter(overworld, anchor);
         SiegeManager.get(overworld).startSiege(overworld, center, origin);
-        source.sendFeedback(() -> Text.literal("Zombie siege started."), true);
+        source.sendSuccess(() -> Component.literal("Zombie siege started."), true);
         return 1;
     }
 
-    private static int stop(CommandContext<ServerCommandSource> context) {
-        ServerCommandSource source = context.getSource();
-        ServerWorld overworld = source.getServer().getOverworld();
+    private static int stop(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        ServerLevel overworld = source.getServer().overworld();
         int stopped = SiegeManager.get(overworld).stopAll(overworld);
-        source.sendFeedback(() -> Text.literal("Stopped " + stopped + " zombie siege(s)."), true);
+        source.sendSuccess(() -> Component.literal("Stopped " + stopped + " zombie siege(s)."), true);
         return stopped;
     }
 }
