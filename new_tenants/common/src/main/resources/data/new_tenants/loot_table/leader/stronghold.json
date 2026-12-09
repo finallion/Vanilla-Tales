@@ -1,0 +1,51 @@
+{
+  "type": "minecraft:entity",
+  "pools": [
+    {
+      "rolls": 1,
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:written_book",
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:written_book_content": {
+                  "title": "Orders of the Last Garrison",
+                  "author": "The Castellan",
+                  "pages": [
+                    {
+                      "translate": "new_tenants.book.stronghold.page1",
+                      "fallback": "Hold the portal room. Let nothing with a heartbeat reach the frame."
+                    },
+                    {
+                      "translate": "new_tenants.book.stronghold.page2",
+                      "fallback": "The relief never came. We stopped counting the days when the torches burned low."
+                    },
+                    {
+                      "translate": "new_tenants.book.stronghold.page3",
+                      "fallback": "If the frame is lit, the orders are void. Go through, and do not look back."
+                    }
+                  ],
+                  "resolved": true
+                }
+              }
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "translate": "new_tenants.book.stronghold.title",
+                "fallback": "Orders of the Last Garrison",
+                "italic": false
+              },
+              "target": "custom_name"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "random_sequence": "new_tenants:leader/stronghold"
+}

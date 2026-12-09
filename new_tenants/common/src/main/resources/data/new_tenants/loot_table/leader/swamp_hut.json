@@ -1,0 +1,51 @@
+{
+  "type": "minecraft:entity",
+  "pools": [
+    {
+      "rolls": 1,
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:written_book",
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:written_book_content": {
+                  "title": "Recipes of the Mire",
+                  "author": "The Witch",
+                  "pages": [
+                    {
+                      "translate": "new_tenants.book.swamp_hut.page1",
+                      "fallback": "Boil what the swamp gives you. Stir three times against the sun."
+                    },
+                    {
+                      "translate": "new_tenants.book.swamp_hut.page2",
+                      "fallback": "Never drink from the pot at dusk. It remembers who filled it."
+                    },
+                    {
+                      "translate": "new_tenants.book.swamp_hut.page3",
+                      "fallback": "The pot fills itself each dawn. Now it is yours."
+                    }
+                  ],
+                  "resolved": true
+                }
+              }
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "translate": "new_tenants.book.swamp_hut.title",
+                "fallback": "Recipes of the Mire",
+                "italic": false
+              },
+              "target": "custom_name"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "random_sequence": "new_tenants:leader/swamp_hut"
+}

@@ -1,0 +1,61 @@
+{
+  "type": "minecraft:entity",
+  "pools": [
+    {
+      "rolls": 1,
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:gold_block"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:written_book",
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:written_book_content": {
+                  "title": "Through the Fire",
+                  "author": "Grukh",
+                  "pages": [
+                    {
+                      "translate": "new_tenants.book.ruined_portal.page1",
+                      "fallback": "The gate burned out while we were still crossing. Half of us made it through."
+                    },
+                    {
+                      "translate": "new_tenants.book.ruined_portal.page2",
+                      "fallback": "We wait by the frame for the fire to return. It does not return."
+                    },
+                    {
+                      "translate": "new_tenants.book.ruined_portal.page3",
+                      "fallback": "Take the gold. We cannot carry it home."
+                    }
+                  ],
+                  "resolved": true
+                }
+              }
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "translate": "new_tenants.book.ruined_portal.title",
+                "fallback": "Through the Fire",
+                "italic": false
+              },
+              "target": "custom_name"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "random_sequence": "new_tenants:leader/ruined_portal"
+}
