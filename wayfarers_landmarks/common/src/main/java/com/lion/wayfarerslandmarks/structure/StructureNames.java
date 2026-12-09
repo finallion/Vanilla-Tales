@@ -1,11 +1,10 @@
 package com.lion.wayfarerslandmarks.structure;
 
 import com.lion.wayfarerslandmarks.util.ReadableNames;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-
 import java.util.Map;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.Identifier;
 
 public final class StructureNames {
     private static final Map<String, String> VANILLA_FALLBACKS = Map.ofEntries(
@@ -45,11 +44,11 @@ public final class StructureNames {
 
     private StructureNames() {}
 
-    public static MutableText titleFor(Identifier structureId) {
+    public static MutableComponent titleFor(Identifier structureId) {
         String fallback = structureId.getNamespace().equals("minecraft")
                 ? VANILLA_FALLBACKS.getOrDefault(structureId.getPath(), ReadableNames.titleCase(structureId.getPath()))
                 : ReadableNames.structureTitleCase(structureId.getPath());
         String key = "wayfarers_landmarks.structure." + structureId.getNamespace() + "." + structureId.getPath();
-        return Text.translatableWithFallback(key, fallback);
+        return Component.translatableWithFallback(key, fallback);
     }
 }

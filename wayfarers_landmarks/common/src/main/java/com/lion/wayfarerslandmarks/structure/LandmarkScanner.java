@@ -3,41 +3,8 @@ package com.lion.wayfarerslandmarks.structure;
 import com.lion.wayfarerslandmarks.access.HeldStacksAccess;
 import com.lion.wayfarerslandmarks.mixin.LootableContainerAccessor;
 import com.lion.wayfarerslandmarks.util.ReadableNames;
-import net.minecraft.block.AbstractPressurePlateBlock;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.entity.BarrelBlockEntity;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.ChestBlockEntity;
-import net.minecraft.block.entity.DispenserBlockEntity;
-import net.minecraft.block.entity.LootableContainerBlockEntity;
-import net.minecraft.block.entity.MobSpawnerBlockEntity;
-import net.minecraft.entity.SpawnGroup;
-import net.minecraft.entity.vehicle.StorageMinecartEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.tag.BiomeTags;
-import net.minecraft.registry.tag.TagKey;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.collection.Weighted;
-import net.minecraft.util.math.BlockBox;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.ChunkSectionPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.StructureSpawns;
-import net.minecraft.world.biome.Biome;
-import net.minecraft.world.biome.SpawnSettings;
-import net.minecraft.world.gen.structure.Structure;
-
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -48,15 +15,48 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.Predicate;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BiomeTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.util.random.Weighted;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.vehicle.minecart.AbstractMinecartContainer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.MobSpawnSettings;
+import net.minecraft.world.level.block.BasePressurePlateBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.DispenserBlockEntity;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
+import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureSpawnOverride;
+import net.minecraft.world.phys.AABB;
 
 /// Scans structure pieces for hint positions once each piece's chunks are loaded, and caches the result in memory.
 public final class LandmarkScanner {
     private static final int MAX_CACHE_ENTRIES = 256;
 
     /// Keyed by world so a second world never reuses a stale structure key. Only the server tick thread touches this.
-    private static final Map<ServerWorld, Map<String, LandmarkRecord>> CACHE = new WeakHashMap<>();
+    private static final Map<ServerLevel, Map<String, LandmarkRecord>> CACHE = new WeakHashMap<>();
 
-    private static Map<String, LandmarkRecord> cacheFor(ServerWorld world) {
+    private static Map<String, LandmarkRecord> cacheFor(ServerLevel world) {
         return CACHE.computeIfAbsent(world, w -> new LinkedHashMap<>(32, 0.75f, true) {
             @Override
             protected boolean removeEldestEntry(Map.Entry<String, LandmarkRecord> eldest) {
@@ -64,6 +64,28 @@ public final class LandmarkScanner {
             }
         });
     }
+
+    /// The first matching tag wins, so the order counts.
+    private static final List<Map.Entry<TagKey<Biome>, String>> ICON_TAGS = iconTags(
+            "nether",
+            "the_end",
+            "mushroom",
+            "deep_ocean",
+            "ocean",
+            "snowy",
+            "river",
+            "beach",
+            "desert",
+            "badlands",
+            "jungle",
+            "swamp",
+            "cherry",
+            "savanna",
+            "taiga",
+            "forest",
+            "mountains",
+            "hills"
+    );
 
     private static final List<Map.Entry<TagKey<Biome>, String>> CATEGORY_TAGS = List.of(
             Map.entry(BiomeTags.IS_NETHER, "nether"),
@@ -84,62 +106,84 @@ public final class LandmarkScanner {
     private LandmarkScanner() {}
 
     /// Scans the pieces that are loaded now; later calls pick up the rest as their chunks load.
-    public static LandmarkRecord scan(ServerWorld world, LandmarkSite site) {
+    public static LandmarkRecord scan(ServerLevel world, LandmarkSite site) {
         LandmarkRecord record = cacheFor(world).computeIfAbsent(site.key(), key -> new LandmarkRecord(site.id()));
-        List<BlockBox> boxes = site.boxes();
+        List<BoundingBox> boxes = site.boxes();
         for (int i = 0; i < boxes.size(); i++) {
-            if (record.scannedPieces.contains(i)) continue;
-            BlockBox box = boxes.get(i);
-            if (!isBoxLoaded(world, box)) continue;
+            if (record.scannedPieces.contains(i)) {
+                continue;
+            }
+
+            BoundingBox box = boxes.get(i);
+
+            if (!isBoxLoaded(world, box)) {
+                continue;
+            }
+
             scanPiece(world, box, record);
             record.scannedPieces.add(i);
         }
+
         if (record.biomeCategory == null) {
             BlockPos center = site.bounds().getCenter();
+
             if (isChunkLoadedAt(world, center)) {
                 record.biomeCategory = detectBiomeCategory(world, center);
             }
         }
+
         if (!record.spawnOverridesAdded && site.structure() != null) {
             addSpawnOverrides(site.structure(), record);
             record.spawnOverridesAdded = true;
         }
-        if (site.id().getPath().startsWith("mineshaft")) refreshLootCarts(world, site.bounds(), record);
+
+        if (site.structure() != null) {
+            refreshLootCarts(world, site.bounds(), record);
+        }
+
         return record;
     }
 
     /// Live count of cached positions that still hold a block of the given kind; unloaded ones keep counting.
-    public static int countPresent(ServerWorld world, Set<Long> positions, Predicate<BlockState> stillThere) {
+    public static int countPresent(ServerLevel world, Set<Long> positions, Predicate<BlockState> stillThere) {
         int present = 0;
         for (long packed : positions) {
-            BlockPos pos = BlockPos.fromLong(packed);
-            if (!isChunkLoadedAt(world, pos) || stillThere.test(world.getBlockState(pos))) present++;
+            BlockPos pos = BlockPos.of(packed);
+
+            if (!isChunkLoadedAt(world, pos) || stillThere.test(world.getBlockState(pos))) {
+                present++;
+            }
         }
         return present;
     }
 
-    /// Mineshafts keep their loot in chest minecarts, which are entities, not block entities.
-    private static void refreshLootCarts(ServerWorld world, BlockBox bounds, LandmarkRecord record) {
-        for (StorageMinecartEntity cart : world.getEntitiesByClass(StorageMinecartEntity.class, Box.from(bounds), cart -> true)) {
-            if (record.lootedCarts.contains(cart.getUuid()) || record.unlootedCarts.containsKey(cart.getUuid())) continue;
-            if (cart.getLootTable() != null) {
-                record.unlootedCarts.put(cart.getUuid(), cart.getBlockPos().asLong());
+    /// Chest minecarts hold their loot as entities, not as block entities.
+    private static void refreshLootCarts(ServerLevel world, BoundingBox bounds, LandmarkRecord record) {
+        for (AbstractMinecartContainer cart : world.getEntitiesOfClass(AbstractMinecartContainer.class, AABB.of(bounds), cart -> true)) {
+            if (record.lootedCarts.contains(cart.getUUID()) || record.unlootedCarts.containsKey(cart.getUUID())) {
+                continue;
+            }
+
+            if (cart.getContainerLootTable() != null) {
+                record.unlootedCarts.put(cart.getUUID(), cart.blockPosition().asLong());
             } else {
-                record.lootedCarts.add(cart.getUuid());
+                record.lootedCarts.add(cart.getUUID());
             }
         }
         Iterator<Map.Entry<UUID, Long>> it = record.unlootedCarts.entrySet().iterator();
         while (it.hasNext()) {
             Map.Entry<UUID, Long> entry = it.next();
             boolean looted;
-            if (world.getEntity(entry.getKey()) instanceof StorageMinecartEntity cart && !cart.isRemoved()) {
-                entry.setValue(cart.getBlockPos().asLong());
-                looted = cart.getLootTable() == null;
+
+            if (world.getEntity(entry.getKey()) instanceof AbstractMinecartContainer cart && !cart.isRemoved()) {
+                entry.setValue(cart.blockPosition().asLong());
+                looted = cart.getContainerLootTable() == null;
             } else {
                 // A cart missing where entities are loaded was broken; elsewhere it is only unloaded.
-                BlockPos lastPos = BlockPos.fromLong(entry.getValue());
-                looted = world.isChunkLoaded(ChunkPos.toLong(lastPos)) && world.shouldTickEntityAt(lastPos);
+                BlockPos lastPos = BlockPos.of(entry.getValue());
+                looted = world.areEntitiesLoaded(ChunkPos.pack(lastPos)) && world.isPositionEntityTicking(lastPos);
             }
+
             if (looted) {
                 it.remove();
                 record.lootedCarts.add(entry.getKey());
@@ -147,20 +191,27 @@ public final class LandmarkScanner {
         }
     }
 
-    public static int countHiddenUnlooted(ServerWorld world, LandmarkRecord record) {
+    public static int countHiddenUnlooted(ServerLevel world, LandmarkRecord record) {
         int hidden = 0;
         for (long pos : record.hiddenContainerPositions) {
-            BlockPos blockPos = BlockPos.fromLong(pos);
-            if (record.lootPositions.contains(pos) && hasLootTable(world, blockPos) && allNeighboursOpaque(world, blockPos)) hidden++;
+            BlockPos blockPos = BlockPos.of(pos);
+
+            if (record.lootPositions.contains(pos) && hasLootTable(world, blockPos) && allNeighboursOpaque(world, blockPos)) {
+                hidden++;
+            }
         }
         return hidden;
     }
 
     /// Live count of the cached loot positions that still have a loot table, evaluated at display time.
-    public static int countUnlooted(ServerWorld world, LandmarkRecord record) {
+    public static int countUnlooted(ServerLevel world, LandmarkRecord record) {
         int unlooted = 0;
         for (long pos : record.lootPositions) {
-            if (hasLootTable(world, BlockPos.fromLong(pos))) unlooted++;
+            BlockPos blockPos = BlockPos.of(pos);
+
+            if (!isChunkLoadedAt(world, blockPos) || hasLootTable(world, blockPos)) {
+                unlooted++;
+            }
         }
         return unlooted;
     }
@@ -176,12 +227,16 @@ public final class LandmarkScanner {
             remaining.remove(seed);
             stack.push(seed);
             while (!stack.isEmpty()) {
-                BlockPos pos = BlockPos.fromLong(stack.pop());
+                BlockPos pos = BlockPos.of(stack.pop());
                 for (int dx = -1; dx <= 1; dx++) {
                     for (int dy = -1; dy <= 1; dy++) {
                         for (int dz = -1; dz <= 1; dz++) {
-                            if (dx == 0 && dy == 0 && dz == 0) continue;
-                            long neighbour = pos.add(dx, dy, dz).asLong();
+                            if (dx == 0 && dy == 0 && dz == 0) {
+                                continue;
+                            }
+
+                            long neighbour = pos.offset(dx, dy, dz).asLong();
+
                             if (remaining.remove(neighbour)) {
                                 stack.push(neighbour);
                             } else if (record.trapConnectorPositions.contains(neighbour) && visitedConnectors.add(neighbour)) {
@@ -196,29 +251,28 @@ public final class LandmarkScanner {
         return clusters;
     }
 
-    private static void scanPiece(ServerWorld world, BlockBox box, LandmarkRecord record) {
-        for (BlockPos pos : (Iterable<BlockPos>) BlockPos.stream(box)::iterator) {
+    private static void scanPiece(ServerLevel world, BoundingBox box, LandmarkRecord record) {
+        for (BlockPos pos : (Iterable<BlockPos>) BlockPos.betweenClosedStream(box)::iterator) {
             BlockState state = world.getBlockState(pos);
             Block block = state.getBlock();
             BlockEntity blockEntity = world.getBlockEntity(pos);
 
-            if (blockEntity instanceof LootableContainerBlockEntity container) {
+            if (blockEntity instanceof RandomizableContainerBlockEntity container) {
                 scanContainer(world, pos, container, record);
-            } else if (blockEntity instanceof MobSpawnerBlockEntity spawner) {
+            } else if (blockEntity instanceof SpawnerBlockEntity spawner) {
                 record.spawnerPositions.add(pos.asLong());
                 addSpawnerTypes(world, spawner, record);
             }
 
-            if (block == Blocks.TRIPWIRE_HOOK || block == Blocks.TNT) {
+            if (state.is(LandmarkTags.TRAPS)) {
                 record.trapPositions.add(pos.asLong());
-            } else if (block instanceof AbstractPressurePlateBlock && isNearDanger(world, pos)) {
+            } else if (block instanceof BasePressurePlateBlock && isNearDanger(world, pos)) {
                 record.trapPositions.add(pos.asLong());
             } else if (block == Blocks.TRIPWIRE || block == Blocks.REDSTONE_WIRE) {
                 record.trapConnectorPositions.add(pos.asLong());
             }
 
-            if (block == Blocks.PISTON || block == Blocks.STICKY_PISTON || block == Blocks.REPEATER
-                    || block == Blocks.COMPARATOR || block == Blocks.OBSERVER || block == Blocks.LEVER) {
+            if (state.is(LandmarkTags.REDSTONE_HINTS)) {
                 record.redstonePositions.add(pos.asLong());
             }
 
@@ -229,15 +283,22 @@ public final class LandmarkScanner {
     }
 
     /// A dispenser or dropper is a trap, never loot, even while its jungle-temple loot table has not fired yet.
-    private static void scanContainer(ServerWorld world, BlockPos pos, LootableContainerBlockEntity container, LandmarkRecord record) {
+    private static void scanContainer(
+            ServerLevel world,
+            BlockPos pos,
+            RandomizableContainerBlockEntity container,
+            LandmarkRecord record
+    ) {
         LootableContainerAccessor accessor = (LootableContainerAccessor) container;
         boolean hasLootTable = accessor.wayfarersLandmarks$getLootTable() != null;
 
         if (container instanceof DispenserBlockEntity dispenser) {
-            if (hasLootTable || hasArrow((HeldStacksAccess) dispenser)) record.trapPositions.add(pos.asLong());
+            if (hasLootTable || hasArrow((HeldStacksAccess) dispenser)) {
+                record.trapPositions.add(pos.asLong());
+            }
         } else if (container instanceof ChestBlockEntity) {
             record.lootPositions.add(pos.asLong());
-        } else if (container instanceof BarrelBlockEntity && hasLootTable) {
+        } else if (hasLootTable) {
             record.lootPositions.add(pos.asLong());
         }
 
@@ -248,87 +309,140 @@ public final class LandmarkScanner {
 
     private static boolean hasArrow(HeldStacksAccess heldStacks) {
         for (ItemStack stack : heldStacks.wayfarersLandmarks$getInvStackList()) {
-            if (stack.isOf(Items.ARROW)) return true;
+            if (stack.is(Items.ARROW)) {
+                return true;
+            }
         }
         return false;
     }
 
     /// Never reads a neighbour outside the scanned piece box before checking its chunk is loaded.
-    private static boolean isNearDanger(ServerWorld world, BlockPos pos) {
+    private static boolean isNearDanger(ServerLevel world, BlockPos pos) {
         for (Direction direction : Direction.values()) {
-            BlockPos neighbour = pos.offset(direction);
-            if (!isChunkLoadedAt(world, neighbour)) continue;
+            BlockPos neighbour = pos.relative(direction);
+
+            if (!isChunkLoadedAt(world, neighbour)) {
+                continue;
+            }
+
             Block block = world.getBlockState(neighbour).getBlock();
-            if (block == Blocks.TNT || block == Blocks.DISPENSER) return true;
+
+            if (block == Blocks.TNT || block == Blocks.DISPENSER) {
+                return true;
+            }
         }
         return false;
     }
 
-    private static boolean allNeighboursOpaque(ServerWorld world, BlockPos pos) {
+    private static boolean allNeighboursOpaque(ServerLevel world, BlockPos pos) {
         for (Direction direction : Direction.values()) {
-            BlockPos neighbour = pos.offset(direction);
-            if (!isChunkLoadedAt(world, neighbour)) return false;
-            if (!world.getBlockState(neighbour).isOpaqueFullCube()) return false;
+            BlockPos neighbour = pos.relative(direction);
+
+            if (!isChunkLoadedAt(world, neighbour)) {
+                return false;
+            }
+
+            if (!world.getBlockState(neighbour).isSolidRender()) {
+                return false;
+            }
         }
         return true;
     }
 
-    private static boolean hasLootTable(ServerWorld world, BlockPos pos) {
-        if (!isChunkLoadedAt(world, pos)) return false;
+    private static boolean hasLootTable(ServerLevel world, BlockPos pos) {
+        if (!isChunkLoadedAt(world, pos)) {
+            return false;
+        }
+
         BlockEntity blockEntity = world.getBlockEntity(pos);
-        if (!(blockEntity instanceof LootableContainerBlockEntity container)) return false;
+
+        if (!(blockEntity instanceof RandomizableContainerBlockEntity container)) {
+            return false;
+        }
+
         return ((LootableContainerAccessor) container).wayfarersLandmarks$getLootTable() != null;
     }
 
     /// Reads the entity ids a spawner may spawn from its saved NBT, without touching its private fields.
-    private static void addSpawnerTypes(ServerWorld world, MobSpawnerBlockEntity spawner, LandmarkRecord record) {
-        NbtCompound nbt = spawner.createNbt(world.getRegistryManager());
-        NbtCompound spawnData = nbt.getCompoundOrEmpty("SpawnData");
+    private static void addSpawnerTypes(ServerLevel world, SpawnerBlockEntity spawner, LandmarkRecord record) {
+        CompoundTag nbt = spawner.saveWithoutMetadata(world.registryAccess());
+        CompoundTag spawnData = nbt.getCompoundOrEmpty("SpawnData");
         addEntityId(spawnData.getCompoundOrEmpty("entity"), record);
-        NbtList potentials = nbt.getListOrEmpty("SpawnPotentials");
+        ListTag potentials = nbt.getListOrEmpty("SpawnPotentials");
         for (int i = 0; i < potentials.size(); i++) {
-            NbtCompound entity = potentials.getCompoundOrEmpty(i).getCompoundOrEmpty("data").getCompoundOrEmpty("entity");
+            CompoundTag entity = potentials.getCompoundOrEmpty(i).getCompoundOrEmpty("data").getCompoundOrEmpty("entity");
             addEntityId(entity, record);
         }
     }
 
-    private static void addEntityId(NbtCompound entityNbt, LandmarkRecord record) {
-        if (!entityNbt.contains("id")) return;
-        Identifier id = Identifier.tryParse(entityNbt.getString("id", ""));
-        if (id != null) record.monsterTypes.add(id);
+    private static void addEntityId(CompoundTag entityNbt, LandmarkRecord record) {
+        if (!entityNbt.contains("id")) {
+            return;
+        }
+
+        Identifier id = Identifier.tryParse(entityNbt.getStringOr("id", ""));
+
+        if (id != null) {
+            record.monsterTypes.add(id);
+        }
     }
 
     private static void addSpawnOverrides(Structure structure, LandmarkRecord record) {
-        StructureSpawns spawns = structure.getStructureSpawns().get(SpawnGroup.MONSTER);
-        if (spawns == null) return;
-        for (Weighted<SpawnSettings.SpawnEntry> entry : spawns.spawns().getEntries()) {
-            record.monsterTypes.add(Registries.ENTITY_TYPE.getId(entry.value().type()));
+        StructureSpawnOverride spawns = structure.spawnOverrides().get(MobCategory.MONSTER);
+
+        if (spawns == null) {
+            return;
+        }
+
+        for (Weighted<MobSpawnSettings.SpawnerData> entry : spawns.spawns().unwrap()) {
+            record.monsterTypes.add(BuiltInRegistries.ENTITY_TYPE.getKey(entry.value().type()));
         }
     }
 
-    private static String detectBiomeCategory(ServerWorld world, BlockPos pos) {
+    private static String detectBiomeCategory(ServerLevel world, BlockPos pos) {
         var biomeEntry = world.getBiome(pos);
-        for (Map.Entry<TagKey<Biome>, String> category : CATEGORY_TAGS) {
-            if (biomeEntry.isIn(category.getKey())) return category.getValue();
+        for (Map.Entry<TagKey<Biome>, String> category : ICON_TAGS) {
+            if (biomeEntry.is(category.getKey())) {
+                return category.getValue();
+            }
         }
-        Identifier biomeId = biomeEntry.getKey().map(RegistryKey::getValue).orElse(null);
+
+        for (Map.Entry<TagKey<Biome>, String> category : CATEGORY_TAGS) {
+            if (biomeEntry.is(category.getKey())) {
+                return category.getValue();
+            }
+        }
+        Identifier biomeId = biomeEntry.unwrapKey().map(ResourceKey::identifier).orElse(null);
         return biomeId == null ? "unknown" : ReadableNames.titleCase(biomeId.getPath());
     }
 
-    /// The holder level alone passes while a chunk still generates; only a finished chunk is safe to read.
-    private static boolean isChunkLoadedAt(ServerWorld world, BlockPos pos) {
-        return world.getChunkManager().getWorldChunk(ChunkSectionPos.getSectionCoord(pos.getX()),
-                ChunkSectionPos.getSectionCoord(pos.getZ())) != null;
+    private static List<Map.Entry<TagKey<Biome>, String>> iconTags(String... categories) {
+        return Arrays.stream(categories)
+                .map(category -> Map.entry(
+                        TagKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath("wayfarers_landmarks", "icon/" + category)),
+                        category
+                ))
+                .toList();
     }
 
-    private static boolean isBoxLoaded(ServerWorld world, BlockBox box) {
-        int minChunkX = ChunkSectionPos.getSectionCoord(box.getMinX());
-        int maxChunkX = ChunkSectionPos.getSectionCoord(box.getMaxX());
-        int minChunkZ = ChunkSectionPos.getSectionCoord(box.getMinZ());
-        int maxChunkZ = ChunkSectionPos.getSectionCoord(box.getMaxZ());
+    /// The holder level alone passes while a chunk still generates; only a finished chunk is safe to read.
+    private static boolean isChunkLoadedAt(ServerLevel world, BlockPos pos) {
+        return world.getChunkSource().getChunkNow(
+                SectionPos.blockToSectionCoord(pos.getX()),
+                SectionPos.blockToSectionCoord(pos.getZ())
+        ) != null;
+    }
+
+    private static boolean isBoxLoaded(ServerLevel world, BoundingBox box) {
+        int minChunkX = SectionPos.blockToSectionCoord(box.minX());
+        int maxChunkX = SectionPos.blockToSectionCoord(box.maxX());
+        int minChunkZ = SectionPos.blockToSectionCoord(box.minZ());
+        int maxChunkZ = SectionPos.blockToSectionCoord(box.maxZ());
         for (int x = minChunkX; x <= maxChunkX; x++) {
             for (int z = minChunkZ; z <= maxChunkZ; z++) {
-                if (world.getChunkManager().getWorldChunk(x, z) == null) return false;
+                if (world.getChunkSource().getChunkNow(x, z) == null) {
+                    return false;
+                }
             }
         }
         return true;

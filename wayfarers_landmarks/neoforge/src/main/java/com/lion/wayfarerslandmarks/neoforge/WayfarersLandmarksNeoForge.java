@@ -15,6 +15,7 @@ public class WayfarersLandmarksNeoForge {
     public WayfarersLandmarksNeoForge(IEventBus modBus, Dist dist) {
         WayfarersLandmarks.init();
         modBus.addListener(this::registerPayloads);
+
         if (dist == Dist.CLIENT) {
             WayfarersLandmarksHud.init(modBus);
         }

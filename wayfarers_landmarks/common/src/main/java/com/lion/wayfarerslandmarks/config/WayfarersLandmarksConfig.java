@@ -15,6 +15,7 @@ public class WayfarersLandmarksConfig {
     private static WayfarersLandmarksConfig instance = new WayfarersLandmarksConfig();
 
     public int showAgainAfterMinutes = 0;
+    public boolean alwaysShowFullTitle = false;
 
     public boolean lootHint = true;
     public boolean lootedHint = true;
@@ -40,14 +41,20 @@ public class WayfarersLandmarksConfig {
         try {
             if (Files.exists(file)) {
                 WayfarersLandmarksConfig loaded = GSON.fromJson(Files.readString(file), WayfarersLandmarksConfig.class);
-                if (loaded != null) instance = loaded;
+
+                if (loaded != null) {
+                    instance = loaded;
+                }
             }
         } catch (IOException | JsonSyntaxException e) {
             WayfarersLandmarks.LOGGER.error("Could not read {}, using defaults", file, e);
             parseFailed = true;
         }
         instance.showAgainAfterMinutes = Math.max(0, instance.showAgainAfterMinutes);
-        if (!parseFailed) save();
+
+        if (!parseFailed) {
+            save();
+        }
     }
 
     public static void save() {

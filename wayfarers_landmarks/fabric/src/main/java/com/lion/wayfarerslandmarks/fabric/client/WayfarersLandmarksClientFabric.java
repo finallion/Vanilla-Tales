@@ -8,16 +8,20 @@ import com.lion.wayfarerslandmarks.network.LandmarkPayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.SpecialGuiElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.resources.Identifier;
 
 public class WayfarersLandmarksClientFabric implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         HudConfig.load();
-        SpecialGuiElementRegistry.register(context -> FadingItemDrawer.newRenderer(context.vertexConsumers()));
+        PictureInPictureRendererRegistry.register(context -> FadingItemDrawer.newRenderer());
         ClientPlayNetworking.registerGlobalReceiver(LandmarkPayload.ID, (payload, context) -> HudState.accept(payload));
-        HudRenderCallback.EVENT.register((context, tickCounter) -> LandmarkHudRenderer.render(context));
+        HudElementRegistry.addLast(
+                Identifier.fromNamespaceAndPath("wayfarers_landmarks", "title"),
+                (context, tickCounter) -> LandmarkHudRenderer.render(context)
+        );
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> HudState.reset());
     }
 }
