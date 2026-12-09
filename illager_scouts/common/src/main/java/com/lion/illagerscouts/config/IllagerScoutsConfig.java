@@ -37,14 +37,20 @@ public final class IllagerScoutsConfig {
         try {
             if (Files.exists(file)) {
                 IllagerScoutsConfig loaded = GSON.fromJson(Files.readString(file), IllagerScoutsConfig.class);
-                if (loaded != null) instance = loaded;
+
+                if (loaded != null) {
+                    instance = loaded;
+                }
             }
         } catch (IOException | JsonSyntaxException e) {
             IllagerScouts.LOGGER.error("Could not read {}, using defaults", file, e);
             parseFailed = true;
         }
         instance.clamp();
-        if (!parseFailed) save();
+
+        if (!parseFailed) {
+            save();
+        }
     }
 
     private void clamp() {

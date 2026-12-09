@@ -2,7 +2,6 @@ package com.lion.illagerscouts.state;
 
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtList;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Uuids;
 import net.minecraft.world.PersistentState;
@@ -20,11 +19,10 @@ public final class ScoutForecastState extends PersistentState {
     public static final String ID = "illager_scouts";
     private static final PersistentStateType<ScoutForecastState> TYPE = new PersistentStateType<>(
             ID,
-            context -> new ScoutForecastState(),
-            context -> NbtCompound.CODEC.xmap(
-                    nbt -> ScoutForecastState.fromNbt(nbt, context.getWorldOrThrow().getRegistryManager()),
-                    state -> state.writeNbt(new NbtCompound(), context.getWorldOrThrow().getRegistryManager())),
-            null);
+            ScoutForecastState::new,
+            NbtCompound.CODEC.xmap(ScoutForecastState::fromNbt, state -> state.writeNbt(new NbtCompound())),
+            null
+    );
 
     private final Map<Long, Forecast> forecasts = new HashMap<>();
 
@@ -78,24 +76,28 @@ public final class ScoutForecastState extends PersistentState {
         return Map.copyOf(forecasts);
     }
 
-    private static ScoutForecastState fromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
+    private static ScoutForecastState fromNbt(NbtCompound nbt) {
         ScoutForecastState state = new ScoutForecastState();
         NbtList list = nbt.getListOrEmpty("Forecasts");
         for (int i = 0; i < list.size(); i++) {
             NbtCompound entry = list.getCompoundOrEmpty(i);
             Optional<UUID> scoutUuid = entry.get("ScoutUuid", Uuids.INT_STREAM_CODEC);
+
             if (entry.getLong("Bell").isEmpty() || entry.getLong("Due").isEmpty()
                     || scoutUuid.isEmpty() || entry.getLong("Post").isEmpty()) {
                 continue;
             }
+
             Long mapTarget = entry.getLong("MapTarget").orElse(null);
-            state.forecasts.put(entry.getLong("Bell").get(),
-                    new Forecast(entry.getLong("Due").get(), scoutUuid.get(), entry.getLong("Post").get(), mapTarget));
+            state.forecasts.put(
+                    entry.getLong("Bell").get(),
+                    new Forecast(entry.getLong("Due").get(), scoutUuid.get(), entry.getLong("Post").get(), mapTarget)
+            );
         }
         return state;
     }
 
-    public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
+    public NbtCompound writeNbt(NbtCompound nbt) {
         NbtList list = new NbtList();
         for (Map.Entry<Long, Forecast> entry : forecasts.entrySet()) {
             NbtCompound entryNbt = new NbtCompound();
@@ -103,9 +105,11 @@ public final class ScoutForecastState extends PersistentState {
             entryNbt.putLong("Due", entry.getValue().dueTick());
             entryNbt.put("ScoutUuid", Uuids.INT_STREAM_CODEC, entry.getValue().scoutUuid());
             entryNbt.putLong("Post", entry.getValue().scoutPost());
+
             if (entry.getValue().mapTarget() != null) {
                 entryNbt.putLong("MapTarget", entry.getValue().mapTarget());
             }
+
             list.add(entryNbt);
         }
         nbt.put("Forecasts", list);

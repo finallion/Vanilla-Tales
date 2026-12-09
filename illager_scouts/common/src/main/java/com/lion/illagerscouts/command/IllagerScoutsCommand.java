@@ -1,5 +1,7 @@
 package com.lion.illagerscouts.command;
 
+import net.minecraft.command.permission.Permission;
+import net.minecraft.command.permission.PermissionLevel;
 import com.lion.illagerscouts.state.ScoutForecastState;
 import com.lion.illagerscouts.village.ForecastService;
 import com.mojang.brigadier.CommandDispatcher;
@@ -16,7 +18,7 @@ public final class IllagerScoutsCommand {
 
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
         dispatcher.register(CommandManager.literal("illagerscouts")
-                .requires(source -> source.hasPermissionLevel(2))
+                .requires(source -> source.getPermissions().hasPermission(new Permission.Level(PermissionLevel.GAMEMASTERS)))
                 .then(CommandManager.literal("forecast").executes(IllagerScoutsCommand::forecast))
                 .then(CommandManager.literal("patrol").executes(IllagerScoutsCommand::patrol)));
     }
@@ -42,16 +44,20 @@ public final class IllagerScoutsCommand {
         ServerPlayerEntity player = source.getPlayerOrThrow();
         ServerWorld world = source.getWorld();
         Long bellKey = ForecastService.nearestForecastBell(world, player.getBlockPos());
+
         if (bellKey == null) {
             source.sendFeedback(() -> Text.literal("No forecast pending."), false);
             return 0;
         }
+
         ScoutForecastState state = ScoutForecastState.get(world);
         ScoutForecastState.Forecast forecast = state.get(bellKey);
+
         if (forecast == null || !ForecastService.triggerPatrol(world, bellKey, forecast, state)) {
             source.sendFeedback(() -> Text.literal("No valid spawn spot for the patrol."), false);
             return 0;
         }
+
         source.sendFeedback(() -> Text.literal("Patrol triggered."), false);
         return 1;
     }

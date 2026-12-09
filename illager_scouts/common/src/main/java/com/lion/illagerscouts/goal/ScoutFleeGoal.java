@@ -23,7 +23,8 @@ public final class ScoutFleeGoal<T extends LivingEntity> extends FleeEntityGoal<
     @Override
     public void stop() {
         super.stop();
-        if (scout.getWorld() instanceof ServerWorld world) {
+
+        if (scout.getEntityWorld() instanceof ServerWorld world) {
             ForecastService.handleFleeEnded(world, scout);
         }
     }

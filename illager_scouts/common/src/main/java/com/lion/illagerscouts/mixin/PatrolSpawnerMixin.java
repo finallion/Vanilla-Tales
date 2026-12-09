@@ -21,10 +21,16 @@ public abstract class PatrolSpawnerMixin {
 
     @Inject(method = "spawnPillager", at = @At("HEAD"), cancellable = true)
     private void illagerScouts$forecastInsteadOfSpawn(
-            ServerWorld world, BlockPos pos, Random random, boolean captain, CallbackInfoReturnable<Boolean> cir) {
+            ServerWorld world,
+            BlockPos pos,
+            Random random,
+            boolean captain,
+            CallbackInfoReturnable<Boolean> cir
+    ) {
         if (!captain || !illagerScouts$vanillaWouldSpawn(world, pos, random)) {
             return;
         }
+
         if (ForecastService.createForecast(world, pos, random) == ForecastService.Result.CREATED) {
             cir.setReturnValue(false);
         }

@@ -74,9 +74,11 @@ public abstract class PillagerEntityMixin implements ScoutData {
         if (illagerScouts$bell != null) {
             view.putLong("illager_scouts:scout", illagerScouts$bell.asLong());
         }
+
         if (illagerScouts$post != null) {
             view.putLong("illager_scouts:post", illagerScouts$post.asLong());
         }
+
         if (illagerScouts$returnCooldownUntil != 0L) {
             view.putLong("illager_scouts:return_after", illagerScouts$returnCooldownUntil);
         }

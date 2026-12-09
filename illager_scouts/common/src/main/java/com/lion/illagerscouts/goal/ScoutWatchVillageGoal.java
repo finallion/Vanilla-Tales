@@ -41,9 +41,11 @@ public final class ScoutWatchVillageGoal extends Goal {
     @Override
     public void start() {
         ScoutData data = (ScoutData) scout;
+
         if (data.illagerScouts$getPost() == null) {
             data.illagerScouts$setPost(scout.getBlockPos());
         }
+
         returningToPost = null;
         nextRepathTick = 0L;
     }
@@ -55,19 +57,24 @@ public final class ScoutWatchVillageGoal extends Goal {
         scout.getLookControl().lookAt(bell.getX() + 0.5, bell.getY() + 1.0, bell.getZ() + 0.5);
         scout.setBodyYaw(turnToward(scout.bodyYaw, targetYaw(bell), BODY_TURN_SPEED));
         BlockPos post = data.illagerScouts$getPost();
-        if (post == null || scout.getWorld().getTime() < data.illagerScouts$getReturnCooldownUntil()) {
+
+        if (post == null || scout.getEntityWorld().getTime() < data.illagerScouts$getReturnCooldownUntil()) {
             return;
         }
+
         if (isAtPost(post)) {
             returningToPost = null;
             return;
         }
+
         trackProgressToward(post);
-        long now = scout.getWorld().getTime();
+        long now = scout.getEntityWorld().getTime();
+
         if (now - lastProgressTick >= STUCK_TICKS && !hasNearbyPlayer()) {
             snapToPost(post);
             return;
         }
+
         if (scout.getNavigation().isIdle() && now >= nextRepathTick) {
             scout.getNavigation().startMovingTo(post.getX() + 0.5, post.getY(), post.getZ() + 0.5, 1.0);
             nextRepathTick = now + REPATH_INTERVAL_TICKS;
@@ -83,13 +90,16 @@ public final class ScoutWatchVillageGoal extends Goal {
 
     /// Resets the stuck timer when the scout gets closer to the post.
     private void trackProgressToward(BlockPos post) {
-        long now = scout.getWorld().getTime();
+        long now = scout.getEntityWorld().getTime();
+
         if (!post.equals(returningToPost)) {
             returningToPost = post;
             bestDistanceSquared = Double.MAX_VALUE;
             lastProgressTick = now;
         }
+
         double distanceSquared = scout.squaredDistanceTo(post.getX() + 0.5, post.getY(), post.getZ() + 0.5);
+
         if (distanceSquared < bestDistanceSquared) {
             bestDistanceSquared = distanceSquared;
             lastProgressTick = now;
@@ -97,14 +107,18 @@ public final class ScoutWatchVillageGoal extends Goal {
     }
 
     private boolean hasNearbyPlayer() {
-        return scout.getWorld().getClosestPlayer(scout.getX(), scout.getY(), scout.getZ(), STUCK_PLAYER_RANGE, false) != null;
+        return scout.getEntityWorld().getClosestPlayer(scout.getX(), scout.getY(), scout.getZ(), STUCK_PLAYER_RANGE, false) != null;
     }
 
     private void snapToPost(BlockPos post) {
-        World world = scout.getWorld();
+        World world = scout.getEntityWorld();
         Box box = scout.getType().getDimensions().getBoxAt(post.getX() + 0.5, post.getY(), post.getZ() + 0.5);
+
         if (!world.isSpaceEmpty(scout, box) || !world.getFluidState(post).isEmpty()
-            || !world.getFluidState(post.down()).isEmpty()) return;
+            || !world.getFluidState(post.down()).isEmpty()) {
+            return;
+        }
+
         scout.getNavigation().stop();
         scout.refreshPositionAndAngles(post.getX() + 0.5, post.getY(), post.getZ() + 0.5, scout.getYaw(), scout.getPitch());
         returningToPost = null;
