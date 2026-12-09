@@ -21,7 +21,10 @@ public abstract class DecoratedPotBlockEntityMixin implements SherdFindsAccess {
 
     @Inject(method = "writeData", at = @At("TAIL"))
     private void sherdstories$writeFinds(WriteView view, CallbackInfo ci) {
-        if (PotFinds.isAllEmpty(this.sherdstories$finds)) return;
+        if (PotFinds.isAllEmpty(this.sherdstories$finds)) {
+            return;
+        }
+
         WriteView.ListAppender<NbtCompound> appender = view.getListAppender(PotFinds.NBT_KEY, NbtCompound.CODEC);
         for (int i = 0; i < this.sherdstories$finds.size(); i++) {
             appender.add(this.sherdstories$finds.getCompoundOrEmpty(i));
@@ -31,7 +34,9 @@ public abstract class DecoratedPotBlockEntityMixin implements SherdFindsAccess {
     @Inject(method = "readData", at = @At("TAIL"))
     private void sherdstories$readFinds(ReadView view, CallbackInfo ci) {
         NbtList list = new NbtList();
-        for (NbtCompound find : view.getTypedListView(PotFinds.NBT_KEY, NbtCompound.CODEC)) list.add(find);
+        for (NbtCompound find : view.getTypedListView(PotFinds.NBT_KEY, NbtCompound.CODEC)) {
+            list.add(find);
+        }
         this.sherdstories$finds = list.size() == 4 ? list : PotFinds.empty();
     }
 

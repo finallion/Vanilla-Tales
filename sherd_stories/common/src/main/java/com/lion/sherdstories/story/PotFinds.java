@@ -1,8 +1,8 @@
 package com.lion.sherdstories.story;
 
-import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.NbtComponent;
+import net.minecraft.entity.TypedEntityData;
+import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
@@ -19,8 +19,8 @@ public final class PotFinds {
 
     @Nullable
     public static NbtCompound readBlockEntityNbt(ItemStack pot) {
-        NbtComponent component = pot.get(DataComponentTypes.BLOCK_ENTITY_DATA);
-        return component != null ? component.copyNbt() : null;
+        TypedEntityData<BlockEntityType<?>> component = pot.get(DataComponentTypes.BLOCK_ENTITY_DATA);
+        return component != null ? component.copyNbtWithoutId() : null;
     }
 
     public static void writeBlockEntityNbt(ItemStack pot, NbtCompound blockEntityNbt) {
@@ -31,7 +31,9 @@ public final class PotFinds {
 
     public static NbtList empty() {
         NbtList list = new NbtList();
-        for (int i = 0; i < 4; i++) list.add(new NbtCompound());
+        for (int i = 0; i < 4; i++) {
+            list.add(new NbtCompound());
+        }
         return list;
     }
 
@@ -47,8 +49,12 @@ public final class PotFinds {
     public static NbtList read(@Nullable NbtCompound root) {
         if (root != null) {
             NbtList list = root.getListOrEmpty(NBT_KEY);
-            if (list.size() == 4) return list.copy();
+
+            if (list.size() == 4) {
+                return list.copy();
+            }
         }
+
         return empty();
     }
 
@@ -62,18 +68,30 @@ public final class PotFinds {
 
     public static boolean isAllEmpty(NbtList finds) {
         for (int i = 0; i < finds.size(); i++) {
-            if (!finds.getCompoundOrEmpty(i).isEmpty()) return false;
+            if (!finds.getCompoundOrEmpty(i).isEmpty()) {
+                return false;
+            }
         }
         return true;
     }
 
     public static boolean isComplete(NbtList finds) {
-        if (finds.size() != 4) return false;
+        if (finds.size() != 4) {
+            return false;
+        }
+
         NbtCompound first = finds.getCompoundOrEmpty(0);
-        if (!SherdFind.isValid(first)) return false;
+
+        if (!SherdFind.isValid(first)) {
+            return false;
+        }
+
         for (int i = 1; i < 4; i++) {
             NbtCompound find = finds.getCompoundOrEmpty(i);
-            if (!SherdFind.isValid(find) || !SherdFind.sameOrigin(first, find)) return false;
+
+            if (!SherdFind.isValid(find) || !SherdFind.sameOrigin(first, find)) {
+                return false;
+            }
         }
         return true;
     }
