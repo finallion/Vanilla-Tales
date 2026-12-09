@@ -5,8 +5,11 @@
   "name": "${mod_name}",
   "description": "${mod_description}",
   "authors": [
-    "Finallion"
+    "LithiumPlus"
   ],
+  "contact": {
+    "issues": "https://github.com/finallion/Vanilla-Tales/issues"
+  },
   "license": "GPL-3.0-only",
   "icon": "assets/${mod_id}/icon.png",
   "environment": "*",
