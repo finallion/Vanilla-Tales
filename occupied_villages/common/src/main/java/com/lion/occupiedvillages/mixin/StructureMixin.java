@@ -30,13 +30,29 @@ public abstract class StructureMixin {
 
     @Inject(method = "createStructureStart", at = @At("RETURN"))
     private void occupiedVillages$rollOccupation(
-        RegistryEntry<Structure> structure, RegistryKey<World> dimension, DynamicRegistryManager registryManager, ChunkGenerator chunkGenerator,
-        BiomeSource biomeSource, NoiseConfig noiseConfig, StructureTemplateManager structureTemplateManager, long seed, ChunkPos chunkPos,
-        int references, HeightLimitView world, Predicate<RegistryEntry<Biome>> validBiomes, CallbackInfoReturnable<StructureStart> cir
+            RegistryEntry<Structure> structure,
+            RegistryKey<World> dimension,
+            DynamicRegistryManager registryManager,
+            ChunkGenerator chunkGenerator,
+            BiomeSource biomeSource,
+            NoiseConfig noiseConfig,
+            StructureTemplateManager structureTemplateManager,
+            long seed,
+            ChunkPos chunkPos,
+            int references,
+            HeightLimitView world,
+            Predicate<RegistryEntry<Biome>> validBiomes,
+            CallbackInfoReturnable<StructureStart> cir
     ) {
         StructureStart start = cir.getReturnValue();
-        if (start == null || !start.hasChildren()) return;
-        if (!structure.isIn(StructureTags.VILLAGE)) return;
+
+        if (start == null || !start.hasChildren()) {
+            return;
+        }
+
+        if (!structure.isIn(StructureTags.VILLAGE)) {
+            return;
+        }
 
         boolean occupied = OccupationRoll.shouldOccupy(seed, chunkPos, OccupiedVillagesConfig.get().occupiedChance);
         ((StructureStartMark) (Object) start).occupiedVillages$setMarked(occupied);

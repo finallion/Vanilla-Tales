@@ -9,18 +9,22 @@ import net.minecraft.block.entity.ChestBlockEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.VexEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.ItemScatterer;
+import net.minecraft.util.TypeFilter;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /// Undoes an occupation once every garrison member is gone. Captives free themselves lazily,
@@ -29,10 +33,10 @@ public final class VillageLiberator {
     private VillageLiberator() {}
 
     public static void liberate(ServerWorld world, VillageRecord record) {
+        removeRaiderSummons(world, record);
         discardGarrison(world, record);
         record.status = VillageStatus.LIBERATED;
         restorePendingDoors(world, record);
-        removeRaiderSummons(world, record);
         grantHeroOfTheVillage(world, record);
         FireworkFactory.celebrateLiberation(world, record.bellPos, world.getRandom(), 5);
         spawnSpoilsChests(world, record);
@@ -41,18 +45,47 @@ public final class VillageLiberator {
     private static void discardGarrison(ServerWorld world, VillageRecord record) {
         for (VillageRecord.GarrisonMember member : record.garrison) {
             Entity entity = world.getEntity(member.uuid);
-            if (entity != null) entity.discard();
+
+            if (entity != null) {
+                entity.discard();
+            }
         }
         record.garrison.clear();
     }
 
     /// A vex outlives the evoker that summoned it and would otherwise kill the freed captives.
     private static void removeRaiderSummons(ServerWorld world, VillageRecord record) {
-        Box box = new Box(record.perimeterMin.getX(), record.perimeterMin.getY(), record.perimeterMin.getZ(),
-            record.perimeterMax.getX() + 1, record.perimeterMax.getY() + 1, record.perimeterMax.getZ() + 1).expand(16.0);
-        for (VexEntity vex : world.getEntitiesByClass(VexEntity.class, box, Entity::isAlive)) {
+        Set<UUID> garrisonIds = new HashSet<>();
+        for (VillageRecord.GarrisonMember member : record.garrison) {
+            garrisonIds.add(member.uuid);
+        }
+
+        Box perimeter = new Box(
+                record.perimeterMin.getX(),
+                record.perimeterMin.getY(),
+                record.perimeterMin.getZ(),
+                record.perimeterMax.getX() + 1,
+                record.perimeterMax.getY() + 1,
+                record.perimeterMax.getZ() + 1
+        );
+        List<? extends VexEntity> summons = world.getEntitiesByType(
+                TypeFilter.instanceOf(VexEntity.class),
+                vex -> vex.isAlive() && isGarrisonSummon(vex, garrisonIds, perimeter)
+        );
+        for (VexEntity vex : summons) {
             vex.discard();
         }
+    }
+
+    /// A vex without a living owner counts only inside the perimeter.
+    private static boolean isGarrisonSummon(VexEntity vex, Set<UUID> garrisonIds, Box perimeter) {
+        MobEntity owner = vex.getOwner();
+
+        if (owner != null && owner.isAlive()) {
+            return garrisonIds.contains(owner.getUuid());
+        }
+
+        return perimeter.contains(vex.getEntityPos());
     }
 
     public static boolean restorePendingDoors(ServerWorld world, VillageRecord record) {
@@ -62,13 +95,17 @@ public final class VillageLiberator {
             VillageRecord.DoorRecord door = it.next();
             BlockPos lowerPos = BlockPos.fromLong(door.lowerPos);
             BlockPos upperPos = lowerPos.up();
-            if (!world.getChunkManager().isChunkLoaded(lowerPos.getX() >> 4, lowerPos.getZ() >> 4)) continue;
+
+            if (world.getChunkManager().getWorldChunk(lowerPos.getX() >> 4, lowerPos.getZ() >> 4) == null) {
+                continue;
+            }
 
             // Both halves restore together, or neither does: a lone half breaks on the next update.
             if (canRestoreDoor(world.getBlockState(lowerPos)) && canRestoreDoor(world.getBlockState(upperPos))) {
                 world.setBlockState(lowerPos, door.lower, Block.NOTIFY_ALL);
                 world.setBlockState(upperPos, door.upper, Block.NOTIFY_ALL);
             }
+
             it.remove();
             changed = true;
         }
@@ -82,7 +119,8 @@ public final class VillageLiberator {
     private static void grantHeroOfTheVillage(ServerWorld world, VillageRecord record) {
         for (UUID uuid : record.contributors) {
             ServerPlayerEntity player = world.getServer().getPlayerManager().getPlayer(uuid);
-            if (player != null && player.getWorld() == world) {
+
+            if (player != null && player.getEntityWorld() == world) {
                 player.addStatusEffect(new StatusEffectInstance(StatusEffects.HERO_OF_THE_VILLAGE, 48000, 0));
                 Advancements.grant(player, "liberator");
             }
@@ -92,15 +130,22 @@ public final class VillageLiberator {
     private static void spawnSpoilsChests(ServerWorld world, VillageRecord record) {
         List<ItemStack> remaining = new ArrayList<>(record.stash);
         remaining.addAll(SpoilsReward.build(world, record));
-        if (remaining.isEmpty()) return;
+
+        if (remaining.isEmpty()) {
+            return;
+        }
+
         int radius = 1;
         while (!remaining.isEmpty() && radius <= 8) {
             BlockPos spot = findFreeSpot(world, record.bellPos, radius);
+
             if (spot == null) {
                 radius++;
                 continue;
             }
+
             world.setBlockState(spot, Blocks.CHEST.getDefaultState(), Block.NOTIFY_ALL);
+
             if (world.getBlockEntity(spot) instanceof ChestBlockEntity chest) {
                 ((LockableContainerBlockEntityAccessor) chest).occupiedVillages$setCustomName(
                     Text.translatableWithFallback("occupied_villages.chest.spoils", "Spoils"));
@@ -109,6 +154,7 @@ public final class VillageLiberator {
                 }
                 chest.markDirty();
             }
+
             radius++;
         }
         for (ItemStack stack : remaining) {
@@ -120,12 +166,22 @@ public final class VillageLiberator {
     private static BlockPos findFreeSpot(ServerWorld world, BlockPos center, int radius) {
         for (int dx = -radius; dx <= radius; dx++) {
             for (int dz = -radius; dz <= radius; dz++) {
-                if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) {
+                    continue;
+                }
+
                 int x = center.getX() + dx;
                 int z = center.getZ() + dz;
-                if (!world.getChunkManager().isChunkLoaded(x >> 4, z >> 4)) continue;
+
+                if (world.getChunkManager().getWorldChunk(x >> 4, z >> 4) == null) {
+                    continue;
+                }
+
                 BlockPos spot = groundSpotBelow(world, x, center.getY(), z);
-                if (spot != null) return spot;
+
+                if (spot != null) {
+                    return spot;
+                }
             }
         }
         return null;
@@ -137,6 +193,7 @@ public final class VillageLiberator {
         for (int y = startY; y >= bottom; y--) {
             BlockPos pos = new BlockPos(x, y, z);
             BlockPos below = pos.down();
+
             if (isFreeDryAir(world, pos) && isFreeDryAir(world, pos.up())
                 && world.getBlockState(below).isSolidBlock(world, below) && world.getFluidState(below).isEmpty()) {
                 return pos;

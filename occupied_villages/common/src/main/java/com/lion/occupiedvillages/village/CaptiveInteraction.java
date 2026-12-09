@@ -10,14 +10,22 @@ public final class CaptiveInteraction {
     private CaptiveInteraction() {}
 
     public static boolean blocks(PlayerEntity player, Entity target) {
-        if (!(target instanceof CaptiveMark mark)) return false;
-        if (target.getWorld() instanceof ServerWorld world) {
+        if (!(target instanceof CaptiveMark mark)) {
+            return false;
+        }
+
+        if (target.getEntityWorld() instanceof ServerWorld world) {
             mark.occupiedVillages$tryRelease(world);
         }
-        if (!mark.occupiedVillages$isCaptive()) return false;
-        if (!target.getWorld().isClient) {
+
+        if (!mark.occupiedVillages$isCaptive()) {
+            return false;
+        }
+
+        if (!target.getEntityWorld().isClient()) {
             player.sendMessage(Text.translatableWithFallback("occupied_villages.captive.held", "This villager is held captive."), true);
         }
+
         return true;
     }
 }

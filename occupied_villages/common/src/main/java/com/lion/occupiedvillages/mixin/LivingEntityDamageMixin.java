@@ -23,22 +23,39 @@ public abstract class LivingEntityDamageMixin {
     /// Arrows, fangs and the ravager roar aimed at a player never hurt a captive standing close by.
     @Inject(method = "damage", at = @At("HEAD"), cancellable = true)
     private void occupiedVillages$shieldCaptive(ServerWorld world, DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
-        if (!(((Object) this) instanceof CaptiveMark captive) || !captive.occupiedVillages$isCaptive()) return;
+        if (!(((Object) this) instanceof CaptiveMark captive) || !captive.occupiedVillages$isCaptive()) {
+            return;
+        }
+
         Entity attacker = source.getAttacker();
         boolean fromGarrison = attacker instanceof VexEntity
             || attacker instanceof GarrisonMark mark && mark.occupiedVillages$isGarrison();
-        if (fromGarrison) cir.setReturnValue(false);
+
+        if (fromGarrison) {
+            cir.setReturnValue(false);
+        }
     }
 
     @Inject(method = "damage", at = @At("RETURN"))
     private void occupiedVillages$trackContributor(ServerWorld world, DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
-        if (!cir.getReturnValueZ() || amount <= 0.0f) return;
-        if (!(((Object) this) instanceof RaiderEntity raider) || raider.getWorld().isClient) return;
+        if (!cir.getReturnValueZ() || amount <= 0.0f) {
+            return;
+        }
+
+        if (!(((Object) this) instanceof RaiderEntity raider) || raider.getEntityWorld().isClient()) {
+            return;
+        }
+
         GarrisonMark mark = (GarrisonMark) raider;
-        if (!mark.occupiedVillages$isGarrison()) return;
+
+        if (!mark.occupiedVillages$isGarrison()) {
+            return;
+        }
+
         ServerPlayerEntity player = GarrisonCredit.resolve(raider, source);
+
         if (player != null) {
-            VillageState.get((ServerWorld) raider.getWorld()).addContributor(mark.occupiedVillages$getGarrisonVillage(), player.getUuid());
+            VillageState.get((ServerWorld) raider.getEntityWorld()).addContributor(mark.occupiedVillages$getGarrisonVillage(), player.getUuid());
         }
     }
 }

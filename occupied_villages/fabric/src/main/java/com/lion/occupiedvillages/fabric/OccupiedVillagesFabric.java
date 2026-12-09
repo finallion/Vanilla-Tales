@@ -33,6 +33,7 @@ public class OccupiedVillagesFabric implements ModInitializer {
             if (entity instanceof ServerPlayerEntity player) {
                 PlayerDeathEvents.onDeath(player);
             }
+
             GarrisonDeathEvents.onDeath(entity, source);
         });
 
@@ -40,7 +41,10 @@ public class OccupiedVillagesFabric implements ModInitializer {
         Identifier earlyPhase = Identifier.of(OccupiedVillages.MOD_ID, "captive_interaction");
         UseEntityCallback.EVENT.addPhaseOrdering(earlyPhase, Event.DEFAULT_PHASE);
         UseEntityCallback.EVENT.register(earlyPhase, (player, world, hand, entity, hitResult) -> {
-            if (world.isClient) return ActionResult.PASS;
+            if (world.isClient()) {
+                return ActionResult.PASS;
+            }
+
             return CaptiveInteraction.blocks(player, entity) ? ActionResult.FAIL : ActionResult.PASS;
         });
     }

@@ -8,7 +8,7 @@ public final class PlayerDeathEvents {
     private PlayerDeathEvents() {}
 
     public static void onDeath(ServerPlayerEntity player) {
-        ServerWorld world = player.getWorld();
+        ServerWorld world = player.getEntityWorld();
         VillageState.get(world).healGarrisonNear(world, player.getBlockPos(), OccupiedVillagesConfig.get().activationRange);
     }
 }

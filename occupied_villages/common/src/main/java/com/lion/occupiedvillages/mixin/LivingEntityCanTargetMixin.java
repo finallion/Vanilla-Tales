@@ -16,7 +16,10 @@ public abstract class LivingEntityCanTargetMixin {
 
     @Inject(method = "canTarget(Lnet/minecraft/entity/LivingEntity;)Z", at = @At("HEAD"), cancellable = true)
     private void occupiedVillages$ignoreCaptives(LivingEntity target, CallbackInfoReturnable<Boolean> cir) {
-        if (!((Object) this instanceof RaiderEntity)) return;
+        if (!((Object) this instanceof RaiderEntity)) {
+            return;
+        }
+
         if (target instanceof CaptiveMark mark && mark.occupiedVillages$isCaptive()) {
             cir.setReturnValue(false);
         } else if (target instanceof MerchantEntity && (Object) this instanceof GarrisonMark garrison && garrison.occupiedVillages$isGarrison()) {

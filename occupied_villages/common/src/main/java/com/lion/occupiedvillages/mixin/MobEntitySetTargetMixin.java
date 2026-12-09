@@ -20,12 +20,21 @@ public abstract class MobEntitySetTargetMixin {
 
     @Inject(method = "setTarget", at = @At("TAIL"))
     private void occupiedVillages$triggerAlarm(@Nullable LivingEntity target, CallbackInfo ci) {
-        if (!(((Object) this) instanceof RaiderEntity raider) || raider.getWorld().isClient) return;
-        if (!(target instanceof ServerPlayerEntity player)) return;
-        GarrisonMark mark = (GarrisonMark) raider;
-        if (!mark.occupiedVillages$isGarrison()) return;
+        if (!(((Object) this) instanceof RaiderEntity raider) || raider.getEntityWorld().isClient()) {
+            return;
+        }
 
-        ServerWorld world = (ServerWorld) raider.getWorld();
+        if (!(target instanceof ServerPlayerEntity player)) {
+            return;
+        }
+
+        GarrisonMark mark = (GarrisonMark) raider;
+
+        if (!mark.occupiedVillages$isGarrison()) {
+            return;
+        }
+
+        ServerWorld world = (ServerWorld) raider.getEntityWorld();
         VillageState.get(world).tryTriggerAlarm(world, mark.occupiedVillages$getGarrisonVillage(), raider.getBlockPos(), player, OccupiedVillagesConfig.get());
     }
 }
