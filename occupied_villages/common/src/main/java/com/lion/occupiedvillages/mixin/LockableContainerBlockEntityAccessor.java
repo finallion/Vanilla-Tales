@@ -1,13 +1,13 @@
 package com.lion.occupiedvillages.mixin;
 
-import net.minecraft.block.entity.LockableContainerBlockEntity;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin(LockableContainerBlockEntity.class)
+@Mixin(BaseContainerBlockEntity.class)
 public interface LockableContainerBlockEntityAccessor {
-    @Accessor("customName")
-    void occupiedVillages$setCustomName(@Nullable Text customName);
+    @Accessor("name")
+    void occupiedVillages$setCustomName(@Nullable Component customName);
 }

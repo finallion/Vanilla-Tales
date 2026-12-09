@@ -1,10 +1,10 @@
 package com.lion.occupiedvillages.mixin;
 
 import com.lion.occupiedvillages.access.StructureStartMark;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.structure.StructureContext;
-import net.minecraft.structure.StructureStart;
-import net.minecraft.util.math.ChunkPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -27,19 +27,21 @@ public abstract class StructureStartMixin implements StructureStartMark {
         this.occupiedVillages$marked = marked;
     }
 
-    @Inject(method = "toNbt", at = @At("RETURN"))
-    private void occupiedVillages$writeMark(StructureContext context, ChunkPos chunkPos, CallbackInfoReturnable<NbtCompound> cir) {
+    @Inject(method = "createTag", at = @At("RETURN"))
+    private void occupiedVillages$writeMark(StructurePieceSerializationContext context, ChunkPos chunkPos, CallbackInfoReturnable<CompoundTag> cir) {
         StructureStart self = (StructureStart) (Object) this;
-        if (self.hasChildren() && this.occupiedVillages$marked) {
+
+        if (self.isValid() && this.occupiedVillages$marked) {
             cir.getReturnValue().putBoolean("occupied_villages:marked", true);
         }
     }
 
-    @Inject(method = "fromNbt", at = @At("RETURN"))
-    private static void occupiedVillages$readMark(StructureContext context, NbtCompound nbt, long seed, CallbackInfoReturnable<StructureStart> cir) {
+    @Inject(method = "loadStaticStart", at = @At("RETURN"))
+    private static void occupiedVillages$readMark(StructurePieceSerializationContext context, CompoundTag nbt, long seed, CallbackInfoReturnable<StructureStart> cir) {
         StructureStart result = cir.getReturnValue();
+
         if (result != null) {
-            ((StructureStartMark) (Object) result).occupiedVillages$setMarked(nbt.getBoolean("occupied_villages:marked", false));
+            ((StructureStartMark) (Object) result).occupiedVillages$setMarked(nbt.getBooleanOr("occupied_villages:marked", false));
         }
     }
 }

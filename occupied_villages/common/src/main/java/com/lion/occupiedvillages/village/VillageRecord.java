@@ -2,35 +2,33 @@ package com.lion.occupiedvillages.village;
 
 import com.lion.occupiedvillages.OccupiedVillages;
 import com.lion.occupiedvillages.util.DataFix;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.datafixer.TypeReferences;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtHelper;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.nbt.NbtLong;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.RegistryOps;
-import net.minecraft.registry.RegistryWrapper;
-import net.minecraft.util.Uuids;
-import net.minecraft.util.math.BlockBox;
-import net.minecraft.util.math.BlockPos;
-
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.LongTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.RegistryOps;
+import net.minecraft.util.datafix.fixes.References;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /// One occupied or liberated village. Every field has a fallback so an older save keeps loading.
 public final class VillageRecord {
     public VillageStatus status = VillageStatus.OCCUPIED;
-    public BlockPos bellPos = BlockPos.ORIGIN;
-    public BlockPos perimeterMin = BlockPos.ORIGIN;
-    public BlockPos perimeterMax = BlockPos.ORIGIN;
+    public BlockPos bellPos = BlockPos.ZERO;
+    public BlockPos perimeterMin = BlockPos.ZERO;
+    public BlockPos perimeterMax = BlockPos.ZERO;
 
     public boolean contains(BlockPos pos) {
         return pos.getX() >= perimeterMin.getX() && pos.getX() <= perimeterMax.getX()
@@ -96,15 +94,15 @@ public final class VillageRecord {
             this.maxPos = maxPos;
         }
 
-        public BlockBox toBox() {
-            BlockPos min = BlockPos.fromLong(minPos);
-            BlockPos max = BlockPos.fromLong(maxPos);
-            return new BlockBox(min.getX(), min.getY(), min.getZ(), max.getX(), max.getY(), max.getZ());
+        public BoundingBox toBox() {
+            BlockPos min = BlockPos.of(minPos);
+            BlockPos max = BlockPos.of(maxPos);
+            return new BoundingBox(min.getX(), min.getY(), min.getZ(), max.getX(), max.getY(), max.getZ());
         }
     }
 
-    public NbtCompound toNbt(RegistryWrapper.WrapperLookup registries) {
-        NbtCompound nbt = new NbtCompound();
+    public CompoundTag toNbt(RegistryOps<Tag> registries) {
+        CompoundTag nbt = new CompoundTag();
         nbt.putString("Status", status.name());
         nbt.putLong("Bell", bellPos.asLong());
         nbt.putLong("PerimeterMin", perimeterMin.asLong());
@@ -116,10 +114,10 @@ public final class VillageRecord {
         nbt.putBoolean("HadEvoker", hadEvoker);
         nbt.putLong("AlarmCooldownUntil", alarmCooldownUntil);
 
-        NbtList garrisonList = new NbtList();
+        ListTag garrisonList = new ListTag();
         for (GarrisonMember member : garrison) {
-            NbtCompound entry = new NbtCompound();
-            entry.put("Uuid", Uuids.INT_STREAM_CODEC, member.uuid);
+            CompoundTag entry = new CompoundTag();
+            entry.store("Uuid", UUIDUtil.CODEC, member.uuid);
             entry.putLong("LastPos", member.lastPos.asLong());
             entry.putLong("Post", member.post.asLong());
             entry.putString("Role", member.role.name());
@@ -128,42 +126,43 @@ public final class VillageRecord {
         }
         nbt.put("Garrison", garrisonList);
 
-        NbtList contributorList = new NbtList();
+        ListTag contributorList = new ListTag();
         for (UUID uuid : contributors) {
-            NbtCompound entry = new NbtCompound();
-            entry.put("Uuid", Uuids.INT_STREAM_CODEC, uuid);
+            CompoundTag entry = new CompoundTag();
+            entry.store("Uuid", UUIDUtil.CODEC, uuid);
             contributorList.add(entry);
         }
         nbt.put("Contributors", contributorList);
 
-        NbtList captiveList = new NbtList();
+        ListTag captiveList = new ListTag();
         for (UUID uuid : captives) {
-            NbtCompound entry = new NbtCompound();
-            entry.put("Uuid", Uuids.INT_STREAM_CODEC, uuid);
+            CompoundTag entry = new CompoundTag();
+            entry.store("Uuid", UUIDUtil.CODEC, uuid);
             captiveList.add(entry);
         }
         nbt.put("Captives", captiveList);
 
-        NbtList doorList = new NbtList();
+        ListTag doorList = new ListTag();
         for (DoorRecord door : replacedDoors) {
-            NbtCompound entry = new NbtCompound();
+            CompoundTag entry = new CompoundTag();
             entry.putLong("Pos", door.lowerPos);
-            entry.put("Lower", NbtHelper.fromBlockState(door.lower));
-            entry.put("Upper", NbtHelper.fromBlockState(door.upper));
+            entry.put("Lower", NbtUtils.writeBlockState(door.lower));
+            entry.put("Upper", NbtUtils.writeBlockState(door.upper));
             doorList.add(entry);
         }
         nbt.put("Doors", doorList);
 
-        NbtList stashList = new NbtList();
-        RegistryOps<NbtElement> ops = registries.getOps(NbtOps.INSTANCE);
+        ListTag stashList = new ListTag();
         for (ItemStack stack : stash) {
-            if (!stack.isEmpty()) stashList.add(ItemStack.CODEC.encodeStart(ops, stack).getOrThrow());
+            if (!stack.isEmpty()) {
+                stashList.add(ItemStack.CODEC.encodeStart(registries, stack).getOrThrow());
+            }
         }
         nbt.put("Stash", stashList);
 
-        NbtList housesList = new NbtList();
+        ListTag housesList = new ListTag();
         for (HousePiece house : houses) {
-            NbtCompound entry = new NbtCompound();
+            CompoundTag entry = new CompoundTag();
             entry.putLong("Min", house.minPos);
             entry.putLong("Max", house.maxPos);
             entry.putBoolean("Processed", house.processed);
@@ -172,14 +171,16 @@ public final class VillageRecord {
         }
         nbt.put("Houses", housesList);
 
-        NbtList barredBedsList = new NbtList();
-        for (long pos : barredBeds) barredBedsList.add(NbtLong.of(pos));
+        ListTag barredBedsList = new ListTag();
+        for (long pos : barredBeds) {
+            barredBedsList.add(LongTag.valueOf(pos));
+        }
         nbt.put("BarredBeds", barredBedsList);
 
-        NbtList unplacedList = new NbtList();
+        ListTag unplacedList = new ListTag();
         for (UUID uuid : unplaced) {
-            NbtCompound entry = new NbtCompound();
-            entry.put("Uuid", Uuids.INT_STREAM_CODEC, uuid);
+            CompoundTag entry = new CompoundTag();
+            entry.store("Uuid", UUIDUtil.CODEC, uuid);
             unplacedList.add(entry);
         }
         nbt.put("Unplaced", unplacedList);
@@ -187,103 +188,125 @@ public final class VillageRecord {
         return nbt;
     }
 
-    public static VillageRecord fromNbt(long villageKey, NbtCompound nbt, RegistryWrapper.WrapperLookup registries, int fromVersion) {
+    public static VillageRecord fromNbt(
+            long villageKey,
+            CompoundTag nbt,
+            RegistryOps<Tag> registries,
+            int fromVersion
+    ) {
         VillageRecord record = new VillageRecord();
         try {
-            record.status = VillageStatus.valueOf(nbt.getString("Status", ""));
+            record.status = VillageStatus.valueOf(nbt.getStringOr("Status", ""));
         } catch (IllegalArgumentException e) {
             record.status = VillageStatus.OCCUPIED;
         }
-        record.bellPos = BlockPos.fromLong(nbt.getLong("Bell", 0L));
-        if (nbt.contains("PerimeterMin")) record.perimeterMin = BlockPos.fromLong(nbt.getLong("PerimeterMin", 0L));
-        if (nbt.contains("PerimeterMax")) record.perimeterMax = BlockPos.fromLong(nbt.getLong("PerimeterMax", 0L));
-        record.initialGarrison = nbt.getInt("InitialGarrison", 0);
-        record.totalGarrisonSpawned = nbt.getInt("TotalGarrisonSpawned", record.initialGarrison);
-        record.reinforcementDone = nbt.getBoolean("ReinforcementDone", false);
-        record.pausedForPeaceful = nbt.getBoolean("PausedForPeaceful", false);
-        record.hadEvoker = nbt.getBoolean("HadEvoker", false);
-        record.alarmCooldownUntil = nbt.getLong("AlarmCooldownUntil", 0L);
+        record.bellPos = BlockPos.of(nbt.getLongOr("Bell", 0L));
 
-        for (NbtElement element : nbt.getListOrEmpty("Garrison")) {
+        if (nbt.contains("PerimeterMin")) {
+            record.perimeterMin = BlockPos.of(nbt.getLongOr("PerimeterMin", 0L));
+        }
+
+        if (nbt.contains("PerimeterMax")) {
+            record.perimeterMax = BlockPos.of(nbt.getLongOr("PerimeterMax", 0L));
+        }
+
+        record.initialGarrison = nbt.getIntOr("InitialGarrison", 0);
+        record.totalGarrisonSpawned = nbt.getIntOr("TotalGarrisonSpawned", record.initialGarrison);
+        record.reinforcementDone = nbt.getBooleanOr("ReinforcementDone", false);
+        record.pausedForPeaceful = nbt.getBooleanOr("PausedForPeaceful", false);
+        record.hadEvoker = nbt.getBooleanOr("HadEvoker", false);
+        record.alarmCooldownUntil = nbt.getLongOr("AlarmCooldownUntil", 0L);
+
+        for (Tag element : nbt.getListOrEmpty("Garrison")) {
             try {
-                NbtCompound entry = (NbtCompound) element;
-                UUID uuid = entry.get("Uuid", Uuids.INT_STREAM_CODEC).orElseThrow();
-                BlockPos lastPos = BlockPos.fromLong(entry.getLong("LastPos", 0L));
-                BlockPos post = BlockPos.fromLong(entry.getLong("Post", 0L));
-                GarrisonRole role = GarrisonRole.fromString(entry.getString("Role", ""));
+                CompoundTag entry = (CompoundTag) element;
+                UUID uuid = entry.read("Uuid", UUIDUtil.CODEC).orElseThrow();
+                BlockPos lastPos = BlockPos.of(entry.getLongOr("LastPos", 0L));
+                BlockPos post = BlockPos.of(entry.getLongOr("Post", 0L));
+                GarrisonRole role = GarrisonRole.fromString(entry.getStringOr("Role", ""));
                 GarrisonMember member = new GarrisonMember(uuid, lastPos, post, role);
-                member.pending = entry.getBoolean("Pending", false);
+                member.pending = entry.getBooleanOr("Pending", false);
                 record.garrison.add(member);
             } catch (Exception e) {
                 OccupiedVillages.LOGGER.warn("Skipping malformed garrison member in village {}", villageKey, e);
             }
         }
 
-        for (NbtElement element : nbt.getListOrEmpty("Contributors")) {
+        for (Tag element : nbt.getListOrEmpty("Contributors")) {
             try {
-                record.contributors.add(((NbtCompound) element).get("Uuid", Uuids.INT_STREAM_CODEC).orElseThrow());
+                record.contributors.add(((CompoundTag) element).read("Uuid", UUIDUtil.CODEC).orElseThrow());
             } catch (Exception e) {
                 OccupiedVillages.LOGGER.warn("Skipping malformed contributor in village {}", villageKey, e);
             }
         }
 
-        for (NbtElement element : nbt.getListOrEmpty("Captives")) {
+        for (Tag element : nbt.getListOrEmpty("Captives")) {
             try {
-                record.captives.add(((NbtCompound) element).get("Uuid", Uuids.INT_STREAM_CODEC).orElseThrow());
+                record.captives.add(((CompoundTag) element).read("Uuid", UUIDUtil.CODEC).orElseThrow());
             } catch (Exception e) {
                 OccupiedVillages.LOGGER.warn("Skipping malformed captive in village {}", villageKey, e);
             }
         }
 
-        RegistryWrapper.Impl<Block> blockLookup = registries.getOrThrow(RegistryKeys.BLOCK);
-        for (NbtElement element : nbt.getListOrEmpty("Doors")) {
+        HolderGetter<Block> blockLookup = registries.getter(Registries.BLOCK).orElseThrow();
+        for (Tag element : nbt.getListOrEmpty("Doors")) {
             try {
-                NbtCompound entry = (NbtCompound) element;
-                long pos = entry.getLong("Pos", 0L);
-                NbtCompound lowerNbt = DataFix.update(TypeReferences.BLOCK_STATE, entry.getCompoundOrEmpty("Lower"), fromVersion);
-                NbtCompound upperNbt = DataFix.update(TypeReferences.BLOCK_STATE, entry.getCompoundOrEmpty("Upper"), fromVersion);
-                BlockState lower = NbtHelper.toBlockState(blockLookup, lowerNbt);
-                BlockState upper = NbtHelper.toBlockState(blockLookup, upperNbt);
+                CompoundTag entry = (CompoundTag) element;
+                long pos = entry.getLongOr("Pos", 0L);
+                CompoundTag lowerNbt = DataFix.update(References.BLOCK_STATE, entry.getCompoundOrEmpty("Lower"), fromVersion);
+                CompoundTag upperNbt = DataFix.update(References.BLOCK_STATE, entry.getCompoundOrEmpty("Upper"), fromVersion);
+                BlockState lower = NbtUtils.readBlockState(blockLookup, lowerNbt);
+                BlockState upper = NbtUtils.readBlockState(blockLookup, upperNbt);
                 // An unresolved block id decodes to air; a door is never air, so this entry is unrecoverable.
-                if (lower.isAir() || upper.isAir()) continue;
+                if (lower.isAir() || upper.isAir()) {
+                    continue;
+                }
+
                 record.replacedDoors.add(new DoorRecord(pos, lower, upper));
             } catch (Exception e) {
                 OccupiedVillages.LOGGER.warn("Skipping malformed door record in village {}", villageKey, e);
             }
         }
 
-        RegistryOps<NbtElement> ops = registries.getOps(NbtOps.INSTANCE);
-        for (NbtElement element : nbt.getListOrEmpty("Stash")) {
+        for (Tag element : nbt.getListOrEmpty("Stash")) {
             try {
-                NbtCompound fixed = DataFix.update(TypeReferences.ITEM_STACK, (NbtCompound) element, fromVersion);
-                ItemStack stack = ItemStack.CODEC.parse(ops, fixed)
+                CompoundTag fixed = DataFix.update(References.ITEM_STACK, (CompoundTag) element, fromVersion);
+                ItemStack stack = ItemStack.CODEC.parse(registries, fixed)
                         .resultOrPartial(error -> OccupiedVillages.LOGGER.warn("Stash item in village {}: {}", villageKey, error))
                         .orElse(ItemStack.EMPTY);
-                if (!stack.isEmpty()) record.stash.add(stack);
+
+                if (!stack.isEmpty()) {
+                    record.stash.add(stack);
+                }
             } catch (Exception e) {
                 OccupiedVillages.LOGGER.warn("Skipping malformed stash item in village {}", villageKey, e);
             }
         }
 
         // A missing list here also means every house already counts as done.
-        for (NbtElement element : nbt.getListOrEmpty("Houses")) {
+        for (Tag element : nbt.getListOrEmpty("Houses")) {
             try {
-                NbtCompound entry = (NbtCompound) element;
-                HousePiece house = new HousePiece(entry.getLong("Min", 0L), entry.getLong("Max", 0L));
-                house.processed = entry.getBoolean("Processed", false);
-                house.barred = entry.getBoolean("Barred", false);
+                CompoundTag entry = (CompoundTag) element;
+                HousePiece house = new HousePiece(entry.getLongOr("Min", 0L), entry.getLongOr("Max", 0L));
+                house.processed = entry.getBooleanOr("Processed", false);
+                house.barred = entry.getBooleanOr("Barred", false);
                 record.houses.add(house);
             } catch (Exception e) {
                 OccupiedVillages.LOGGER.warn("Skipping malformed house piece in village {}", villageKey, e);
             }
         }
 
-        for (NbtElement element : nbt.getListOrEmpty("BarredBeds")) {
-            if (element instanceof NbtLong value) record.barredBeds.add(value.longValue());
+        for (Tag element : nbt.getListOrEmpty("BarredBeds")) {
+            if (element instanceof LongTag value) {
+                record.barredBeds.add(value.longValue());
+            }
         }
-        for (NbtElement element : nbt.getListOrEmpty("Unplaced")) {
-            if (!(element instanceof NbtCompound entry)) continue;
-            entry.get("Uuid", Uuids.INT_STREAM_CODEC).ifPresent(record.unplaced::add);
+        for (Tag element : nbt.getListOrEmpty("Unplaced")) {
+            if (!(element instanceof CompoundTag entry)) {
+                continue;
+            }
+
+            entry.read("Uuid", UUIDUtil.CODEC).ifPresent(record.unplaced::add);
         }
 
         return record;

@@ -1,6 +1,6 @@
 package com.lion.occupiedvillages.access;
 
-import net.minecraft.server.world.ServerWorld;
+import net.minecraft.server.level.ServerLevel;
 
 public interface CaptiveMark {
     long occupiedVillages$getCaptiveVillage();
@@ -9,5 +9,5 @@ public interface CaptiveMark {
 
     boolean occupiedVillages$isCaptive();
 
-    void occupiedVillages$tryRelease(ServerWorld world);
+    void occupiedVillages$tryRelease(ServerLevel world);
 }

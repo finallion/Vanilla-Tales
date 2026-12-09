@@ -7,109 +7,129 @@ import com.lion.occupiedvillages.village.VillageState;
 import com.lion.occupiedvillages.village.VillageStatus;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.tag.StructureTags;
-import net.minecraft.server.command.CommandManager;
-import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.structure.StructureStart;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.BlockBox;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.gen.structure.Structure;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permission;
+import net.minecraft.server.permissions.PermissionLevel;
+import net.minecraft.tags.StructureTags;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
 import org.jetbrains.annotations.Nullable;
 
 public final class OccupiedVillagesCommand {
     private OccupiedVillagesCommand() {}
 
-    public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
-        dispatcher.register(CommandManager.literal("occupiedvillages")
-            .requires(source -> source.hasPermissionLevel(2))
-            .then(CommandManager.literal("occupy").executes(OccupiedVillagesCommand::occupy))
-            .then(CommandManager.literal("status").executes(OccupiedVillagesCommand::status))
-            .then(CommandManager.literal("liberate").executes(OccupiedVillagesCommand::liberate)));
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal("occupiedvillages")
+            .requires(source -> source.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.GAMEMASTERS)))
+            .then(Commands.literal("occupy").executes(OccupiedVillagesCommand::occupy))
+            .then(Commands.literal("status").executes(OccupiedVillagesCommand::status))
+            .then(Commands.literal("liberate").executes(OccupiedVillagesCommand::liberate)));
     }
 
-    private static int occupy(CommandContext<ServerCommandSource> context) {
-        ServerCommandSource source = context.getSource();
-        ServerWorld world = source.getWorld();
+    private static int occupy(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        ServerLevel world = source.getLevel();
         StructureStart start = findVillage(world, source);
+
         if (start == null) {
-            source.sendError(Text.literal("There is no village here."));
+            source.sendFailure(Component.literal("There is no village here."));
             return 0;
         }
 
-        long key = start.getPos().toLong();
+        long key = start.getChunkPos().pack();
         VillageState state = VillageState.get(world);
+
         if (state.isKnown(key)) {
-            source.sendError(Text.literal("This village is already occupied or liberated."));
+            source.sendFailure(Component.literal("This village is already occupied or liberated."));
             return 0;
         }
+
         if (!VillageState.boxLoaded(world, start.getBoundingBox())) {
-            source.sendError(Text.literal("The village is not fully loaded yet."));
+            source.sendFailure(Component.literal("The village is not fully loaded yet."));
             return 0;
         }
 
         if (!VillageOccupier.occupy(world, state, key, start, OccupiedVillagesConfig.get())) {
-            source.sendError(Text.literal("The village's bell area is not fully loaded yet."));
+            source.sendFailure(Component.literal("The village's bell area is not fully loaded yet."));
             return 0;
         }
-        source.sendFeedback(() -> Text.literal("Village occupied."), true);
+
+        source.sendSuccess(() -> Component.literal("Village occupied."), true);
         return 1;
     }
 
-    private static int liberate(CommandContext<ServerCommandSource> context) {
-        ServerCommandSource source = context.getSource();
-        ServerWorld world = source.getWorld();
+    private static int liberate(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        ServerLevel world = source.getLevel();
         VillageState state = VillageState.get(world);
-        Long key = state.knownKeyNear(BlockPos.ofFloored(source.getPosition()));
+        Long key = state.knownKeyNear(BlockPos.containing(source.getPosition()));
         VillageRecord record = key != null ? state.get(key) : null;
+
         if (record == null) {
-            source.sendError(Text.literal("There is no occupied village here."));
+            source.sendFailure(Component.literal("There is no occupied village here."));
             return 0;
         }
+
         if (record.status == VillageStatus.LIBERATED) {
-            source.sendError(Text.literal("This village is already liberated."));
+            source.sendFailure(Component.literal("This village is already liberated."));
             return 0;
         }
 
-        if (source.getEntity() instanceof ServerPlayerEntity player) {
-            state.addContributor(key, player.getUuid());
+        if (source.getEntity() instanceof ServerPlayer player) {
+            state.addContributor(key, player.getUUID());
         }
+
         state.liberateNow(world, key, record);
-        source.sendFeedback(() -> Text.literal("Village liberated."), true);
+        source.sendSuccess(() -> Component.literal("Village liberated."), true);
         return 1;
     }
 
-    private static int status(CommandContext<ServerCommandSource> context) {
-        ServerCommandSource source = context.getSource();
-        ServerWorld world = source.getWorld();
+    private static int status(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        ServerLevel world = source.getLevel();
         VillageState state = VillageState.get(world);
-        Long key = state.knownKeyNear(BlockPos.ofFloored(source.getPosition()));
+        Long key = state.knownKeyNear(BlockPos.containing(source.getPosition()));
         VillageRecord record = key != null ? state.get(key) : null;
+
         if (record == null) {
-            source.sendFeedback(() -> Text.literal("This village is not occupied."), false);
+            source.sendSuccess(() -> Component.literal("This village is not occupied."), false);
             return 1;
         }
 
-        source.sendFeedback(() -> Text.literal("Status: " + record.status + ", garrison " + record.garrison.size() + "/" + record.totalGarrisonSpawned
-            + ", captives " + record.captives.size() + ", stash " + record.stash.size()), false);
+        source.sendSuccess(
+                () -> Component.literal("Status: " + record.status + ", garrison " + record.garrison.size() + "/" + record.totalGarrisonSpawned
+            + ", captives " + record.captives.size() + ", stash " + record.stash.size()),
+                false
+        );
         return 1;
     }
 
     /// The village whose outer bounds hold the player's column, at any height.
     @Nullable
-    private static StructureStart findVillage(ServerWorld world, ServerCommandSource source) {
-        BlockPos pos = BlockPos.ofFloored(source.getPosition());
-        Registry<Structure> registry = world.getRegistryManager().getOrThrow(RegistryKeys.STRUCTURE);
-        for (StructureStart start : world.getStructureAccessor().getStructureStarts(new ChunkPos(pos),
-            structure -> registry.getEntry(structure).isIn(StructureTags.VILLAGE))) {
-            BlockBox box = start.getBoundingBox();
-            if (pos.getX() >= box.getMinX() && pos.getX() <= box.getMaxX()
-                && pos.getZ() >= box.getMinZ() && pos.getZ() <= box.getMaxZ()) return start;
+    private static StructureStart findVillage(ServerLevel world, CommandSourceStack source) {
+        BlockPos pos = BlockPos.containing(source.getPosition());
+        Registry<Structure> registry = world.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+        for (StructureStart start : world.structureManager().startsForStructure(
+                SectionPos.blockToSectionCoord(pos.getX()),
+                SectionPos.blockToSectionCoord(pos.getZ()),
+                structure -> registry.wrapAsHolder(structure).is(StructureTags.VILLAGE)
+        )) {
+            BoundingBox box = start.getBoundingBox();
+
+            if (pos.getX() >= box.minX() && pos.getX() <= box.maxX()
+                && pos.getZ() >= box.minZ() && pos.getZ() <= box.maxZ()) {
+                return start;
+            }
         }
         return null;
     }

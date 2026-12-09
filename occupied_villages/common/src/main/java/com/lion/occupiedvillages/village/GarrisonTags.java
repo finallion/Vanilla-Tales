@@ -1,10 +1,10 @@
 package com.lion.occupiedvillages.village;
 
 import com.lion.occupiedvillages.OccupiedVillages;
-import net.minecraft.entity.EntityType;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.tag.TagKey;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EntityType;
 
 public final class GarrisonTags {
     public static final TagKey<EntityType<?>> GARRISON = of("garrison");
@@ -14,6 +14,6 @@ public final class GarrisonTags {
     private GarrisonTags() {}
 
     private static TagKey<EntityType<?>> of(String path) {
-        return TagKey.of(RegistryKeys.ENTITY_TYPE, Identifier.of(OccupiedVillages.MOD_ID, path));
+        return TagKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(OccupiedVillages.MOD_ID, path));
     }
 }
