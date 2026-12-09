@@ -10,10 +10,20 @@ public final class BondAggro {
     private BondAggro() {}
 
     public static void shareToPartner(MobEntity self, @Nullable LivingEntity target, ThreadLocal<Boolean> guard) {
-        if (guard.get() || target == null || target == self) return;
+        if (guard.get() || target == null || target == self) {
+            return;
+        }
+
         MobEntity partner = BondLookup.partner(self);
-        if (partner == null || target == partner || partner.getTarget() != null) return;
-        if (!TargetPredicate.createAttackable().ignoreVisibility().test(partner, target)) return;
+
+        if (partner == null || target == partner || partner.getTarget() != null) {
+            return;
+        }
+
+        if (!TargetPredicate.createAttackable().ignoreVisibility().test(partner, target)) {
+            return;
+        }
+
         guard.set(true);
         try {
             partner.setTarget(target);

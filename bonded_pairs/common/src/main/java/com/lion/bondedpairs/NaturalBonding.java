@@ -20,15 +20,27 @@ public final class NaturalBonding {
     private NaturalBonding() {}
 
     public static void tryBond(ServerWorld world, List<MobEntity> spawned) {
-        if (spawned.size() < 2) return;
+        if (spawned.size() < 2) {
+            return;
+        }
+
         Map<EntityType<?>, List<MobEntity>> byType = new HashMap<>();
         for (MobEntity mob : spawned) {
-            if (mob.hasCustomName() || !mob.isAlive() || !mob.getType().isIn(CAN_BOND)) continue;
-            if (world.getEntity(mob.getUuid()) != mob) continue;
+            if (mob.hasCustomName() || !mob.isAlive() || !mob.getType().isIn(CAN_BOND)) {
+                continue;
+            }
+
+            if (world.getEntity(mob.getUuid()) != mob) {
+                continue;
+            }
+
             byType.computeIfAbsent(mob.getType(), type -> new ArrayList<>()).add(mob);
         }
         for (List<MobEntity> group : byType.values()) {
-            if (group.size() < 2 || world.random.nextDouble() >= BondedPairsConfig.get().bondChance) continue;
+            if (group.size() < 2 || world.random.nextDouble() >= BondedPairsConfig.get().bondChance) {
+                continue;
+            }
+
             MobEntity a = group.remove(world.random.nextInt(group.size()));
             MobEntity b = group.remove(world.random.nextInt(group.size()));
             BondPairing.bond(world, a, b);
