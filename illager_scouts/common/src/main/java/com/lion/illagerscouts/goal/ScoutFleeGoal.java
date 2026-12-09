@@ -2,28 +2,29 @@ package com.lion.illagerscouts.goal;
 
 import com.lion.illagerscouts.access.ScoutData;
 import com.lion.illagerscouts.village.ForecastService;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.ai.goal.FleeEntityGoal;
-import net.minecraft.entity.mob.PillagerEntity;
-import net.minecraft.server.world.ServerWorld;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.goal.AvoidEntityGoal;
+import net.minecraft.world.entity.monster.illager.Pillager;
 
-public final class ScoutFleeGoal<T extends LivingEntity> extends FleeEntityGoal<T> {
-    private final PillagerEntity scout;
+public final class ScoutFleeGoal<T extends LivingEntity> extends AvoidEntityGoal<T> {
+    private final Pillager scout;
 
-    public ScoutFleeGoal(PillagerEntity scout, Class<T> fleeFromType, float fleeDistance) {
+    public ScoutFleeGoal(Pillager scout, Class<T> fleeFromType, float fleeDistance) {
         super(scout, fleeFromType, fleeDistance, 1.0, 1.3);
         this.scout = scout;
     }
 
     @Override
-    public boolean canStart() {
-        return ((ScoutData) scout).illagerScouts$getBell() != null && super.canStart();
+    public boolean canUse() {
+        return ((ScoutData) scout).illagerScouts$getBell() != null && super.canUse();
     }
 
     @Override
     public void stop() {
         super.stop();
-        if (scout.getWorld() instanceof ServerWorld world) {
+
+        if (scout.level() instanceof ServerLevel world) {
             ForecastService.handleFleeEnded(world, scout);
         }
     }

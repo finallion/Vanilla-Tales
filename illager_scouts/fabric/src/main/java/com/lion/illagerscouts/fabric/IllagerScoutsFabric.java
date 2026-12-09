@@ -14,7 +14,7 @@ public class IllagerScoutsFabric implements ModInitializer {
         IllagerScouts.init();
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 IllagerScoutsCommand.register(dispatcher));
-        ServerTickEvents.END_WORLD_TICK.register(ForecastService::onEndWorldTick);
+        ServerTickEvents.END_LEVEL_TICK.register(ForecastService::onEndWorldTick);
         ServerLivingEntityEvents.AFTER_DEATH.register(ForecastService::onLivingDeath);
     }
 }
