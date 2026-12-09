@@ -26,9 +26,16 @@ public abstract class ZombieSiegeManagerMixin {
 
     @Inject(method = "spawn(Lnet/minecraft/server/world/ServerWorld;)Z", at = @At("RETURN"))
     private void zombiesieges$onSiegeDecided(ServerWorld world, CallbackInfoReturnable<Boolean> cir) {
-        if (!cir.getReturnValue() || this.remaining <= 0) return;
+        if (!cir.getReturnValue() || this.remaining <= 0) {
+            return;
+        }
+
         PlayerEntity player = zombiesieges$findNearbyPlayer(world);
-        if (player == null) return;
+
+        if (player == null) {
+            return;
+        }
+
         BlockPos origin = new BlockPos(this.startX, this.startY, this.startZ);
         BlockPos center = SiegeManager.findCenter(world, player.getBlockPos());
         SiegeManager.get(world).startSiege(world, center, origin);
@@ -39,6 +46,7 @@ public abstract class ZombieSiegeManagerMixin {
     private PlayerEntity zombiesieges$findNearbyPlayer(ServerWorld world) {
         for (PlayerEntity player : world.getPlayers()) {
             BlockPos pos = player.getBlockPos();
+
             if (!player.isSpectator() && world.isNearOccupiedPointOfInterest(pos)
                     && !world.getBiome(pos).isIn(BiomeTags.WITHOUT_ZOMBIE_SIEGES)) {
                 return player;

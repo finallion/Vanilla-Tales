@@ -11,9 +11,17 @@ public final class Advancements {
 
     public static void grant(ServerPlayerEntity player, String advancementId) {
         MinecraftServer server = player.getServer();
-        if (server == null) return;
+
+        if (server == null) {
+            return;
+        }
+
         Advancement advancement = server.getAdvancementLoader().get(new Identifier(ZombieSieges.MOD_ID, advancementId));
-        if (advancement == null) return;
+
+        if (advancement == null) {
+            return;
+        }
+
         player.getAdvancementTracker().grantCriterion(advancement, "trigger");
     }
 }

@@ -25,20 +25,25 @@ public final class ZombieSiegesCommand {
         ServerCommandSource source = context.getSource();
         ServerPlayerEntity player = source.getPlayerOrThrow();
         ServerWorld overworld = source.getServer().getOverworld();
+
         if (player.getServerWorld() != overworld) {
             source.sendError(Text.literal("Zombie sieges only happen in the Overworld."));
             return 0;
         }
+
         if (overworld.isDay()) {
             source.sendError(Text.literal("Zombie sieges only happen at night."));
             return 0;
         }
+
         BlockPos anchor = player.getBlockPos();
         BlockPos origin = SiegeManager.findOrigin(overworld, anchor);
+
         if (origin == null) {
             source.sendError(Text.literal("No spawn point found near this village."));
             return 0;
         }
+
         BlockPos center = SiegeManager.findCenter(overworld, anchor);
         SiegeManager.get(overworld).startSiege(overworld, center, origin);
         source.sendFeedback(() -> Text.literal("Zombie siege started."), true);

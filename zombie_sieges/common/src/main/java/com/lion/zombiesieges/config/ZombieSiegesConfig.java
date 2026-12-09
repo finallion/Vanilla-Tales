@@ -37,14 +37,20 @@ public class ZombieSiegesConfig {
         try {
             if (Files.exists(file)) {
                 ZombieSiegesConfig loaded = GSON.fromJson(Files.readString(file), ZombieSiegesConfig.class);
-                if (loaded != null) instance = loaded;
+
+                if (loaded != null) {
+                    instance = loaded;
+                }
             }
         } catch (IOException | JsonParseException e) {
             ZombieSieges.LOGGER.error("Could not read {}, using defaults", file, e);
             parseFailed = true;
         }
         instance.clamp();
-        if (!parseFailed) save();
+
+        if (!parseFailed) {
+            save();
+        }
     }
 
     public static void save() {
@@ -56,7 +62,10 @@ public class ZombieSiegesConfig {
     }
 
     private void clamp() {
-        if (!Double.isFinite(nextWaveThreshold)) nextWaveThreshold = 0.25;
+        if (!Double.isFinite(nextWaveThreshold)) {
+            nextWaveThreshold = 0.25;
+        }
+
         waves = MathHelper.clamp(waves, 1, 20);
         zombiesPerWave = MathHelper.clamp(zombiesPerWave, 1, 100);
         xpPerPlayer = Math.max(0, xpPerPlayer);
