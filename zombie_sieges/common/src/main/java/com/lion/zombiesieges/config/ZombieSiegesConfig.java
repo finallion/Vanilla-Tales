@@ -5,11 +5,10 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import com.lion.zombiesieges.ZombieSieges;
 import com.lion.zombiesieges.platform.ConfigDirectory;
-import net.minecraft.util.math.MathHelper;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import net.minecraft.util.Mth;
 
 public class ZombieSiegesConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -37,14 +36,20 @@ public class ZombieSiegesConfig {
         try {
             if (Files.exists(file)) {
                 ZombieSiegesConfig loaded = GSON.fromJson(Files.readString(file), ZombieSiegesConfig.class);
-                if (loaded != null) instance = loaded;
+
+                if (loaded != null) {
+                    instance = loaded;
+                }
             }
         } catch (IOException | JsonParseException e) {
             ZombieSieges.LOGGER.error("Could not read {}, using defaults", file, e);
             parseFailed = true;
         }
         instance.clamp();
-        if (!parseFailed) save();
+
+        if (!parseFailed) {
+            save();
+        }
     }
 
     public static void save() {
@@ -56,11 +61,14 @@ public class ZombieSiegesConfig {
     }
 
     private void clamp() {
-        if (!Double.isFinite(nextWaveThreshold)) nextWaveThreshold = 0.25;
-        waves = MathHelper.clamp(waves, 1, 20);
-        zombiesPerWave = MathHelper.clamp(zombiesPerWave, 1, 100);
+        if (!Double.isFinite(nextWaveThreshold)) {
+            nextWaveThreshold = 0.25;
+        }
+
+        waves = Mth.clamp(waves, 1, 20);
+        zombiesPerWave = Mth.clamp(zombiesPerWave, 1, 100);
         xpPerPlayer = Math.max(0, xpPerPlayer);
-        nextWaveThreshold = MathHelper.clamp(nextWaveThreshold, 0.0, 1.0);
+        nextWaveThreshold = Mth.clamp(nextWaveThreshold, 0.0, 1.0);
         nextWaveDelaySeconds = Math.max(0, nextWaveDelaySeconds);
     }
 }

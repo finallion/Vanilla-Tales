@@ -3,9 +3,9 @@ package com.lion.zombiesieges.neoforge;
 import com.lion.zombiesieges.ZombieSieges;
 import com.lion.zombiesieges.command.ZombieSiegesCommand;
 import com.lion.zombiesieges.siege.SiegeManager;
-import net.minecraft.server.world.ServerWorld;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.minecraft.server.level.ServerLevel;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 
@@ -20,7 +20,7 @@ public final class ZombieSiegesNeoForgeEvents {
 
     @SubscribeEvent
     public static void onWorldTick(LevelTickEvent.Post event) {
-        if (event.getLevel() instanceof ServerWorld world) {
+        if (event.getLevel() instanceof ServerLevel world) {
             SiegeManager.onWorldTick(world);
         }
     }
