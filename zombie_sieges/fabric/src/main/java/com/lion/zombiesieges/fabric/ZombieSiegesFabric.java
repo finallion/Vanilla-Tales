@@ -13,6 +13,6 @@ public class ZombieSiegesFabric implements ModInitializer {
         ZombieSieges.init();
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 ZombieSiegesCommand.register(dispatcher));
-        ServerTickEvents.END_WORLD_TICK.register(SiegeManager::onWorldTick);
+        ServerTickEvents.END_LEVEL_TICK.register(SiegeManager::onWorldTick);
     }
 }

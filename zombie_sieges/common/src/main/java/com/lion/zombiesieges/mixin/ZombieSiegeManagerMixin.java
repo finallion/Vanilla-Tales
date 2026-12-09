@@ -1,11 +1,11 @@
 package com.lion.zombiesieges.mixin;
 
 import com.lion.zombiesieges.siege.SiegeManager;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.registry.tag.BiomeTags;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.village.ZombieSiegeManager;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BiomeTags;
+import net.minecraft.world.entity.ai.village.VillageSiege;
+import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -13,34 +13,42 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(ZombieSiegeManager.class)
+@Mixin(VillageSiege.class)
 public abstract class ZombieSiegeManagerMixin {
     @Shadow
-    private int remaining;
+    private int zombiesToSpawn;
     @Shadow
-    private int startX;
+    private int spawnX;
     @Shadow
-    private int startY;
+    private int spawnY;
     @Shadow
-    private int startZ;
+    private int spawnZ;
 
-    @Inject(method = "spawn(Lnet/minecraft/server/world/ServerWorld;)Z", at = @At("RETURN"))
-    private void zombiesieges$onSiegeDecided(ServerWorld world, CallbackInfoReturnable<Boolean> cir) {
-        if (!cir.getReturnValue() || this.remaining <= 0) return;
-        PlayerEntity player = zombiesieges$findNearbyPlayer(world);
-        if (player == null) return;
-        BlockPos origin = new BlockPos(this.startX, this.startY, this.startZ);
-        BlockPos center = SiegeManager.findCenter(world, player.getBlockPos());
+    @Inject(method = "tryToSetupSiege(Lnet/minecraft/server/level/ServerLevel;)Z", at = @At("RETURN"))
+    private void zombiesieges$onSiegeDecided(ServerLevel world, CallbackInfoReturnable<Boolean> cir) {
+        if (!cir.getReturnValue() || this.zombiesToSpawn <= 0) {
+            return;
+        }
+
+        Player player = zombiesieges$findNearbyPlayer(world);
+
+        if (player == null) {
+            return;
+        }
+
+        BlockPos origin = new BlockPos(this.spawnX, this.spawnY, this.spawnZ);
+        BlockPos center = SiegeManager.findCenter(world, player.blockPosition());
         SiegeManager.get(world).startSiege(world, center, origin);
-        this.remaining = 0;
+        this.zombiesToSpawn = 0;
     }
 
     @Unique
-    private PlayerEntity zombiesieges$findNearbyPlayer(ServerWorld world) {
-        for (PlayerEntity player : world.getPlayers()) {
-            BlockPos pos = player.getBlockPos();
-            if (!player.isSpectator() && world.isNearOccupiedPointOfInterest(pos)
-                    && !world.getBiome(pos).isIn(BiomeTags.WITHOUT_ZOMBIE_SIEGES)) {
+    private Player zombiesieges$findNearbyPlayer(ServerLevel world) {
+        for (Player player : world.players()) {
+            BlockPos pos = player.blockPosition();
+
+            if (!player.isSpectator() && world.isVillage(pos)
+                    && !world.getBiome(pos).is(BiomeTags.WITHOUT_ZOMBIE_SIEGES)) {
                 return player;
             }
         }
