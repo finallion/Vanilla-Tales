@@ -1,0 +1,10 @@
+{
+  "tomb_curses.advancement.cursed.title": "Das hätte ich nicht anfassen sollen",
+  "tomb_curses.advancement.cursed.description": "Plündere eine versteckte Truhe in einem Wüstentempel und weck seine Mumie",
+  "tomb_curses.advancement.curse_lifted.title": "Der Fluch ist gebrochen",
+  "tomb_curses.advancement.curse_lifted.description": "Vernichte die Mumie, die dich heimsucht",
+
+  "tomb_curses.curse.title": "Ein Fluch legt sich auf dich.",
+  "tomb_curses.curse.subtitle": "%s erhebt sich",
+  "tomb_curses.lifted.title": "Der Fluch ist gebrochen."
+}
