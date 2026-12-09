@@ -13,7 +13,11 @@ public final class VillageTicker {
     public static void tick(ServerWorld world) {
         long time = world.getTime();
         Long previous = lastTickTime.put(world, time);
-        if (previous != null && previous == time) return;
+
+        if (previous != null && previous == time) {
+            return;
+        }
+
         VillageState.get(world).tick(world);
     }
 }

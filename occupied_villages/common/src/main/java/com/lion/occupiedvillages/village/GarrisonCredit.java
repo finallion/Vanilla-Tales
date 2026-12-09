@@ -14,9 +14,19 @@ public final class GarrisonCredit {
     @Nullable
     public static ServerPlayerEntity resolve(RaiderEntity raider, DamageSource source) {
         Entity attacker = source.getAttacker();
-        if (attacker instanceof ServerPlayerEntity player) return player;
-        if (attacker instanceof Tameable tameable && tameable.getOwner() instanceof ServerPlayerEntity owner) return owner;
-        if (raider.getPrimeAdversary() instanceof ServerPlayerEntity player) return player;
+
+        if (attacker instanceof ServerPlayerEntity player) {
+            return player;
+        }
+
+        if (attacker instanceof Tameable tameable && tameable.getOwner() instanceof ServerPlayerEntity owner) {
+            return owner;
+        }
+
+        if (raider.getPrimeAdversary() instanceof ServerPlayerEntity player) {
+            return player;
+        }
+
         return null;
     }
 }

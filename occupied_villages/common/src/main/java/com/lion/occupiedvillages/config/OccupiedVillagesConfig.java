@@ -35,6 +35,7 @@ public class OccupiedVillagesConfig {
         try {
             if (Files.exists(file)) {
                 OccupiedVillagesConfig loaded = GSON.fromJson(Files.readString(file), OccupiedVillagesConfig.class);
+
                 if (loaded != null) {
                     instance = loaded;
                 }
@@ -44,7 +45,10 @@ public class OccupiedVillagesConfig {
             parseFailed = true;
         }
         instance.clamp();
-        if (!parseFailed) save();
+
+        if (!parseFailed) {
+            save();
+        }
     }
 
     public static void save() {
@@ -56,7 +60,10 @@ public class OccupiedVillagesConfig {
     }
 
     private void clamp() {
-        if (!Double.isFinite(occupiedChance)) occupiedChance = 0.15;
+        if (!Double.isFinite(occupiedChance)) {
+            occupiedChance = 0.15;
+        }
+
         occupiedChance = Math.max(0.0, Math.min(1.0, occupiedChance));
         garrisonMin = Math.min(64, Math.max(1, garrisonMin));
         garrisonMax = Math.min(64, Math.max(garrisonMin, garrisonMax));
