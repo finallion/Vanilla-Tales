@@ -19,6 +19,7 @@ final class Progress {
             this.bestTick = time;
             return false;
         }
+
         return time - this.bestTick >= WINDOW;
     }
 }
