@@ -20,9 +20,18 @@ public abstract class BellBlockMixin {
         method = "ring(Lnet/minecraft/world/World;Lnet/minecraft/block/BlockState;Lnet/minecraft/util/hit/BlockHitResult;Lnet/minecraft/entity/player/PlayerEntity;Z)Z",
         at = @At("RETURN")
     )
-    private void raidaftermath$announceDamage(World world, BlockState state, BlockHitResult hitResult, @Nullable PlayerEntity player,
-                                               boolean checkHitPos, CallbackInfoReturnable<Boolean> cir) {
-        if (!cir.getReturnValue() || !(player instanceof ServerPlayerEntity serverPlayer) || !(world instanceof ServerWorld serverWorld)) return;
+    private void raidaftermath$announceDamage(
+            World world,
+            BlockState state,
+            BlockHitResult hitResult,
+            @Nullable PlayerEntity player,
+            boolean checkHitPos,
+            CallbackInfoReturnable<Boolean> cir
+    ) {
+        if (!cir.getReturnValue() || !(player instanceof ServerPlayerEntity serverPlayer) || !(world instanceof ServerWorld serverWorld)) {
+            return;
+        }
+
         BellRingAnnouncer.onPlayerRing(serverWorld, serverPlayer, hitResult.getBlockPos());
     }
 }
