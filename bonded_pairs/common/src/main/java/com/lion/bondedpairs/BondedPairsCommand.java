@@ -31,22 +31,31 @@ public final class BondedPairsCommand {
         ServerWorld world = source.getWorld();
         Vec3d origin = source.getPosition();
         Box box = new Box(origin.x - 16, origin.y - 16, origin.z - 16, origin.x + 16, origin.y + 16, origin.z + 16);
-        List<MobEntity> candidates = world.getEntitiesByClass(MobEntity.class, box, mob ->
+        List<MobEntity> candidates = world.getEntitiesByClass(
+                MobEntity.class,
+                box,
+                mob ->
                 !mob.hasCustomName()
                         && mob.getType().isIn(NaturalBonding.CAN_BOND)
                         && ((BondedPairAccess) mob).bondedPairs$getPartner() == null
-                        && mob.squaredDistanceTo(origin.x, origin.y, origin.z) <= 256.0);
+                        && mob.squaredDistanceTo(origin.x, origin.y, origin.z) <= 256.0
+        );
         candidates.sort(Comparator.comparingDouble(mob -> mob.squaredDistanceTo(origin.x, origin.y, origin.z)));
 
         Map<EntityType<?>, MobEntity> seen = new HashMap<>();
         for (MobEntity mob : candidates) {
             MobEntity first = seen.get(mob.getType());
+
             if (first != null) {
                 String name = BondPairing.bond(world, first, mob);
-                source.sendFeedback(() -> Text.literal("Bonded two ").append(mob.getType().getName())
-                        .append(Text.literal(" as " + name)), true);
+                source.sendFeedback(
+                        () -> Text.literal("Bonded two ").append(mob.getType().getName())
+                        .append(Text.literal(" as " + name)),
+                        true
+                );
                 return 1;
             }
+
             seen.put(mob.getType(), mob);
         }
         source.sendError(Text.literal("No two unbonded mobs of the same kind within 16 blocks."));

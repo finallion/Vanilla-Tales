@@ -69,9 +69,17 @@ public abstract class MobEntityMixin implements BondedPairAccess {
 
     @Inject(method = "writeCustomDataToNbt", at = @At("TAIL"))
     private void bondedPairs$write(NbtCompound nbt, CallbackInfo ci) {
-        if (this.bondedPairs$partner != null) nbt.putUuid(PARTNER_KEY, this.bondedPairs$partner);
-        if (this.bondedPairs$vengeanceUntil != 0) nbt.putLong(VENGEANCE_KEY, this.bondedPairs$vengeanceUntil);
-        if (this.bondedPairs$firstKiller != null) nbt.putUuid(FIRST_KILLER_KEY, this.bondedPairs$firstKiller);
+        if (this.bondedPairs$partner != null) {
+            nbt.putUuid(PARTNER_KEY, this.bondedPairs$partner);
+        }
+
+        if (this.bondedPairs$vengeanceUntil != 0) {
+            nbt.putLong(VENGEANCE_KEY, this.bondedPairs$vengeanceUntil);
+        }
+
+        if (this.bondedPairs$firstKiller != null) {
+            nbt.putUuid(FIRST_KILLER_KEY, this.bondedPairs$firstKiller);
+        }
     }
 
     @Inject(method = "readCustomDataFromNbt", at = @At("TAIL"))

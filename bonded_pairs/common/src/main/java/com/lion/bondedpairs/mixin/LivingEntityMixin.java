@@ -38,9 +38,17 @@ public abstract class LivingEntityMixin {
         bondedPairs$pendingPartner = null;
         bondedPairs$pendingShare = 0F;
         LivingEntity self = (LivingEntity) (Object) this;
-        if (!(self instanceof MobEntity mob)) return;
+
+        if (!(self instanceof MobEntity mob)) {
+            return;
+        }
+
         BondDamageShare.Pending pending = BondDamageShare.note(mob, source, amount, bondedPairs$sharingDamage);
-        if (pending == null) return;
+
+        if (pending == null) {
+            return;
+        }
+
         bondedPairs$pendingPartner = pending.partner();
         bondedPairs$pendingShare = pending.share();
     }
@@ -57,6 +65,7 @@ public abstract class LivingEntityMixin {
     @Inject(method = "setAttacker", at = @At("TAIL"))
     private void bondedPairs$shareAttackerAsTarget(@Nullable LivingEntity attacker, CallbackInfo ci) {
         LivingEntity self = (LivingEntity) (Object) this;
+
         if (self instanceof MobEntity mob) {
             BondAggro.shareToPartner(mob, self.getAttacker(), bondedPairs$sharingAttacker);
         }
@@ -72,9 +81,14 @@ public abstract class LivingEntityMixin {
     @Inject(method = "dropLoot", at = @At("TAIL"))
     private void bondedPairs$doubleLoot(DamageSource damageSource, boolean causedByPlayer, CallbackInfo ci) {
         LivingEntity self = (LivingEntity) (Object) this;
+
         if (self instanceof MobEntity mob) {
-            BondLoot.maybeDoubleLoot(mob, damageSource, bondedPairs$droppingExtraLoot,
-                    () -> this.dropLoot(damageSource, causedByPlayer));
+            BondLoot.maybeDoubleLoot(
+                    mob,
+                    damageSource,
+                    bondedPairs$droppingExtraLoot,
+                    () -> this.dropLoot(damageSource, causedByPlayer)
+            );
         }
     }
 }

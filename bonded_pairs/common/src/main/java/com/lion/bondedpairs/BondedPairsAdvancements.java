@@ -10,9 +10,17 @@ public final class BondedPairsAdvancements {
 
     public static void grant(ServerPlayerEntity player, String advancementId) {
         MinecraftServer server = player.getServer();
-        if (server == null) return;
+
+        if (server == null) {
+            return;
+        }
+
         AdvancementEntry advancement = server.getAdvancementLoader().get(Identifier.of(BondedPairs.MOD_ID, advancementId));
-        if (advancement == null) return;
+
+        if (advancement == null) {
+            return;
+        }
+
         player.getAdvancementTracker().grantCriterion(advancement, "trigger");
     }
 }
