@@ -37,9 +37,15 @@ public final class FadingItemDrawer {
     private FadingItemDrawer() {}
 
     static void draw(DrawContext context, ItemStack stack, int x, int y, float scale, float alpha) {
-        if (stack.isEmpty()) return;
+        if (stack.isEmpty()) {
+            return;
+        }
+
         int size = Math.round(scale * 16f);
-        if (size <= 0) return;
+
+        if (size <= 0) {
+            return;
+        }
 
         GuiRenderState state = ((DrawContextAccessor) context).wayfarersLandmarks$getState();
         state.addSpecialElement(new FadingIconGuiElementRenderState(stack, x, y, x + size, y + size, size, alpha));
@@ -49,7 +55,9 @@ public final class FadingItemDrawer {
         return FadingIconGuiElementRenderState.class;
     }
 
-    public static SpecialGuiElementRenderer<FadingIconGuiElementRenderState> newRenderer(VertexConsumerProvider.Immediate vertexConsumers) {
+    public static SpecialGuiElementRenderer<FadingIconGuiElementRenderState> newRenderer(
+            VertexConsumerProvider.Immediate vertexConsumers
+    ) {
         return new FadingIconGuiElementRenderer(vertexConsumers);
     }
 
@@ -59,15 +67,23 @@ public final class FadingItemDrawer {
             blendingLayers = Map.of(
                     TexturedRenderLayers.getEntityCutout(), RenderLayer.getItemEntityTranslucentCull(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE),
                     RenderLayer.getEntitySolid(TexturedRenderLayers.CHEST_ATLAS_TEXTURE), RenderLayer.getItemEntityTranslucentCull(TexturedRenderLayers.CHEST_ATLAS_TEXTURE),
-                    SkullBlockEntityRenderer.getRenderLayer(SkullBlock.Type.ZOMBIE, null),
-                    RenderLayer.getEntityTranslucent(ZOMBIE_SKULL_TEXTURE));
+                    SkullBlockEntityRenderer.getRenderLayer(SkullBlock.Type.ZOMBIE, null), RenderLayer.getEntityTranslucent(ZOMBIE_SKULL_TEXTURE)
+            );
         }
+
         return blendingLayers;
     }
 
     public record FadingIconGuiElementRenderState(
-            ItemStack stack, int x1, int y1, int x2, int y2, float scale, float alpha,
-            @Nullable ScreenRect scissorArea, @Nullable ScreenRect bounds
+            ItemStack stack,
+            int x1,
+            int y1,
+            int x2,
+            int y2,
+            float scale,
+            float alpha,
+            @Nullable ScreenRect scissorArea,
+            @Nullable ScreenRect bounds
     ) implements SpecialGuiElementRenderState {
         FadingIconGuiElementRenderState(ItemStack stack, int x1, int y1, int x2, int y2, float scale, float alpha) {
             this(stack, x1, y1, x2, y2, scale, alpha, null, SpecialGuiElementRenderState.createBounds(x1, y1, x2, y2, null));
@@ -94,7 +110,10 @@ public final class FadingItemDrawer {
             MinecraftClient client = MinecraftClient.getInstance();
             ItemRenderState itemState = new ItemRenderState();
             client.getItemModelManager().clearAndUpdate(itemState, state.stack(), ItemDisplayContext.GUI, null, null, 0);
-            if (itemState.isEmpty()) return;
+
+            if (itemState.isEmpty()) {
+                return;
+            }
 
             matrices.scale(1f, -1f, -1f);
             Map<RenderLayer, RenderLayer> layers = blendingLayers();

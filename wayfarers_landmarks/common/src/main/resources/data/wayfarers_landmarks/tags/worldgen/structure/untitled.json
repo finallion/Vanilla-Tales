@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:buried_treasure",
+    "minecraft:nether_fossil"
+  ]
+}

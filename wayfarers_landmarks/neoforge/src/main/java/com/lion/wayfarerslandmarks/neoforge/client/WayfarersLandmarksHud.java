@@ -24,8 +24,10 @@ public final class WayfarersLandmarksHud {
     }
 
     private static void onRegisterLayers(RegisterGuiLayersEvent event) {
-        event.registerAboveAll(Identifier.of(WayfarersLandmarks.MOD_ID, "title"),
-                (context, tickCounter) -> LandmarkHudRenderer.render(context));
+        event.registerAboveAll(
+                Identifier.of(WayfarersLandmarks.MOD_ID, "title"),
+                (context, tickCounter) -> LandmarkHudRenderer.render(context)
+        );
     }
 
     private static void onRegisterPictureInPictureRenderers(RegisterPictureInPictureRenderersEvent event) {

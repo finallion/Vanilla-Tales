@@ -32,22 +32,71 @@ public final class HintIcons {
     /// The detail is a category slug such as "ocean", or a biome's readable name such as "Snowy Plains".
     private static Item biomeItem(String detail) {
         String name = detail.toLowerCase(Locale.ROOT);
-        if (name.contains("nether")) return Items.NETHERRACK;
-        if (name.contains("the_end") || name.startsWith("end")) return Items.END_STONE;
-        if (name.contains("deep_ocean")) return Items.PRISMARINE;
-        if (name.contains("ocean")) return Items.WATER_BUCKET;
-        if (name.contains("river")) return Items.SALMON;
-        if (name.contains("beach") || name.contains("desert")) return Items.SAND;
-        if (name.contains("badlands")) return Items.RED_SAND;
-        if (name.contains("jungle")) return Items.JUNGLE_SAPLING;
-        if (name.contains("taiga")) return Items.SPRUCE_SAPLING;
-        if (name.contains("savanna")) return Items.ACACIA_SAPLING;
-        if (name.contains("cherry")) return Items.CHERRY_SAPLING;
-        if (name.contains("forest")) return Items.OAK_SAPLING;
-        if (name.contains("swamp") || name.contains("mangrove")) return Items.LILY_PAD;
-        if (name.contains("snow") || name.contains("frozen") || name.contains("ice")) return Items.SNOW_BLOCK;
-        if (name.contains("mushroom")) return Items.RED_MUSHROOM;
-        if (name.contains("mountain") || name.contains("peak") || name.contains("hill")) return Items.STONE;
+
+        if (name.contains("nether")) {
+            return Items.NETHERRACK;
+        }
+
+        if (name.contains("the_end") || name.startsWith("end")) {
+            return Items.END_STONE;
+        }
+
+        if (name.contains("deep_ocean")) {
+            return Items.PRISMARINE;
+        }
+
+        if (name.contains("ocean")) {
+            return Items.WATER_BUCKET;
+        }
+
+        if (name.contains("river")) {
+            return Items.SALMON;
+        }
+
+        if (name.contains("beach") || name.contains("desert")) {
+            return Items.SAND;
+        }
+
+        if (name.contains("badlands")) {
+            return Items.RED_SAND;
+        }
+
+        if (name.contains("jungle")) {
+            return Items.JUNGLE_SAPLING;
+        }
+
+        if (name.contains("taiga")) {
+            return Items.SPRUCE_SAPLING;
+        }
+
+        if (name.contains("savanna")) {
+            return Items.ACACIA_SAPLING;
+        }
+
+        if (name.contains("cherry")) {
+            return Items.CHERRY_SAPLING;
+        }
+
+        if (name.contains("forest")) {
+            return Items.OAK_SAPLING;
+        }
+
+        if (name.contains("swamp") || name.contains("mangrove")) {
+            return Items.LILY_PAD;
+        }
+
+        if (name.contains("snow") || name.contains("frozen") || name.contains("ice")) {
+            return Items.SNOW_BLOCK;
+        }
+
+        if (name.contains("mushroom")) {
+            return Items.RED_MUSHROOM;
+        }
+
+        if (name.contains("mountain") || name.contains("peak") || name.contains("hill")) {
+            return Items.STONE;
+        }
+
         return Items.GRASS_BLOCK;
     }
 }

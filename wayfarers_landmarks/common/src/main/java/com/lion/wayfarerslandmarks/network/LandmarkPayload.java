@@ -65,7 +65,11 @@ public record LandmarkPayload(Identifier structureId, Text title, Text subtitle,
             hints.add(new Hint(type, hintCount, detail));
         }
         Kind kind = buf.isReadable() ? buf.readEnumConstant(Kind.class) : Kind.INTRO;
-        if (leave) kind = Kind.LEAVE;
+
+        if (leave) {
+            kind = Kind.LEAVE;
+        }
+
         return new LandmarkPayload(structureId, title, subtitle, hints, kind);
     }
 
