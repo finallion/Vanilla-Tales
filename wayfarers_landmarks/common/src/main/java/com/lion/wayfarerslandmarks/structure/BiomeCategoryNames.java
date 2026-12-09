@@ -20,6 +20,11 @@ public final class BiomeCategoryNames {
             Map.entry("forest", "Forest"),
             Map.entry("mountains", "Mountains"),
             Map.entry("hills", "Hills"),
+            Map.entry("mushroom", "Mushroom Fields"),
+            Map.entry("snowy", "Snowy Lands"),
+            Map.entry("desert", "Desert"),
+            Map.entry("swamp", "Swamp"),
+            Map.entry("cherry", "Cherry Grove"),
             Map.entry("unknown", "Unknown")
     );
 
@@ -32,7 +37,11 @@ public final class BiomeCategoryNames {
 
     public static MutableText titleFor(String slug) {
         String fallback = FALLBACKS.get(slug);
-        if (fallback == null) return Text.literal(slug);
+
+        if (fallback == null) {
+            return Text.literal(slug);
+        }
+
         return Text.translatableWithFallback("wayfarers_landmarks.biome_category." + slug, fallback);
     }
 }

@@ -10,7 +10,8 @@
   ],
   "client": [
     "client.BossBarHudAccessor",
-    "client.DrawContextAccessor"
+    "client.DrawContextAccessor",
+    "client.SpecialGuiElementRendererAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

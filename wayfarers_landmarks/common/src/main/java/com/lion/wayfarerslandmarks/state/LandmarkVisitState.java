@@ -33,9 +33,17 @@ public class LandmarkVisitState extends PersistentState {
 
     public boolean shouldShow(String key, UUID player, long nowTick, long cooldownTicks) {
         Map<UUID, Long> perPlayer = visits.get(key);
-        if (perPlayer == null) return true;
+
+        if (perPlayer == null) {
+            return true;
+        }
+
         Long lastVisit = perPlayer.get(player);
-        if (lastVisit == null) return true;
+
+        if (lastVisit == null) {
+            return true;
+        }
+
         return cooldownTicks > 0 && nowTick - lastVisit >= cooldownTicks;
     }
 
@@ -69,6 +77,7 @@ public class LandmarkVisitState extends PersistentState {
     /// Keeps the visit log bounded on save, so a long-running server never grows it without limit.
     private void prune() {
         long cooldownTicks = WayfarersLandmarksConfig.get().showAgainAfterMinutes * 60L * 20L;
+
         if (cooldownTicks > 0) {
             pruneExpired(cooldownTicks);
         } else {
@@ -81,7 +90,10 @@ public class LandmarkVisitState extends PersistentState {
         while (keyIt.hasNext()) {
             Map<UUID, Long> perPlayer = keyIt.next();
             perPlayer.values().removeIf(tick -> lastKnownTick - tick >= cooldownTicks);
-            if (perPlayer.isEmpty()) keyIt.remove();
+
+            if (perPlayer.isEmpty()) {
+                keyIt.remove();
+            }
         }
     }
 
@@ -95,14 +107,25 @@ public class LandmarkVisitState extends PersistentState {
         }
         for (Map.Entry<UUID, List<Map.Entry<String, Long>>> playerEntries : byPlayer.entrySet()) {
             List<Map.Entry<String, Long>> sorted = playerEntries.getValue();
-            if (sorted.size() <= MAX_ENTRIES_PER_PLAYER) continue;
+
+            if (sorted.size() <= MAX_ENTRIES_PER_PLAYER) {
+                continue;
+            }
+
             sorted.sort(Map.Entry.comparingByValue());
             int toRemove = sorted.size() - MAX_ENTRIES_PER_PLAYER;
             for (int i = 0; i < toRemove; i++) {
                 Map<UUID, Long> perPlayer = visits.get(sorted.get(i).getKey());
-                if (perPlayer == null) continue;
+
+                if (perPlayer == null) {
+                    continue;
+                }
+
                 perPlayer.remove(playerEntries.getKey());
-                if (perPlayer.isEmpty()) visits.remove(sorted.get(i).getKey());
+
+                if (perPlayer.isEmpty()) {
+                    visits.remove(sorted.get(i).getKey());
+                }
             }
         }
     }
@@ -117,7 +140,11 @@ public class LandmarkVisitState extends PersistentState {
             for (int j = 0; j < players.size(); j++) {
                 NbtCompound playerNbt = players.getCompoundOrEmpty(j);
                 UUID player = playerNbt.get("Player", Uuids.INT_STREAM_CODEC).orElse(null);
-                if (player == null) continue;
+
+                if (player == null) {
+                    continue;
+                }
+
                 long tick = playerNbt.getLong("Tick", 0L);
                 perPlayer.put(player, tick);
                 state.lastKnownTick = Math.max(state.lastKnownTick, tick);
