@@ -15,16 +15,39 @@ public final class BondDamageShare {
 
     @Nullable
     public static Pending note(MobEntity mob, DamageSource source, float amount, ThreadLocal<Boolean> sharing) {
-        if (sharing.get()) return null;
-        if (source.isIn(DamageTypeTags.BYPASSES_INVULNERABILITY)) return null;
-        if (source.getAttacker() == null && source.getSource() == null) return null;
+        if (sharing.get()) {
+            return null;
+        }
+
+        if (source.isIn(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            return null;
+        }
+
+        if (source.getAttacker() == null && source.getSource() == null) {
+            return null;
+        }
+
         MobEntity partner = BondLookup.partner(mob);
-        if (partner == null) return null;
+
+        if (partner == null) {
+            return null;
+        }
+
         return new Pending(partner, amount * (float) BondedPairsConfig.get().partnerShare);
     }
 
-    public static void apply(@Nullable MobEntity partner, float share, boolean damageApplied, ServerWorld world, DamageSource source, ThreadLocal<Boolean> sharing) {
-        if (partner == null || !damageApplied) return;
+    public static void apply(
+            @Nullable MobEntity partner,
+            float share,
+            boolean damageApplied,
+            ServerWorld world,
+            DamageSource source,
+            ThreadLocal<Boolean> sharing
+    ) {
+        if (partner == null || !damageApplied) {
+            return;
+        }
+
         sharing.set(true);
         int cooldown = partner.timeUntilRegen;
         // The share is not a separate hit, so the partner's damage cooldown must neither absorb nor extend it.

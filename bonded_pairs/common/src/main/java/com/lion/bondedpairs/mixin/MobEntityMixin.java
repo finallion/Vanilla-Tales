@@ -71,9 +71,17 @@ public abstract class MobEntityMixin implements BondedPairAccess {
 
     @Inject(method = "writeCustomData", at = @At("TAIL"))
     private void bondedPairs$write(WriteView view, CallbackInfo ci) {
-        if (this.bondedPairs$partner != null) view.put(PARTNER_KEY, Uuids.INT_STREAM_CODEC, this.bondedPairs$partner);
-        if (this.bondedPairs$vengeanceUntil != 0) view.putLong(VENGEANCE_KEY, this.bondedPairs$vengeanceUntil);
-        if (this.bondedPairs$firstKiller != null) view.put(FIRST_KILLER_KEY, Uuids.INT_STREAM_CODEC, this.bondedPairs$firstKiller);
+        if (this.bondedPairs$partner != null) {
+            view.put(PARTNER_KEY, Uuids.INT_STREAM_CODEC, this.bondedPairs$partner);
+        }
+
+        if (this.bondedPairs$vengeanceUntil != 0) {
+            view.putLong(VENGEANCE_KEY, this.bondedPairs$vengeanceUntil);
+        }
+
+        if (this.bondedPairs$firstKiller != null) {
+            view.put(FIRST_KILLER_KEY, Uuids.INT_STREAM_CODEC, this.bondedPairs$firstKiller);
+        }
     }
 
     @Inject(method = "readCustomData", at = @At("TAIL"))
