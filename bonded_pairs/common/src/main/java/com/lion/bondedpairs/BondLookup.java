@@ -15,21 +15,37 @@ public final class BondLookup {
     @Nullable
     public static MobEntity partner(MobEntity mob) {
         UUID partnerId = ((BondedPairAccess) mob).bondedPairs$getPartner();
-        if (partnerId == null || !(mob.getWorld() instanceof ServerWorld serverWorld)) return null;
+
+        if (partnerId == null || !(mob.getEntityWorld() instanceof ServerWorld serverWorld)) {
+            return null;
+        }
+
         Entity partnerEntity = serverWorld.getEntity(partnerId);
-        if (!(partnerEntity instanceof MobEntity partner) || !partner.isAlive()) return null;
+
+        if (!(partnerEntity instanceof MobEntity partner) || !partner.isAlive()) {
+            return null;
+        }
+
         return mob.getUuid().equals(((BondedPairAccess) partner).bondedPairs$getPartner()) ? partner : null;
     }
 
     public static boolean inVengeance(MobEntity mob) {
         long until = ((BondedPairAccess) mob).bondedPairs$getVengeanceUntil();
-        if (until <= 0) return false;
-        return mob.getWorld() instanceof ServerWorld serverWorld && serverWorld.getTime() < until;
+
+        if (until <= 0) {
+            return false;
+        }
+
+        return mob.getEntityWorld() instanceof ServerWorld serverWorld && serverWorld.getTime() < until;
     }
 
     public static boolean canDoubleLoot(MobEntity mob) {
         long until = ((BondedPairAccess) mob).bondedPairs$getVengeanceUntil();
-        if (until <= 0 || !(mob.getWorld() instanceof ServerWorld serverWorld)) return false;
+
+        if (until <= 0 || !(mob.getEntityWorld() instanceof ServerWorld serverWorld)) {
+            return false;
+        }
+
         long now = serverWorld.getTime();
         long start = until - (long) BondedPairsConfig.get().vengeanceSeconds * 20L;
         return now < until && now > start;

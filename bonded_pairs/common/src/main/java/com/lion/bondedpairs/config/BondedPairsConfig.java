@@ -41,21 +41,34 @@ public class BondedPairsConfig {
         try {
             if (Files.exists(file)) {
                 BondedPairsConfig loaded = GSON.fromJson(Files.readString(file), BondedPairsConfig.class);
-                if (loaded != null) instance = loaded;
+
+                if (loaded != null) {
+                    instance = loaded;
+                }
             }
         } catch (IOException | JsonSyntaxException e) {
             BondedPairs.LOGGER.error("Could not read {}, using defaults", file, e);
             parseFailed = true;
         }
-        if (!Double.isFinite(instance.bondChance)) instance.bondChance = DEFAULT_BOND_CHANCE;
-        if (!Double.isFinite(instance.partnerShare)) instance.partnerShare = DEFAULT_PARTNER_SHARE;
+
+        if (!Double.isFinite(instance.bondChance)) {
+            instance.bondChance = DEFAULT_BOND_CHANCE;
+        }
+
+        if (!Double.isFinite(instance.partnerShare)) {
+            instance.partnerShare = DEFAULT_PARTNER_SHARE;
+        }
+
         instance.bondChance = MathHelper.clamp(instance.bondChance, 0.0, 1.0);
         instance.partnerShare = MathHelper.clamp(instance.partnerShare, 0.0, 1.0);
         instance.vengeanceSeconds = MathHelper.clamp(instance.vengeanceSeconds, 0, MAX_VENGEANCE_SECONDS);
         List<String> names = instance.names == null ? List.of() : instance.names.stream()
                 .filter(name -> name != null && !name.isBlank()).map(String::trim).toList();
         instance.names = new ArrayList<>(names.isEmpty() ? BondNames.DEFAULT_NAMES : names);
-        if (!parseFailed) save();
+
+        if (!parseFailed) {
+            save();
+        }
     }
 
     public static void save() {
