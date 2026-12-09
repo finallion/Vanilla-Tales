@@ -1,0 +1,25 @@
+{
+  "parent": "new_tenants:root",
+  "display": {
+    "icon": {
+      "item": "minecraft:gold_block"
+    },
+    "title": {
+      "translate": "new_tenants.advancement.ruined_portal_hostile.title",
+      "fallback": "Last of the Stragglers"
+    },
+    "description": {
+      "translate": "new_tenants.advancement.ruined_portal_hostile.description",
+      "fallback": "Defeat the zombified piglins at a ruined portal"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

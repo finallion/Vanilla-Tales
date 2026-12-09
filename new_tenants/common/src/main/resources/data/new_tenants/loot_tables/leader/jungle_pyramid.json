@@ -1,0 +1,47 @@
+{
+  "type": "minecraft:entity",
+  "pools": [
+    {
+      "rolls": 1,
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:written_book",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{title:\"Rites of the Green Temple\",author:\"The Keeper\",resolved:1b,pages:['{\"translate\":\"new_tenants.book.jungle_pyramid.page1\",\"fallback\":\"We keep the green stair. The vines remember every foot that climbed it.\"}','{\"translate\":\"new_tenants.book.jungle_pyramid.page2\",\"fallback\":\"Three things open the stone: patience, silence and a steady hand. Fear only opens the traps.\"}','{\"translate\":\"new_tenants.book.jungle_pyramid.page3\",\"fallback\":\"If you read this, the keeper has fallen. Take the emeralds. Leave the parrots.\"}']}"
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "translate": "new_tenants.book.jungle_pyramid.title",
+                "fallback": "Rites of the Green Temple",
+                "italic": false
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:emerald",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": 3,
+              "add": false
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "random_sequence": "new_tenants:leader/jungle_pyramid"
+}

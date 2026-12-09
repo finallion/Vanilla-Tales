@@ -1,0 +1,25 @@
+{
+  "parent": "new_tenants:root",
+  "display": {
+    "icon": {
+      "item": "minecraft:gold_ingot"
+    },
+    "title": {
+      "translate": "new_tenants.advancement.ruined_portal_friendly.title",
+      "fallback": "The Portal Pilgrim"
+    },
+    "description": {
+      "translate": "new_tenants.advancement.ruined_portal_friendly.description",
+      "fallback": "Wear a piece of gold and meet the pilgrim at a ruined portal"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

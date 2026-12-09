@@ -1,0 +1,25 @@
+{
+  "parent": "new_tenants:root",
+  "display": {
+    "icon": {
+      "item": "minecraft:bookshelf"
+    },
+    "title": {
+      "translate": "new_tenants.advancement.stronghold_friendly.title",
+      "fallback": "Librarian of the Deep"
+    },
+    "description": {
+      "translate": "new_tenants.advancement.stronghold_friendly.description",
+      "fallback": "Greet the librarian living in a stronghold library"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}
