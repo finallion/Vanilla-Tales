@@ -1,0 +1,25 @@
+{
+  "parent": "new_tenants:root",
+  "display": {
+    "icon": {
+      "id": "minecraft:iron_sword"
+    },
+    "title": {
+      "translate": "new_tenants.advancement.stronghold_hostile.title",
+      "fallback": "The Last Garrison"
+    },
+    "description": {
+      "translate": "new_tenants.advancement.stronghold_hostile.description",
+      "fallback": "Free the stronghold"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}
