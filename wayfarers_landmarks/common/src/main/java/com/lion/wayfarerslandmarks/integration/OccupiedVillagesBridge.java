@@ -18,7 +18,10 @@ public final class OccupiedVillagesBridge {
     private OccupiedVillagesBridge() {}
 
     public static boolean isOccupied(ServerWorld world, long villageKey) {
-        if (!resolve()) return false;
+        if (!resolve()) {
+            return false;
+        }
+
         try {
             return Boolean.TRUE.equals(isOccupied.invoke(null, world, villageKey));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
@@ -29,7 +32,10 @@ public final class OccupiedVillagesBridge {
 
     @SuppressWarnings("unchecked")
     public static List<Identifier> garrisonTypes(ServerWorld world, long villageKey) {
-        if (!resolve()) return List.of();
+        if (!resolve()) {
+            return List.of();
+        }
+
         try {
             Object types = garrisonTypes.invoke(null, world, villageKey);
             return types instanceof List<?> list ? (List<Identifier>) list : List.of();
@@ -40,10 +46,22 @@ public final class OccupiedVillagesBridge {
     }
 
     private static boolean resolve() {
-        if (reflectionFailed) return false;
-        if (loaded == null) loaded = ModPresence.isLoaded("occupied_villages");
-        if (!loaded) return false;
-        if (isOccupied != null) return true;
+        if (reflectionFailed) {
+            return false;
+        }
+
+        if (loaded == null) {
+            loaded = ModPresence.isLoaded("occupied_villages");
+        }
+
+        if (!loaded) {
+            return false;
+        }
+
+        if (isOccupied != null) {
+            return true;
+        }
+
         try {
             Class<?> info = Class.forName("com.lion.occupiedvillages.api.OccupationInfo");
             isOccupied = info.getMethod("isOccupied", ServerWorld.class, long.class);

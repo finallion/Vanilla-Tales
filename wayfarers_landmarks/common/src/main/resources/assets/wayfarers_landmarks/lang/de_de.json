@@ -51,6 +51,14 @@
   "wayfarers_landmarks.hint.count.redstone": "%s Redstone",
   "wayfarers_landmarks.hint.count.hidden_containers": "%s versteckt",
   "wayfarers_landmarks.hint.count.archaeology": "%s Fundstellen",
+  "wayfarers_landmarks.hint.count.loot.one": "%s Beute",
+  "wayfarers_landmarks.hint.count.looted.one": "%s ausgeräumt",
+  "wayfarers_landmarks.hint.count.traps.one": "%s Falle",
+  "wayfarers_landmarks.hint.count.spawners.one": "%s Spawner",
+  "wayfarers_landmarks.hint.count.monsters.one": "%s Monsterart",
+  "wayfarers_landmarks.hint.count.redstone.one": "%s Redstone",
+  "wayfarers_landmarks.hint.count.hidden_containers.one": "%s versteckt",
+  "wayfarers_landmarks.hint.count.archaeology.one": "%s Fundstelle",
 
   "wayfarers_landmarks.biome_category.nether": "Nether",
   "wayfarers_landmarks.biome_category.the_end": "Das Ende",
@@ -65,5 +73,10 @@
   "wayfarers_landmarks.biome_category.forest": "Wald",
   "wayfarers_landmarks.biome_category.mountains": "Berge",
   "wayfarers_landmarks.biome_category.hills": "Hügel",
+  "wayfarers_landmarks.biome_category.mushroom": "Pilzland",
+  "wayfarers_landmarks.biome_category.snowy": "Schneelande",
+  "wayfarers_landmarks.biome_category.desert": "Wüste",
+  "wayfarers_landmarks.biome_category.swamp": "Sumpf",
+  "wayfarers_landmarks.biome_category.cherry": "Kirschblütenhain",
   "wayfarers_landmarks.biome_category.unknown": "Unbekannt"
 }

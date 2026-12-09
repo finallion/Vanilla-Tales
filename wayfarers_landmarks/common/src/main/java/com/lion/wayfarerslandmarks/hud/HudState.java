@@ -34,12 +34,16 @@ public final class HudState {
             show(payload, false);
             return;
         }
+
         current = payload;
     }
 
-    /// Freezes the animation at its current frame; the renderer then fades that frame out.
+    /// Freezes the pinned text. The renderer fades it out.
     private static void leave() {
-        if (current == null || isLeaving()) return;
+        if (current == null || isLeaving()) {
+            return;
+        }
+
         ticksElapsedAtLeave = ticksElapsed();
         leftAtNanos = System.nanoTime();
     }
@@ -62,7 +66,15 @@ public final class HudState {
     }
 
     public static float ticksElapsed() {
-        if (isLeaving()) return ticksElapsedAtLeave;
+        if (isLeaving()) {
+            return ticksElapsedAtLeave;
+        }
+
+        return current == null ? 0f : (System.nanoTime() - shownAtNanos) / 50_000_000f;
+    }
+
+    /// The intro keeps its own clock after a leave, so it always plays to the end.
+    public static float introTicks() {
         return current == null ? 0f : (System.nanoTime() - shownAtNanos) / 50_000_000f;
     }
 

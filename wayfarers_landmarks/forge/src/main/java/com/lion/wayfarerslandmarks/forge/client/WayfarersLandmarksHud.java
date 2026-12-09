@@ -25,8 +25,11 @@ public final class WayfarersLandmarksHud {
 
     @SubscribeEvent
     public static void onRegisterOverlays(RegisterGuiOverlaysEvent event) {
-        event.registerAboveAll("title", (gui, context, partialTick, screenWidth, screenHeight) ->
-                LandmarkHudRenderer.render(context));
+        event.registerAboveAll(
+                "title",
+                (gui, context, partialTick, screenWidth, screenHeight) ->
+                LandmarkHudRenderer.render(context)
+        );
     }
 
     private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
