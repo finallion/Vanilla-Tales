@@ -52,20 +52,32 @@ public class HudConfig {
         try {
             if (Files.exists(file)) {
                 HudConfig loaded = GSON.fromJson(Files.readString(file), HudConfig.class);
-                if (loaded != null) instance = loaded;
+
+                if (loaded != null) {
+                    instance = loaded;
+                }
             }
         } catch (IOException | JsonSyntaxException e) {
             WayfarersLandmarks.LOGGER.error("Could not read {}, using defaults", file, e);
             parseFailed = true;
         }
         sanitize();
-        if (!parseFailed) save();
+
+        if (!parseFailed) {
+            save();
+        }
     }
 
     /// Gson accepts NaN and Infinity for a float; a non-finite scale would break the HUD scale matrix.
     private static void sanitize() {
-        if (!Float.isFinite(instance.titleScale)) instance.titleScale = 1.5f;
-        if (!Float.isFinite(instance.subtitleScale)) instance.subtitleScale = 1.0f;
+        if (!Float.isFinite(instance.titleScale)) {
+            instance.titleScale = 1.5f;
+        }
+
+        if (!Float.isFinite(instance.subtitleScale)) {
+            instance.subtitleScale = 1.0f;
+        }
+
         instance.titleScale = MathHelper.clamp(instance.titleScale, 0.1f, 10f);
         instance.subtitleScale = MathHelper.clamp(instance.subtitleScale, 0.1f, 10f);
         instance.offsetX = MathHelper.clamp(instance.offsetX, -2000, 2000);

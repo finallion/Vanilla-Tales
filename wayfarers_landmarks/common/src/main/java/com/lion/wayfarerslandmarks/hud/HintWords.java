@@ -13,7 +13,22 @@ public final class HintWords {
 
     public static MutableText forCount(Hint hint) {
         String key = "wayfarers_landmarks.hint.count." + hint.type().name().toLowerCase(Locale.ROOT);
+
+        if (hint.count() == 1) {
+            return Text.translatableWithFallback(key + ".one", singularFallback(hint.type()), hint.count());
+        }
+
         return Text.translatableWithFallback(key, fallback(hint.type()), hint.count());
+    }
+
+    private static String singularFallback(HintType type) {
+        return switch (type) {
+            case TRAPS -> "%s trap";
+            case SPAWNERS -> "%s spawner";
+            case MONSTERS -> "%s monster kind";
+            case ARCHAEOLOGY -> "%s dig spot";
+            default -> fallback(type);
+        };
     }
 
     private static String fallback(HintType type) {

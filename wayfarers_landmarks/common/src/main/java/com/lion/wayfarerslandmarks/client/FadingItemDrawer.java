@@ -43,13 +43,29 @@ final class FadingItemDrawer {
         matrices.multiplyPositionMatrix(new Matrix4f().scaling(1f, -1f, 1f));
         matrices.scale(16f, 16f, 16f);
         boolean flat = !model.isSideLit();
-        if (flat) DiffuseLighting.disableGuiDepthLighting();
+
+        if (flat) {
+            DiffuseLighting.disableGuiDepthLighting();
+        }
+
         context.setShaderColor(1f, 1f, 1f, alpha);
-        client.getItemRenderer().renderItem(stack, ModelTransformationMode.GUI, false, matrices, blending,
-                LightmapTextureManager.MAX_LIGHT_COORDINATE, OverlayTexture.DEFAULT_UV, model);
+        client.getItemRenderer().renderItem(
+                stack,
+                ModelTransformationMode.GUI,
+                false,
+                matrices,
+                blending,
+                LightmapTextureManager.MAX_LIGHT_COORDINATE,
+                OverlayTexture.DEFAULT_UV,
+                model
+        );
         context.draw();
         context.setShaderColor(1f, 1f, 1f, 1f);
-        if (flat) DiffuseLighting.enableGuiDepthLighting();
+
+        if (flat) {
+            DiffuseLighting.enableGuiDepthLighting();
+        }
+
         matrices.pop();
     }
 
@@ -59,9 +75,10 @@ final class FadingItemDrawer {
             blendingLayers = Map.of(
                     TexturedRenderLayers.getEntityCutout(), TexturedRenderLayers.getEntityTranslucentCull(),
                     TexturedRenderLayers.getChest(), RenderLayer.getEntityTranslucentCull(TexturedRenderLayers.CHEST_ATLAS_TEXTURE),
-                    SkullBlockEntityRenderer.getRenderLayer(SkullBlock.Type.ZOMBIE, null),
-                    RenderLayer.getEntityTranslucent(ZOMBIE_SKULL_TEXTURE));
+                    SkullBlockEntityRenderer.getRenderLayer(SkullBlock.Type.ZOMBIE, null), RenderLayer.getEntityTranslucent(ZOMBIE_SKULL_TEXTURE)
+            );
         }
+
         return blendingLayers;
     }
 }

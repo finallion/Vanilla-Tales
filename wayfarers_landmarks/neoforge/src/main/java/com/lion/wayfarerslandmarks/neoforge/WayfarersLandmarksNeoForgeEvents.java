@@ -22,7 +22,9 @@ public final class WayfarersLandmarksNeoForgeEvents {
 
     @SubscribeEvent
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
-        if (event.getEntity() instanceof ServerPlayerEntity player) LandmarkManager.clearPin(player);
+        if (event.getEntity() instanceof ServerPlayerEntity player) {
+            LandmarkManager.clearPin(player);
+        }
     }
 
     @SubscribeEvent
