@@ -1,24 +1,24 @@
 package com.lion.ghostcrews.wreck;
 
 import com.mojang.serialization.Codec;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.world.PersistentState;
-import net.minecraft.world.PersistentStateType;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
-public class WreckState extends PersistentState {
+public class WreckState extends SavedData {
     public static final String ID = "ghost_crews_wrecks";
-    private static final Codec<WreckState> CODEC = NbtCompound.CODEC.xmap(WreckState::fromNbt, WreckState::toNbt);
-    private static final PersistentStateType<WreckState> TYPE = new PersistentStateType<>(ID, WreckState::new, CODEC, null);
+    private static final Codec<WreckState> CODEC = CompoundTag.CODEC.xmap(WreckState::fromNbt, WreckState::toNbt);
+    private static final SavedDataType<WreckState> TYPE = new SavedDataType<>(Identifier.fromNamespaceAndPath("ghost_crews", ID), WreckState::new, CODEC, null);
 
     private final Map<Long, WreckRecord> wrecks = new LinkedHashMap<>();
 
-    public static WreckState get(ServerWorld world) {
-        return world.getPersistentStateManager().getOrCreate(TYPE);
+    public static WreckState get(ServerLevel world) {
+        return LegacyStateFile.getOrCreate(world, TYPE, ID);
     }
 
     public WreckRecord record(long key) {
@@ -30,11 +30,11 @@ public class WreckState extends PersistentState {
         return wrecks.get(key);
     }
 
-    public NbtCompound toNbt() {
-        NbtCompound nbt = new NbtCompound();
-        NbtList list = new NbtList();
+    public CompoundTag toNbt() {
+        CompoundTag nbt = new CompoundTag();
+        ListTag list = new ListTag();
         for (Map.Entry<Long, WreckRecord> entry : wrecks.entrySet()) {
-            NbtCompound wreckNbt = new NbtCompound();
+            CompoundTag wreckNbt = new CompoundTag();
             wreckNbt.putLong("Key", entry.getKey());
             entry.getValue().writeNbt(wreckNbt);
             list.add(wreckNbt);
@@ -43,12 +43,12 @@ public class WreckState extends PersistentState {
         return nbt;
     }
 
-    public static WreckState fromNbt(NbtCompound nbt) {
+    public static WreckState fromNbt(CompoundTag nbt) {
         WreckState state = new WreckState();
-        NbtList list = nbt.getListOrEmpty("Wrecks");
+        ListTag list = nbt.getListOrEmpty("Wrecks");
         for (int i = 0; i < list.size(); i++) {
-            NbtCompound wreckNbt = list.getCompoundOrEmpty(i);
-            state.wrecks.put(wreckNbt.getLong("Key", 0L), WreckRecord.fromNbt(wreckNbt));
+            CompoundTag wreckNbt = list.getCompoundOrEmpty(i);
+            state.wrecks.put(wreckNbt.getLongOr("Key", 0L), WreckRecord.fromNbt(wreckNbt));
         }
         return state;
     }
