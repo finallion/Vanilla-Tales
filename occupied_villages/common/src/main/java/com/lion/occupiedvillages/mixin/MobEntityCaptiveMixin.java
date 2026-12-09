@@ -5,11 +5,11 @@ import com.lion.occupiedvillages.village.CaptiveHold;
 import com.lion.occupiedvillages.village.VillageRecord;
 import com.lion.occupiedvillages.village.VillageState;
 import com.lion.occupiedvillages.village.VillageStatus;
-import net.minecraft.entity.ai.brain.MemoryModuleType;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.storage.ReadView;
-import net.minecraft.storage.WriteView;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /// Carries the captive marker on any mob held inside an occupied village.
-@Mixin(MobEntity.class)
+@Mixin(Mob.class)
 public abstract class MobEntityCaptiveMixin implements CaptiveMark {
     @Unique
     private static final String KEY = "occupied_villages:captive";
@@ -44,38 +44,50 @@ public abstract class MobEntityCaptiveMixin implements CaptiveMark {
     }
 
     @Override
-    public void occupiedVillages$tryRelease(ServerWorld world) {
-        if (!this.occupiedVillages$captive) return;
+    public void occupiedVillages$tryRelease(ServerLevel world) {
+        if (!this.occupiedVillages$captive) {
+            return;
+        }
+
         VillageRecord record = VillageState.get(world).get(this.occupiedVillages$village);
-        if (record != null && record.status != VillageStatus.LIBERATED) return;
+
+        if (record != null && record.status != VillageStatus.LIBERATED) {
+            return;
+        }
+
         this.occupiedVillages$captive = false;
-        ((MobEntity) (Object) this).setAiDisabled(false);
-        CaptiveHold.release((MobEntity) (Object) this);
+        ((Mob) (Object) this).setNoAi(false);
+        CaptiveHold.release((Mob) (Object) this);
     }
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void occupiedVillages$releaseOnTick(CallbackInfo ci) {
-        if (!this.occupiedVillages$captive) return;
-        MobEntity self = (MobEntity) (Object) this;
-        if (self.getWorld() instanceof ServerWorld world) {
+        if (!this.occupiedVillages$captive) {
+            return;
+        }
+
+        Mob self = (Mob) (Object) this;
+
+        if (self.level() instanceof ServerLevel world) {
             this.occupiedVillages$tryRelease(world);
         }
+
         if (this.occupiedVillages$captive) {
             // A captive with an attack-profession brain never fights its own garrison.
-            self.getBrain().forget(MemoryModuleType.ATTACK_TARGET);
+            self.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);
         }
     }
 
-    @Inject(method = "writeCustomData", at = @At("TAIL"))
-    private void occupiedVillages$write(WriteView view, CallbackInfo ci) {
+    @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
+    private void occupiedVillages$write(ValueOutput view, CallbackInfo ci) {
         if (this.occupiedVillages$captive) {
             view.putLong(KEY, this.occupiedVillages$village);
         }
     }
 
-    @Inject(method = "readCustomData", at = @At("TAIL"))
-    private void occupiedVillages$read(ReadView view, CallbackInfo ci) {
-        view.getOptionalLong(KEY).ifPresent(village -> {
+    @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
+    private void occupiedVillages$read(ValueInput view, CallbackInfo ci) {
+        view.getLong(KEY).ifPresent(village -> {
             this.occupiedVillages$village = village;
             this.occupiedVillages$captive = true;
         });

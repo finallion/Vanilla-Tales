@@ -14,9 +14,9 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
 
 public class OccupiedVillagesFabric implements ModInitializer {
     @Override
@@ -26,22 +26,26 @@ public class OccupiedVillagesFabric implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
             OccupiedVillagesCommand.register(dispatcher));
 
-        ServerTickEvents.END_WORLD_TICK.register(VillageTicker::tick);
+        ServerTickEvents.END_LEVEL_TICK.register(VillageTicker::tick);
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> VillageOccupier.onEntityLoad(world, entity));
 
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
-            if (entity instanceof ServerPlayerEntity player) {
+            if (entity instanceof ServerPlayer player) {
                 PlayerDeathEvents.onDeath(player);
             }
+
             GarrisonDeathEvents.onDeath(entity, source);
         });
 
         // Runs before the default phase, so another mod's pickup or trade hook never sees a captive first.
-        Identifier earlyPhase = Identifier.of(OccupiedVillages.MOD_ID, "captive_interaction");
+        Identifier earlyPhase = Identifier.fromNamespaceAndPath(OccupiedVillages.MOD_ID, "captive_interaction");
         UseEntityCallback.EVENT.addPhaseOrdering(earlyPhase, Event.DEFAULT_PHASE);
         UseEntityCallback.EVENT.register(earlyPhase, (player, world, hand, entity, hitResult) -> {
-            if (world.isClient) return ActionResult.PASS;
-            return CaptiveInteraction.blocks(player, entity) ? ActionResult.FAIL : ActionResult.PASS;
+            if (world.isClientSide()) {
+                return InteractionResult.PASS;
+            }
+
+            return CaptiveInteraction.blocks(player, entity) ? InteractionResult.FAIL : InteractionResult.PASS;
         });
     }
 }
