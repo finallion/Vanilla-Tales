@@ -1,4 +1,4 @@
-package com.lion.raidaftermath.village;
+package com.lion.raidaftermath.recording;
 
 import net.minecraft.block.BlockState;
 import net.minecraft.block.enums.BedPart;
@@ -15,10 +15,12 @@ public final class TwoBlockStates {
         if (state.contains(Properties.DOUBLE_BLOCK_HALF)) {
             return state.get(Properties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER ? pos.up() : pos.down();
         }
+
         if (state.contains(Properties.BED_PART) && state.contains(Properties.HORIZONTAL_FACING)) {
             var facing = state.get(Properties.HORIZONTAL_FACING);
             return state.get(Properties.BED_PART) == BedPart.FOOT ? pos.offset(facing) : pos.offset(facing.getOpposite());
         }
+
         return null;
     }
 
@@ -29,10 +31,12 @@ public final class TwoBlockStates {
             DoubleBlockHalf half = state.get(Properties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER ? DoubleBlockHalf.UPPER : DoubleBlockHalf.LOWER;
             return state.with(Properties.DOUBLE_BLOCK_HALF, half);
         }
+
         if (state.contains(Properties.BED_PART)) {
             BedPart part = state.get(Properties.BED_PART) == BedPart.FOOT ? BedPart.HEAD : BedPart.FOOT;
             return state.with(Properties.BED_PART, part);
         }
+
         return null;
     }
 }

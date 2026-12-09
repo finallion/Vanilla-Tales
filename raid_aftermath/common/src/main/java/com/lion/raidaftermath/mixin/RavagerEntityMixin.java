@@ -11,13 +11,21 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 @Mixin(RavagerEntity.class)
 public abstract class RavagerEntityMixin {
-    @ModifyVariable(method = "tickMovement", ordinal = 0, require = 0, at = @At(value = "INVOKE",
-        target = "Lnet/minecraft/server/world/ServerWorld;breakBlock(Lnet/minecraft/util/math/BlockPos;ZLnet/minecraft/entity/Entity;)Z"))
+    @ModifyVariable(
+            method = "tickMovement",
+            ordinal = 0,
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/server/world/ServerWorld;breakBlock(Lnet/minecraft/util/math/BlockPos;ZLnet/minecraft/entity/Entity;)Z"
+            )
+    )
     private BlockPos raidaftermath$recordRavagerBreak(BlockPos pos) {
         World world = ((RavagerEntity) (Object) this).getWorld();
+
         if (world instanceof ServerWorld serverWorld) {
             DamageRecorder.recordRaidWindowBlock(serverWorld, pos);
         }
+
         return pos;
     }
 }
