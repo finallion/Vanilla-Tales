@@ -20,7 +20,7 @@ configurations {
 dependencies {
     neoForge "net.neoforged:neoforge:${rootProject.neoforge_version}"
 
-    common(project(path: ":${project.parent.name}:common", configuration: "namedElements")) { transitive = false }
+    common(project(path: ":${project.parent.name}:common")) { transitive = false }
     shadowCommon(project(path: ":${project.parent.name}:common", configuration: "transformProductionNeoForge")) { transitive = false }
 }
 
@@ -36,12 +36,6 @@ shadowJar {
     exclude "fabric.mod.json"
     exclude "architectury.common.json"
     configurations = [project.configurations.shadowCommon]
-    archiveClassifier.set("dev-shadow")
-}
-
-remapJar {
-    input.set shadowJar.archiveFile
-    dependsOn shadowJar
     archiveClassifier.set("")
 }
 

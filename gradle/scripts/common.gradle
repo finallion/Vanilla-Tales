@@ -3,7 +3,7 @@ apply from: rootProject.file("gradle/scripts/meta.gradle")
 base.archivesName.set("${project.parent.name}-common")
 
 dependencies {
-    modImplementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
+    implementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
 }
 
 architectury {

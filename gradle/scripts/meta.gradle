@@ -12,7 +12,6 @@ ext.modMeta = [
         mod_main_class             : modProps.getProperty("mod_main_class"),
         mod_client_class           : modProps.getProperty("mod_client_class", ""),
         java_version               : rootProject.java_version,
-        pack_format                : rootProject.pack_format,
         fabric_loader_dependency   : rootProject.fabric_loader_dependency,
         minecraft_dependency_fabric: rootProject.minecraft_dependency_fabric,
         minecraft_dependency_neoforge: rootProject.minecraft_dependency_neoforge,
