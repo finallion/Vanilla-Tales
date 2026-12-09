@@ -1,14 +1,13 @@
 package com.lion.illagerscouts.goal;
 
 import com.lion.illagerscouts.access.ScoutData;
-import net.minecraft.entity.ai.goal.Goal;
-import net.minecraft.entity.mob.PillagerEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.world.World;
-
 import java.util.EnumSet;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.monster.illager.Pillager;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 
 public final class ScoutWatchVillageGoal extends Goal {
     private static final double AT_POST_HORIZONTAL_DISTANCE = 3.0;
@@ -17,33 +16,35 @@ public final class ScoutWatchVillageGoal extends Goal {
     private static final int STUCK_TICKS = 200;
     private static final double STUCK_PLAYER_RANGE = 32.0;
     private static final float BODY_TURN_SPEED = 10.0F;
-    private final PillagerEntity scout;
+    private final Pillager scout;
     private BlockPos returningToPost;
     private double bestDistanceSquared;
     private long lastProgressTick;
     private long nextRepathTick;
 
-    public ScoutWatchVillageGoal(PillagerEntity scout) {
+    public ScoutWatchVillageGoal(Pillager scout) {
         this.scout = scout;
-        this.setControls(EnumSet.of(Control.MOVE, Control.LOOK));
+        this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
     }
 
     @Override
-    public boolean canStart() {
+    public boolean canUse() {
         return ((ScoutData) scout).illagerScouts$getBell() != null;
     }
 
     @Override
-    public boolean shouldContinue() {
-        return canStart();
+    public boolean canContinueToUse() {
+        return canUse();
     }
 
     @Override
     public void start() {
         ScoutData data = (ScoutData) scout;
+
         if (data.illagerScouts$getPost() == null) {
-            data.illagerScouts$setPost(scout.getBlockPos());
+            data.illagerScouts$setPost(scout.blockPosition());
         }
+
         returningToPost = null;
         nextRepathTick = 0L;
     }
@@ -52,24 +53,29 @@ public final class ScoutWatchVillageGoal extends Goal {
     public void tick() {
         ScoutData data = (ScoutData) scout;
         BlockPos bell = data.illagerScouts$getBell();
-        scout.getLookControl().lookAt(bell.getX() + 0.5, bell.getY() + 1.0, bell.getZ() + 0.5);
-        scout.setBodyYaw(turnToward(scout.bodyYaw, targetYaw(bell), BODY_TURN_SPEED));
+        scout.getLookControl().setLookAt(bell.getX() + 0.5, bell.getY() + 1.0, bell.getZ() + 0.5);
+        scout.setYBodyRot(turnToward(scout.yBodyRot, targetYaw(bell), BODY_TURN_SPEED));
         BlockPos post = data.illagerScouts$getPost();
-        if (post == null || scout.getWorld().getTime() < data.illagerScouts$getReturnCooldownUntil()) {
+
+        if (post == null || scout.level().getGameTime() < data.illagerScouts$getReturnCooldownUntil()) {
             return;
         }
+
         if (isAtPost(post)) {
             returningToPost = null;
             return;
         }
+
         trackProgressToward(post);
-        long now = scout.getWorld().getTime();
+        long now = scout.level().getGameTime();
+
         if (now - lastProgressTick >= STUCK_TICKS && !hasNearbyPlayer()) {
             snapToPost(post);
             return;
         }
-        if (scout.getNavigation().isIdle() && now >= nextRepathTick) {
-            scout.getNavigation().startMovingTo(post.getX() + 0.5, post.getY(), post.getZ() + 0.5, 1.0);
+
+        if (scout.getNavigation().isDone() && now >= nextRepathTick) {
+            scout.getNavigation().moveTo(post.getX() + 0.5, post.getY(), post.getZ() + 0.5, 1.0);
             nextRepathTick = now + REPATH_INTERVAL_TICKS;
         }
     }
@@ -83,13 +89,16 @@ public final class ScoutWatchVillageGoal extends Goal {
 
     /// Resets the stuck timer when the scout gets closer to the post.
     private void trackProgressToward(BlockPos post) {
-        long now = scout.getWorld().getTime();
+        long now = scout.level().getGameTime();
+
         if (!post.equals(returningToPost)) {
             returningToPost = post;
             bestDistanceSquared = Double.MAX_VALUE;
             lastProgressTick = now;
         }
-        double distanceSquared = scout.squaredDistanceTo(post.getX() + 0.5, post.getY(), post.getZ() + 0.5);
+
+        double distanceSquared = scout.distanceToSqr(post.getX() + 0.5, post.getY(), post.getZ() + 0.5);
+
         if (distanceSquared < bestDistanceSquared) {
             bestDistanceSquared = distanceSquared;
             lastProgressTick = now;
@@ -97,27 +106,31 @@ public final class ScoutWatchVillageGoal extends Goal {
     }
 
     private boolean hasNearbyPlayer() {
-        return scout.getWorld().getClosestPlayer(scout.getX(), scout.getY(), scout.getZ(), STUCK_PLAYER_RANGE, false) != null;
+        return scout.level().getNearestPlayer(scout.getX(), scout.getY(), scout.getZ(), STUCK_PLAYER_RANGE, false) != null;
     }
 
     private void snapToPost(BlockPos post) {
-        World world = scout.getWorld();
-        Box box = scout.getType().getDimensions().getBoxAt(post.getX() + 0.5, post.getY(), post.getZ() + 0.5);
-        if (!world.isSpaceEmpty(scout, box) || !world.getFluidState(post).isEmpty()
-            || !world.getFluidState(post.down()).isEmpty()) return;
+        Level world = scout.level();
+        AABB box = scout.getType().getDimensions().makeBoundingBox(post.getX() + 0.5, post.getY(), post.getZ() + 0.5);
+
+        if (!world.noCollision(scout, box) || !world.getFluidState(post).isEmpty()
+            || !world.getFluidState(post.below()).isEmpty()) {
+            return;
+        }
+
         scout.getNavigation().stop();
-        scout.refreshPositionAndAngles(post.getX() + 0.5, post.getY(), post.getZ() + 0.5, scout.getYaw(), scout.getPitch());
+        scout.snapTo(post.getX() + 0.5, post.getY(), post.getZ() + 0.5, scout.getYRot(), scout.getXRot());
         returningToPost = null;
     }
 
     private float targetYaw(BlockPos bell) {
         double dx = bell.getX() + 0.5 - scout.getX();
         double dz = bell.getZ() + 0.5 - scout.getZ();
-        return (float) (MathHelper.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0F;
+        return (float) (Mth.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0F;
     }
 
     private static float turnToward(float from, float to, float maxChange) {
-        float delta = MathHelper.clamp(MathHelper.subtractAngles(from, to), -maxChange, maxChange);
+        float delta = Mth.clamp(Mth.degreesDifference(from, to), -maxChange, maxChange);
         return from + delta;
     }
 }
