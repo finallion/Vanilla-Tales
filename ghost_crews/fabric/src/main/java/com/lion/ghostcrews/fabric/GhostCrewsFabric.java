@@ -14,7 +14,7 @@ public class GhostCrewsFabric implements ModInitializer {
         GhostCrews.init();
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 GhostCrewsCommand.register(dispatcher));
-        ServerTickEvents.END_WORLD_TICK.register(WreckManager::tick);
+        ServerTickEvents.END_LEVEL_TICK.register(WreckManager::tick);
         ServerLivingEntityEvents.AFTER_DEATH.register(WreckManager::onCrewDeath);
     }
 }
