@@ -2,14 +2,14 @@ package com.lion.sherdstories.mixin;
 
 import com.lion.sherdstories.SherdStories;
 import com.lion.sherdstories.story.PotFinds;
-import net.minecraft.advancement.AdvancementEntry;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
+import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -19,21 +19,31 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ItemStack.class)
 public abstract class ItemStackMixin {
 
-    @Inject(method = "onCraftByPlayer", at = @At("TAIL"))
-    private void sherdstories$grantCompleteStory(PlayerEntity player, int amount, CallbackInfo ci) {
+    @Inject(method = "onCraftedBy", at = @At("TAIL"))
+    private void sherdstories$grantCompleteStory(Player player, int amount, CallbackInfo ci) {
         ItemStack self = (ItemStack) (Object) this;
-        if (player.getWorld().isClient() || !self.isOf(Items.DECORATED_POT) || !(player instanceof ServerPlayerEntity serverPlayer)) {
+
+        if (player.level().isClientSide() || !self.is(Items.DECORATED_POT) || !(player instanceof ServerPlayer serverPlayer)) {
             return;
         }
-        NbtCompound blockEntityNbt = PotFinds.readBlockEntityNbt(self);
-        NbtList finds = PotFinds.read(blockEntityNbt);
-        if (!PotFinds.isComplete(finds)) return;
 
-        MinecraftServer server = serverPlayer.getServer();
-        if (server == null) return;
-        AdvancementEntry advancement = server.getAdvancementLoader().get(SherdStories.COMPLETE_STORY_ADVANCEMENT);
+        CompoundTag blockEntityNbt = PotFinds.readBlockEntityNbt(self);
+        ListTag finds = PotFinds.read(blockEntityNbt);
+
+        if (!PotFinds.isComplete(finds)) {
+            return;
+        }
+
+        MinecraftServer server = serverPlayer.level().getServer();
+
+        if (server == null) {
+            return;
+        }
+
+        AdvancementHolder advancement = server.getAdvancements().get(SherdStories.COMPLETE_STORY_ADVANCEMENT);
+
         if (advancement != null) {
-            serverPlayer.getAdvancementTracker().grantCriterion(advancement, "crafted");
+            serverPlayer.getAdvancements().award(advancement, "crafted");
         }
     }
 }

@@ -1,10 +1,9 @@
 package com.lion.sherdstories.story;
 
-import net.minecraft.server.network.ServerPlayerEntity;
-
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import net.minecraft.server.level.ServerPlayer;
 
 public final class PotChatCooldown {
     private static final long COOLDOWN_TICKS = 40;
@@ -13,16 +12,20 @@ public final class PotChatCooldown {
 
     private PotChatCooldown() {}
 
-    public static boolean ready(ServerPlayerEntity player) {
-        Long last = lastUse.get(player.getUuid());
-        if (last == null) return true;
-        long delta = player.getWorld().getTime() - last;
+    public static boolean ready(ServerPlayer player) {
+        Long last = lastUse.get(player.getUUID());
+
+        if (last == null) {
+            return true;
+        }
+
+        long delta = player.level().getGameTime() - last;
         return delta < 0 || delta >= COOLDOWN_TICKS;
     }
 
-    public static void markUsed(ServerPlayerEntity player) {
-        long now = player.getWorld().getTime();
-        lastUse.put(player.getUuid(), now);
+    public static void markUsed(ServerPlayer player) {
+        long now = player.level().getGameTime();
+        lastUse.put(player.getUUID(), now);
         lastUse.values().removeIf(tick -> Math.abs(now - tick) > PRUNE_AGE_TICKS);
     }
 }

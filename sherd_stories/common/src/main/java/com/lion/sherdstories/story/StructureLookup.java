@@ -1,25 +1,26 @@
 package com.lion.sherdstories.story;
 
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.structure.StructurePiece;
-import net.minecraft.structure.StructureStart;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockBox;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkSectionPos;
-import net.minecraft.world.gen.StructureAccessor;
-import net.minecraft.world.gen.structure.Structure;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.StructureManager;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
 
 public final class StructureLookup {
-    // Lets a position below a piece, like a desert pyramid's sand basement, still match.
-    private static final int VERTICAL_MARGIN = 16;
+    /// Vanilla builds the desert temple basement below the piece box.
+    private static final int DESERT_BASEMENT_DEPTH = 4;
 
     private StructureLookup() {}
 
@@ -28,43 +29,66 @@ public final class StructureLookup {
     private record Candidate(Identifier id, StructureStart start, boolean pieceHit) {}
 
     @Nullable
-    public static Result find(ServerWorld world, BlockPos pos) {
-        StructureAccessor accessor = world.getStructureAccessor();
-        Registry<Structure> registry = world.getRegistryManager().getOrThrow(RegistryKeys.STRUCTURE);
-        ChunkSectionPos sectionPos = ChunkSectionPos.from(pos);
+    public static Result find(ServerLevel world, BlockPos pos) {
+        StructureManager accessor = world.structureManager();
+        Registry<Structure> registry = world.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+        ChunkPos chunkPos = ChunkPos.containing(pos);
 
         List<Candidate> candidates = new ArrayList<>();
-        for (Structure structure : accessor.getStructureReferences(pos).keySet()) {
-            Identifier id = registry.getId(structure);
-            if (id == null) continue;
-            for (StructureStart start : accessor.getStructureStarts(sectionPos, structure)) {
-                if (!start.hasChildren()) continue;
-                boolean pieceHit = accessor.structureContains(pos, start);
+        for (Structure structure : accessor.getAllStructuresAt(pos).keySet()) {
+            Identifier id = registry.getKey(structure);
+
+            if (id == null) {
+                continue;
+            }
+
+            for (StructureStart start : accessor.startsForStructure(chunkPos.x(), chunkPos.z(), structure)) {
+                if (!start.isValid()) {
+                    continue;
+                }
+
+                boolean pieceHit = accessor.structureHasPieceAt(pos, start);
+
                 if (pieceHit || belowAPiece(start, pos)) {
                     candidates.add(new Candidate(id, start, pieceHit));
                 }
             }
         }
-        if (candidates.isEmpty()) return null;
+
+        if (candidates.isEmpty()) {
+            return null;
+        }
 
         candidates.sort(
             Comparator.comparing((Candidate c) -> !c.pieceHit()).thenComparing(c -> c.id().toString())
         );
         Candidate best = candidates.get(0);
-        return new Result(best.id(), best.start().getPos().getStartPos());
+        return new Result(best.id(), best.start().getChunkPos().getWorldPosition());
     }
 
     private static boolean belowAPiece(StructureStart start, BlockPos pos) {
-        for (StructurePiece piece : start.getChildren()) {
-            if (expand(piece.getBoundingBox()).contains(pos)) return true;
+        for (StructurePiece piece : start.getPieces()) {
+            if (pieceBox(piece).isInside(pos)) {
+                return true;
+            }
         }
         return false;
     }
 
-    private static BlockBox expand(BlockBox box) {
-        return new BlockBox(
-            box.getMinX(), box.getMinY() - VERTICAL_MARGIN, box.getMinZ(),
-            box.getMaxX(), box.getMaxY(), box.getMaxZ()
+    private static BoundingBox pieceBox(StructurePiece piece) {
+        BoundingBox box = piece.getBoundingBox();
+
+        if (piece.getType() != StructurePieceType.DESERT_PYRAMID_PIECE) {
+            return box;
+        }
+
+        return new BoundingBox(
+                box.minX(),
+                box.minY() - DESERT_BASEMENT_DEPTH,
+                box.minZ(),
+                box.maxX(),
+                box.maxY(),
+                box.maxZ()
         );
     }
 }
