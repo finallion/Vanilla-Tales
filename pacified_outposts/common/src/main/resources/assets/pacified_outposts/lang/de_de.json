@@ -1,0 +1,8 @@
+{
+  "pacified_outposts.advancement.outpost_claimed.title": "Außenposten erobert",
+  "pacified_outposts.advancement.outpost_claimed.description": "Hisse dein Banner auf einem Plünderer-Außenposten und besiege seine Verteidiger",
+  "pacified_outposts.claimed": "%s hat den Außenposten eingenommen.",
+  "pacified_outposts.claimed_anonymous": "Der Außenposten wurde eingenommen.",
+  "pacified_outposts.contested": "Die Illager sammeln sich, um den Außenposten zu verteidigen!",
+  "pacified_outposts.retaken": "Die Illager haben den Außenposten zurückerobert."
+}
