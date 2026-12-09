@@ -1,0 +1,25 @@
+{
+  "parent": "new_tenants:root",
+  "display": {
+    "icon": {
+      "id": "minecraft:bow"
+    },
+    "title": {
+      "translate": "new_tenants.advancement.jungle_pyramid_hostile.title",
+      "fallback": "Keeper of the Green Temple"
+    },
+    "description": {
+      "translate": "new_tenants.advancement.jungle_pyramid_hostile.description",
+      "fallback": "Defeat the tenants of a jungle temple"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}
