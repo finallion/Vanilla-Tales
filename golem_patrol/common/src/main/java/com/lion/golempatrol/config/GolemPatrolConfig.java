@@ -34,14 +34,20 @@ public class GolemPatrolConfig {
         try {
             if (Files.exists(file)) {
                 GolemPatrolConfig loaded = GSON.fromJson(Files.readString(file), GolemPatrolConfig.class);
-                if (loaded != null) instance = loaded;
+
+                if (loaded != null) {
+                    instance = loaded;
+                }
             }
         } catch (IOException | JsonSyntaxException e) {
             GolemPatrol.LOGGER.error("Could not read {}, using defaults", file, e);
             parseFailed = true;
         }
         instance.bellCallRange = Math.max(1, Math.min(128, instance.bellCallRange));
-        if (!parseFailed) save();
+
+        if (!parseFailed) {
+            save();
+        }
     }
 
     public static void save() {

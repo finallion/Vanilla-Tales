@@ -2,13 +2,12 @@ package com.lion.golempatrol.goal;
 
 import com.lion.golempatrol.config.GolemPatrolConfig;
 import com.lion.golempatrol.village.Village;
-import net.minecraft.entity.ai.goal.Goal;
-import net.minecraft.entity.passive.IronGolemEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-
 import java.util.EnumSet;
 import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 
 /// Walks the village route from door to door. Half of the golems walk each way round.
 public class PatrolGoal extends Goal {
@@ -18,7 +17,7 @@ public class PatrolGoal extends Goal {
     private static final int MAX_STUCK_IN_ROW = 3;
     private static final int PAUSE_TICKS = 600;
 
-    private final IronGolemEntity golem;
+    private final IronGolem golem;
     private final Progress progress = new Progress();
     private Village village;
     private int index;
@@ -27,33 +26,55 @@ public class PatrolGoal extends Goal {
     private long nextCheckTick;
     private long pausedUntil;
 
-    public PatrolGoal(IronGolemEntity golem) {
+    public PatrolGoal(IronGolem golem) {
         this.golem = golem;
-        this.setControls(EnumSet.of(Control.MOVE));
+        this.setFlags(EnumSet.of(Flag.MOVE));
     }
 
     @Override
-    public boolean canStart() {
-        if (!GolemPatrolConfig.get().patrolEnabled) return false;
-        if (!(this.golem.getWorld() instanceof ServerWorld world)) return false;
-        long time = world.getTime();
-        if (time < this.nextCheckTick || time < this.pausedUntil) return false;
+    public boolean canUse() {
+        if (!GolemPatrolConfig.get().patrolEnabled) {
+            return false;
+        }
+
+        if (!(this.golem.level() instanceof ServerLevel world)) {
+            return false;
+        }
+
+        long time = world.getGameTime();
+
+        if (time < this.nextCheckTick || time < this.pausedUntil) {
+            return false;
+        }
+
         this.nextCheckTick = time + CHECK_INTERVAL;
-        if (!this.mayPatrol(world)) return false;
+
+        if (!this.mayPatrol(world)) {
+            return false;
+        }
+
         this.index = this.nearestIndex();
-        this.direction = (this.golem.getUuid().getLeastSignificantBits() & 1L) == 0 ? 1 : -1;
+        this.direction = (this.golem.getUUID().getLeastSignificantBits() & 1L) == 0 ? 1 : -1;
         return true;
     }
 
     @Override
-    public boolean shouldContinue() {
-        if (!(this.golem.getWorld() instanceof ServerWorld world)) return false;
-        long time = world.getTime();
-        if (time < this.pausedUntil) return false;
+    public boolean canContinueToUse() {
+        if (!(this.golem.level() instanceof ServerLevel world)) {
+            return false;
+        }
+
+        long time = world.getGameTime();
+
+        if (time < this.pausedUntil) {
+            return false;
+        }
+
         if (time >= this.nextCheckTick) {
             this.nextCheckTick = time + CHECK_INTERVAL;
             return this.mayPatrol(world);
         }
+
         return true;
     }
 
@@ -73,10 +94,15 @@ public class PatrolGoal extends Goal {
     @Override
     public void tick() {
         List<BlockPos> route = this.village.route();
-        if (route.size() < 2) return;
-        long time = this.golem.getWorld().getTime();
+
+        if (route.size() < 2) {
+            return;
+        }
+
+        long time = this.golem.level().getGameTime();
         BlockPos target = route.get(Math.floorMod(this.index, route.size()));
-        double distance = Math.sqrt(this.golem.getBlockPos().getSquaredDistance(target));
+        double distance = Math.sqrt(this.golem.blockPosition().distSqr(target));
+
         if (distance <= REACH) {
             this.stuckInRow = 0;
             this.advance();
@@ -88,17 +114,26 @@ public class PatrolGoal extends Goal {
                 this.stuckInRow = 0;
                 return;
             }
+
             this.advance();
-        } else if (this.golem.getNavigation().isIdle()) {
-            this.golem.getNavigation().startMovingTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, SPEED);
+        } else if (this.golem.getNavigation().isDone()) {
+            this.golem.getNavigation().moveTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, SPEED);
         }
     }
 
-    private boolean mayPatrol(ServerWorld world) {
+    private boolean mayPatrol(ServerLevel world) {
         Village.Phase phase = Village.phase(world);
-        if (phase == null) return false;
+
+        if (phase == null) {
+            return false;
+        }
+
         this.village = Village.of(world, this.golem);
-        if (this.village == null || this.village.route().size() < 2) return false;
+
+        if (this.village == null || this.village.route().size() < 2) {
+            return false;
+        }
+
         return phase != Village.Phase.NIGHT || !GolemPatrolConfig.get().nightWatchEnabled || this.village.postOf(this.golem) == null;
     }
 
@@ -109,10 +144,14 @@ public class PatrolGoal extends Goal {
 
     private void moveToTarget() {
         List<BlockPos> route = this.village.route();
-        if (route.isEmpty()) return;
+
+        if (route.isEmpty()) {
+            return;
+        }
+
         BlockPos target = route.get(Math.floorMod(this.index, route.size()));
-        this.progress.reset(this.golem.getWorld().getTime());
-        this.golem.getNavigation().startMovingTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, SPEED);
+        this.progress.reset(this.golem.level().getGameTime());
+        this.golem.getNavigation().moveTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, SPEED);
     }
 
     private int nearestIndex() {
@@ -120,7 +159,8 @@ public class PatrolGoal extends Goal {
         int best = 0;
         double bestSq = Double.MAX_VALUE;
         for (int i = 0; i < route.size(); i++) {
-            double distanceSq = this.golem.getBlockPos().getSquaredDistance(route.get(i));
+            double distanceSq = this.golem.blockPosition().distSqr(route.get(i));
+
             if (distanceSq < bestSq) {
                 bestSq = distanceSq;
                 best = i;
